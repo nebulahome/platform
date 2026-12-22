@@ -8,6 +8,7 @@
     "dev": "vite --host",
     "preview:entity": "vite --open /entity-lab.html",
     "preview:automation": "vite --open /automation-lab.html",
+    "preview:scene": "vite --open /scene-lab.html",
     "preview:dashboard": "vite --open /dashboard-lab.html",
     "preview:sdk": "vite --open /sdk-preview.html",
     "preview:palette": "vite --open /palette.html",

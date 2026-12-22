@@ -13,11 +13,12 @@ import { z } from 'zod';
 import {
   AUTOMATION_MODES,
   automationDefinitionSchema,
-  entityIdSchema,
   jsonObjectSchema,
   libraryKeySchema,
   onFailureSchema,
+  sceneMembersSchema,
   type AutomationView,
+  type SceneMember,
   type SceneView,
 } from '@nebulahome/contracts';
 
@@ -58,7 +59,7 @@ const fileSceneSchema = z.object({
   icon: z.string().nullable().default(null),
   areaKey: z.string().nullable().default(null),
   onFailure: onFailureSchema.default('partial'),
-  members: z.array(z.object({ entityId: entityIdSchema, targetState: jsonObjectSchema })).max(200),
+  members: sceneMembersSchema,
 });
 
 /** What a file brought in. */
@@ -331,29 +332,27 @@ export function automationsFile(
 }
 
 /**
- * Scenes as this platform's file. Members still waiting for an entity go in as members: whoever
- * imports the file points them at entities of their own.
+ * Scenes as this platform's file. What the house does not have goes in as it is: whoever imports
+ * the file is asked what it stands for.
  *
  * @param scenes - What to put in it.
  * @returns The file.
  */
-export function scenesFile(scenes: readonly SceneView[]): Record<string, unknown> {
+export function scenesFile(
+  scenes: readonly (Pick<SceneView, 'key' | 'name' | 'icon' | 'areaKey' | 'onFailure'> & {
+    readonly members: readonly SceneMember[];
+  })[],
+): Record<string, unknown> {
   return {
     format: SCENES_FORMAT,
     version: FILE_VERSION,
-    scenes: scenes.map((scene) => ({
-      key: scene.key,
-      name: scene.name,
-      icon: scene.icon,
-      areaKey: scene.areaKey,
-      onFailure: scene.onFailure,
-      members: [
-        ...scene.members.map((member) => ({
-          entityId: member.entityId,
-          targetState: member.targetState,
-        })),
-        ...scene.unresolvedMembers,
-      ],
+    scenes: scenes.map(({ key, name, icon, areaKey, onFailure, members }) => ({
+      key,
+      name,
+      icon,
+      areaKey,
+      onFailure,
+      members,
     })),
   };
 }

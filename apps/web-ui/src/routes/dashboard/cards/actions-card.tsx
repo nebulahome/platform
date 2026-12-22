@@ -7,12 +7,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
-import type {
-  DashboardActionsCard,
-  EntityView,
-  SceneApplyResult,
-  SceneView,
-} from '@nebulahome/contracts';
+import type { DashboardActionsCard, EntityView, SceneRun, SceneView } from '@nebulahome/contracts';
 import { AppIcon, cn, UI_ICON_IDS, type UiIconId } from '@nebulahome/ui';
 
 import { applyScene } from '@/library/api';
@@ -20,6 +15,7 @@ import { capabilityStateOf, hasCapability, powerCommand } from '@/library/entity
 import { entityKindOf } from '@/library/entity-kind';
 import { readingOf } from '@/library/entity-reading';
 import { toastSceneApplied, toastSceneFailed } from '@/library/scene-apply-toast';
+import { sceneMissingCount } from '@/library/scene-counts';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import { toneText, WaitingFace } from '@/routes/dashboard/cards/overview-parts';
 import { useCardCommand } from '@/routes/dashboard/cards/use-card-command';
@@ -118,7 +114,7 @@ function SceneButton(props: { readonly scene: SceneView; readonly data: Dashboar
      *
      * @returns What the server reported.
      */
-    mutationFn: async (): Promise<SceneApplyResult> => applyScene(scene.id),
+    mutationFn: async (): Promise<SceneRun> => applyScene(scene.id),
 
     /**
      * Says how it went.
@@ -126,7 +122,20 @@ function SceneButton(props: { readonly scene: SceneView; readonly data: Dashboar
      * @param result - What came back.
      */
     onSuccess: (result) => {
-      toastSceneApplied(result, scene.name);
+      toastSceneApplied(result, scene.name, {
+        /**
+         * Names an entity.
+         *
+         * @param entityId - Its address.
+         * @returns Its name.
+         */
+        nameOf: (entityId) => data.entityById.get(entityId)?.name ?? entityId,
+
+        /** Applies it again. */
+        onRetry: () => {
+          apply.mutate();
+        },
+      });
     },
 
     /**
@@ -144,7 +153,7 @@ function SceneButton(props: { readonly scene: SceneView; readonly data: Dashboar
   return (
     <button
       type="button"
-      disabled={!data.canApplyScenes || scene.unresolvedMembers.length > 0 || apply.isPending}
+      disabled={!data.canApplyScenes || sceneMissingCount(scene) > 0 || apply.isPending}
       className={cn(BUTTON, AT_REST)}
       onClick={() => {
         apply.mutate();

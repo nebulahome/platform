@@ -315,11 +315,15 @@ function sampleScene(id: string, name: string, members: readonly string[]): Scen
     areaKey: null,
     onFailure: 'partial',
     members: members.map((address) => ({
-      entityId: entityIdSchema.parse(address),
-      entityName: address,
-      targetState: {},
+      target: { kind: 'entity', entityId: entityIdSchema.parse(address) },
+      commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
     })),
-    unresolvedMembers: [],
+    missing: { entities: [], areas: [], tags: [] },
+    counts: [...new Set(members.map((address) => address.split('.')[0] ?? ''))].map((domain) => ({
+      domain,
+      count: members.filter((address) => address.startsWith(`${domain}.`)).length,
+    })),
+    lastRun: null,
   };
 }
 

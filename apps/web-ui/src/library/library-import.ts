@@ -11,17 +11,17 @@ import {
   missingOf,
   referencesOfDefinition,
   renameReferences as renameDocumentReferences,
+  sceneMemberKey,
   type AutomationDefinition,
   type CapabilityName,
   type EntityView,
-  type JsonObject,
   type ReferenceChecks,
   type ReferenceRenames,
+  type SceneMember,
   type Target,
 } from '@nebulahome/contracts';
 
 import type { ImportedAutomation, ImportedScene } from '@/library/ha-import';
-import { resolveTargetState } from '@/library/scene-target-state';
 
 /** One entity address an import names that the house does not have. */
 export type MissingEntity = {
@@ -250,34 +250,26 @@ export function missingOfAutomations(
 }
 
 /**
- * Placeholder existence check for domains not present on scenes.
- *
- * @returns Always `true`.
- */
-function alwaysTrue(): boolean {
-  return true;
-}
-
-/**
- * The entities imported scenes set that the house does not have.
+ * The entities, areas and tags imported scenes name that the house does not have.
  *
  * @param items - The scenes.
- * @param has - Whether the house has an address.
- * @returns The missing ones.
+ * @param has - Whether the house has an entity, an area, a tag.
+ * @returns The missing references.
  */
 export function missingOfScenes(
   items: readonly Pick<ImportedScene, 'members'>[],
-  has: (entityId: string) => boolean,
-): MissingEntity[] {
+  has: ReferenceChecks,
+): MissingReferences {
   const tally = new Tally();
 
-  for (const item of items) {
-    for (const member of item.members) {
-      tally.addEntity(member.entityId, Object.keys(member.targetState) as CapabilityName[]);
-    }
+  for (const { target, commands } of items.flatMap((item) => item.members)) {
+    tally.addTarget(
+      target,
+      commands.map((step) => step.capability),
+    );
   }
 
-  return [...tally.missing({ entity: has, area: alwaysTrue, tag: alwaysTrue }).entities];
+  return tally.missing(has);
 }
 
 /**
@@ -297,52 +289,40 @@ export function renameReferences(
   }));
 }
 
-/** A scene ready to save: members on entities that exist, and the ones still waiting. */
-export type ResolvedScene = Omit<ImportedScene, 'members'> & {
-  readonly members: readonly { entityId: string; targetState: JsonObject }[];
-  readonly unresolvedMembers: readonly { entityId: string; targetState: JsonObject }[];
-};
-
 /**
- * Imported scenes with their members renamed, and split between the ones whose entity the house
- * has - their state narrowed to what that entity takes - and the ones still waiting for one. Two
- * members landing on one entity keep the first.
+ * Imported scenes with their references renamed, and what each entity is told narrowed to what it
+ * takes. Two members landing on the same thing keep the first; one left unpointed stays as it is,
+ * to be pointed later.
  *
- * @param items - The scenes.
- * @param renames - Old address to new.
- * @param entityOf - The house's entity at an address.
- * @returns Them, ready to save.
+ * @param items - The scenes as imported.
+ * @param renames - Old reference to new, for the ones picked.
+ * @param entityOf - Finds an entity of the house.
+ * @returns The scenes, ready to save.
  */
 export function resolveScenes(
   items: readonly ImportedScene[],
-  renames: ReadonlyMap<string, string>,
+  renames: ReferenceRenames,
   entityOf: (entityId: string) => EntityView | undefined,
-): ResolvedScene[] {
+): ImportedScene[] {
   return items.map((item) => {
-    const seen = new Set<string>();
-    const members: ResolvedScene['members'][number][] = [];
-    const unresolvedMembers: ResolvedScene['unresolvedMembers'][number][] = [];
+    const members = new Map<string, SceneMember>();
 
-    for (const member of item.members) {
-      const entityId = renames.get(member.entityId) ?? member.entityId;
-      const entity = entityOf(entityId);
+    for (const member of renameDocumentReferences(item.members, renames)) {
+      const key = sceneMemberKey(member.target);
+      const entity = member.target.kind === 'entity' ? entityOf(member.target.entityId) : undefined;
+      const commands =
+        entity === undefined
+          ? member.commands
+          : member.commands.filter((step) =>
+              entity.capabilities.some((entry) => entry.capability === step.capability),
+            );
 
-      if (seen.has(entityId)) {
-        continue;
-      }
-
-      seen.add(entityId);
-
-      if (entity === undefined) {
-        unresolvedMembers.push({ ...member, entityId });
-      } else {
-        members.push({
-          entityId,
-          targetState: resolveTargetState(member.targetState, entity) as JsonObject,
-        });
+      if (!members.has(key)) {
+        // What takes none of it is left for the save to refuse in words.
+        members.set(key, commands.length === 0 ? member : { ...member, commands });
       }
     }
 
-    return { ...item, members, unresolvedMembers };
+    return { ...item, members: [...members.values()] };
   });
 }

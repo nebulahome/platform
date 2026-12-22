@@ -104,6 +104,12 @@ export type DomainFieldProps = {
 
   /** Hides the visual label when rendered inside a titled panel section. */
   readonly isLabelHidden?: boolean;
+
+  /** Domains something else already stands for, which are not offered. */
+  readonly taken?: ReadonlySet<string>;
+
+  /** A menu whatever the count, for a row with little room. */
+  readonly isMenu?: boolean;
 };
 
 /**
@@ -114,8 +120,8 @@ export type DomainFieldProps = {
  */
 export function DomainField(props: DomainFieldProps) {
   const { t } = useTranslation();
-  const { members, value, onChange, isLabelHidden = false } = props;
-  const options = domainOptions(members);
+  const { members, value, onChange, isLabelHidden = false, taken, isMenu = false } = props;
+  const options = domainOptions(members).filter((option) => taken?.has(option.value) !== true);
 
   if (options.length <= 1) {
     return null;
@@ -128,6 +134,7 @@ export function DomainField(props: DomainFieldProps) {
       options={options}
       value={value ?? options[0]?.value ?? ''}
       onChange={onChange}
+      isMenu={isMenu}
     />
   );
 }

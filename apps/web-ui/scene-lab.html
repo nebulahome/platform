@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NebulaHome — scene editor lab</title>
+  </head>
+  <body>
+    <!--
+      The scene editor lab: the whole editor on a sample house, whose entities answer Try and Apply
+      in the page. `?scene=movie_night|guests|many|new`, `?lang=it`, `?theme=light`, and
+      `?silent=media_player.tv` for entities that do not answer.
+
+      Served in development only (`pnpm preview:scene`): `vite build` takes `index.html` alone, so
+      nothing here reaches production.
+    -->
+    <div id="root"></div>
+    <script type="module" src="/src/gallery-scene-lab.tsx"></script>
+  </body>
+</html>

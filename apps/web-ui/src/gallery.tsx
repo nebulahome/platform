@@ -168,7 +168,7 @@ import {
   AutomationsListStatesSample,
   EmptyLibrarySample,
   EveryBlockEditorSample,
-  ScenePageSample,
+  SceneEditorSample,
 } from './gallery-automations';
 import { DeviceParentingSamples } from './gallery-parenting';
 import { TargetsSamples } from './gallery-targets';
@@ -1107,8 +1107,11 @@ function Gallery() {
           <EveryBlockEditorSample />
         </Section>
 
-        <Section title="Scene page" note="The board's Evening: every kind of member.">
-          <ScenePageSample />
+        <Section
+          title="Scene editor"
+          note="Entities, a floor, the house and a tag in rows by kind. Click a block for its panel, its corner to choose several. With a house that answers Try and Apply: pnpm preview:scene."
+        >
+          <SceneEditorSample />
         </Section>
 
         <Section title="Aliases" note="The list, its problems, an empty house, New alias.">

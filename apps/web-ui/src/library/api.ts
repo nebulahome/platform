@@ -32,7 +32,8 @@ import {
   iconsResponseSchema,
   iconViewSchema,
   integrationVendorViewSchema,
-  sceneApplyResultSchema,
+  sceneOutcomeSchema,
+  sceneRunSchema,
   sceneViewSchema,
   stateHistoryPointSchema,
   tagViewSchema,
@@ -77,8 +78,10 @@ import {
   type IntegrationVendorConfigUpdate,
   type IntegrationVendorView,
   type JsonObject,
-  type SceneApplyResult,
   type SceneCreate,
+  type SceneOutcome,
+  type SceneRun,
+  type SceneTryRequest,
   type SceneUpdate,
   type SceneView,
   type StateHistoryPoint,
@@ -284,7 +287,7 @@ export async function deleteAutomation(automationId: string): Promise<Automation
 }
 
 /**
- * Lists every scene, with the states it sets.
+ * Lists every scene, with what it sets.
  *
  * @param signal - Cancels the request.
  * @returns Every scene.
@@ -295,6 +298,17 @@ export async function fetchScenes(signal?: AbortSignal): Promise<SceneView[]> {
   });
 
   return items;
+}
+
+/**
+ * Reads one scene.
+ *
+ * @param sceneId - Which.
+ * @param signal - Cancels the request.
+ * @returns The scene.
+ */
+export async function fetchScene(sceneId: string, signal?: AbortSignal): Promise<SceneView> {
+  return apiRequest(`/scenes/${sceneId}`, sceneViewSchema, { signal });
 }
 
 /**
@@ -334,13 +348,47 @@ export async function deleteScene(sceneId: string): Promise<SceneView> {
 }
 
 /**
- * Applies a scene: every member is set to its saved state.
+ * Applies a scene as it is saved.
  *
  * @param sceneId - Which one.
- * @returns How many applied, how many failed, and which entities failed.
+ * @returns How it went, entity by entity.
  */
-export async function applyScene(sceneId: string): Promise<SceneApplyResult> {
-  return apiRequest(`/scenes/${sceneId}/apply`, sceneApplyResultSchema, { method: 'POST' });
+export async function applyScene(sceneId: string): Promise<SceneRun> {
+  return apiRequest(`/scenes/${sceneId}/apply`, sceneRunSchema, { method: 'POST' });
+}
+
+/**
+ * Reads one page of the times a scene was applied, newest first.
+ *
+ * @param sceneId - Which.
+ * @param limit - How many.
+ * @param signal - Cancels the request.
+ * @param cursor - Where the page starts: the last page's `nextCursor`; the newest when not given.
+ * @returns The page.
+ */
+export async function fetchSceneRuns(
+  sceneId: string,
+  limit: number,
+  signal?: AbortSignal,
+  cursor?: string,
+): Promise<{ readonly items: SceneRun[]; readonly nextCursor?: string | undefined }> {
+  const after = cursor === undefined ? '' : `&cursor=${encodeURIComponent(cursor)}`;
+
+  return apiRequest(
+    `/scenes/${sceneId}/runs?limit=${String(limit)}${after}`,
+    pageSchema(sceneRunSchema),
+    { signal },
+  );
+}
+
+/**
+ * Sends some members of a scene to the house, saved or not, and keeps nothing of it.
+ *
+ * @param request - Every member as it stands, and the keys of those to send.
+ * @returns How it went, entity by entity.
+ */
+export async function tryScene(request: SceneTryRequest): Promise<SceneOutcome> {
+  return apiRequest('/scenes/try', sceneOutcomeSchema, { method: 'POST', body: request });
 }
 
 /**

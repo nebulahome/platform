@@ -60,6 +60,9 @@ export type OneOfProps = {
 
   /** A menu whatever the count: a long list known to grow (a device's modes). */
   readonly isMenu?: boolean;
+
+  /** What a menu says while the value is none of its options: "Mixed". */
+  readonly placeholder?: string | undefined;
 };
 
 /**
@@ -82,7 +85,16 @@ function leadingOf(option: ChoiceOption): ReactNode {
  * @returns The control.
  */
 export function OneOf(props: OneOfProps) {
-  const { label, isLabelHidden = false, options, value, onChange, hint, disabled = false } = props;
+  const {
+    label,
+    isLabelHidden = false,
+    options,
+    value,
+    onChange,
+    hint,
+    disabled = false,
+    placeholder,
+  } = props;
 
   if (options.length > ROW_LIMIT || props.isMenu === true) {
     return (
@@ -104,6 +116,7 @@ export function OneOf(props: OneOfProps) {
         onChange={onChange}
         hint={hint}
         disabled={disabled}
+        {...(placeholder === undefined ? {} : { placeholder })}
       />
     );
   }
@@ -258,6 +271,7 @@ export function ManyOf(props: ManyOfProps) {
               value: option.value,
               label: option.label,
               ...(leadingOf(option) === undefined ? {} : { leading: leadingOf(option) }),
+              ...(option.note === undefined ? {} : { note: option.note }),
               ...(option.title === undefined ? {} : { title: option.title }),
             }))}
             value={value}

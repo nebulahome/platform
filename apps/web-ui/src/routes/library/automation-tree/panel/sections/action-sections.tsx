@@ -17,6 +17,7 @@ import {
   TextField,
 } from '@nebulahome/ui';
 
+import { sceneEntityCount } from '@/library/scene-counts';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import { HttpRequestFields } from '@/routes/library/automation/http-request-fields';
 import { faceOf } from '@/routes/library/automation-tree/block-face';
@@ -190,7 +191,7 @@ export function ActionSections(props: BlockSectionsProps<AutomationAction>) {
                 label: scene.name,
                 icon: 'layers' as const,
                 note: t('automationPanels.scene.count', {
-                  count: scene.members.length,
+                  count: sceneEntityCount(scene),
                   defaultValue_one: '{{count}} entity',
                   defaultValue_other: '{{count}} entities',
                 }),

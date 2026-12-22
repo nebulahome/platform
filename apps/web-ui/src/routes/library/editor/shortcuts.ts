@@ -3,9 +3,10 @@
  *
  * Escape lets the selection go, or closes the panel, unless a dialog or a menu takes it, or the
  * editor does something of its own with it. Ctrl or ⌘ with S saves, even from a field. Outside a
- * field, with the document drawn: Ctrl+Z undoes, Ctrl+Shift+Z and Ctrl+Y redo; with a block
- * selected Ctrl+D duplicates it, Delete or Backspace removes it, Ctrl+C copies it and Ctrl+V pastes
- * the copied one after it, where the editor does these; +, -, 0 and 1 zoom, where it zooms.
+ * text field, with the document drawn: Ctrl+Z undoes, Ctrl+Shift+Z and Ctrl+Y redo. Outside any
+ * field, with a block selected Ctrl+D duplicates it, Delete or Backspace removes it, Ctrl+C copies
+ * it and Ctrl+V pastes the copied one after it, where the editor does these; +, -, 0 and 1 zoom,
+ * where it zooms.
  */
 import { useEffect, useRef } from 'react';
 
@@ -44,6 +45,19 @@ function isInField(target: EventTarget | null): boolean {
     target instanceof HTMLElement &&
     (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
   );
+}
+
+/** The kinds of input nothing is typed in: a slider, a choice. */
+const NOT_TYPED = new Set(['range', 'radio', 'checkbox']);
+
+/**
+ * Whether a key landed where text is typed, which has an Undo of its own.
+ *
+ * @param target - Where it landed.
+ * @returns True in a text field; false on a slider or a choice, whose change is the editor's.
+ */
+function isTyping(target: EventTarget | null): boolean {
+  return isInField(target) && !(target instanceof HTMLInputElement && NOT_TYPED.has(target.type));
 }
 
 /**
@@ -104,7 +118,7 @@ export function useEditorShortcuts(keys: EditorKeys): void {
         return;
       }
 
-      if (isInField(event.target) || isSomethingOpen() || state.view === 'code') {
+      if (isTyping(event.target) || isSomethingOpen() || state.view === 'code') {
         return;
       }
 
@@ -124,6 +138,10 @@ export function useEditorShortcuts(keys: EditorKeys): void {
         event.preventDefault();
         state.redo();
 
+        return;
+      }
+
+      if (isInField(event.target)) {
         return;
       }
 

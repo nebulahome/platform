@@ -13,7 +13,7 @@
  * slid moves only by its own share, as on the board, and the slides add to the tile's own lift.
  * Played with the Web Animations API, and not at all under reduced motion (`playMotion`).
  */
-import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
 import { playMotion } from '@nebulahome/ui';
 
@@ -71,6 +71,27 @@ export function slideFrom(
   parent: readonly [number, number],
 ): readonly [number, number] {
   return [was.left - now.left + running[0] - parent[0], was.top - now.top + running[1] - parent[1]];
+}
+
+/**
+ * Where every marked element stands in a container.
+ *
+ * @param root - The container.
+ * @returns The places, by mark.
+ */
+function placesIn(root: HTMLElement): Map<string, Place> {
+  const origin = documentPlace(root);
+
+  return new Map(
+    [...root.querySelectorAll<HTMLElement>('[data-flip]')].map((element) => {
+      const own = documentPlace(element);
+
+      return [
+        element.dataset['flip'] ?? '',
+        { left: own.left - origin.left, top: own.top - origin.top },
+      ];
+    }),
+  );
 }
 
 /**
@@ -171,4 +192,31 @@ export function useFlip(container: RefObject<HTMLElement | null>, moveMs: number
     // slides the tiles once from their old places - measure on resize if that ever shows.
     places.current = after;
   });
+
+  // A row that folds or opens (`Collapse`) moves what is under it by itself, between two renders:
+  // the places are taken anew as it ends, or the next render would slide from where they were.
+  useEffect(() => {
+    const root = container.current;
+
+    if (root === null) {
+      return undefined;
+    }
+
+    /**
+     * Takes the places anew, moving nothing.
+     *
+     * @param event - A transition that ended somewhere inside.
+     */
+    const onEnd = (event: TransitionEvent): void => {
+      if (event.propertyName === 'grid-template-rows') {
+        places.current = placesIn(root);
+      }
+    };
+
+    root.addEventListener('transitionend', onEnd);
+
+    return () => {
+      root.removeEventListener('transitionend', onEnd);
+    };
+  }, [container]);
 }

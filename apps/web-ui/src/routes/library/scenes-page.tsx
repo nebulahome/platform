@@ -15,7 +15,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 
-import type { EntityId, EntityView, SceneApplyResult, SceneView } from '@nebulahome/contracts';
+import type { AreaView, EntityView, SceneRun, SceneView } from '@nebulahome/contracts';
 import {
   AppIcon,
   Button,
@@ -53,37 +53,39 @@ import {
   sceneNarrowingCount,
 } from '@/library/list-filters';
 import { toastSceneApplied, toastSceneFailed } from '@/library/scene-apply-toast';
+import { sceneEntityCount, sceneMissingCount } from '@/library/scene-counts';
 import { DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
 import { FilterSheet } from '@/routes/library/filter-sheet';
 import { LibraryImportFlow, type ImportResult } from '@/routes/library/library-import-flow';
 import { LibraryPage } from '@/routes/library/library-page';
 import { RoomFilter } from '@/routes/library/room-filter';
 import { TablePanel } from '@/routes/library/table-panel';
+import { targetShort, type TargetNames } from '@/routes/library/targets/target-words';
 import { useAreas } from '@/routes/library/use-areas';
+import { useTags } from '@/routes/library/use-tags';
 
 /**
- * The area names a scene's members sit in, from the entity registry.
+ * The areas a scene sets something in: those it names, and those its entities are in.
  *
  * @param scene - The scene.
  * @param entities - Every entity, by address.
+ * @param areas - Every area, by key.
  * @returns Distinct area names, in first-seen order.
  */
-function areaNamesFor(scene: SceneView, entities: ReadonlyMap<string, EntityView>): string[] {
-  const names: string[] = [];
-  const seen = new Set<string>();
+function areaNamesFor(
+  scene: SceneView,
+  entities: ReadonlyMap<string, EntityView>,
+  areas: ReadonlyMap<string, AreaView>,
+): string[] {
+  const names = scene.members.map(({ target }) =>
+    target.kind === 'entity'
+      ? entities.get(target.entityId)?.areaName
+      : target.kind === 'area'
+        ? areas.get(target.areaKey)?.name
+        : undefined,
+  );
 
-  for (const member of scene.members) {
-    const areaName = entities.get(member.entityId)?.areaName;
-
-    if (areaName === null || areaName === undefined || seen.has(areaName)) {
-      continue;
-    }
-
-    seen.add(areaName);
-    names.push(areaName);
-  }
-
-  return names;
+  return [...new Set(names.filter((name) => name !== undefined && name !== null))];
 }
 
 /** The columns the table sorts by; the first is the order it opens in. */
@@ -116,6 +118,7 @@ export function ScenesPage() {
   const queryClient = useQueryClient();
   const [filter, setFilter] = useListState(SCENE_FILTER_CODEC);
   const { areas } = useAreas();
+  const { tags } = useTags();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<SceneView | null>(null);
 
@@ -130,17 +133,46 @@ export function ScenesPage() {
   });
 
   const items = scenes.data ?? [];
-  const memberCount = items.reduce((sum, scene) => sum + scene.members.length, 0);
-  const entityById = new Map((entities.data ?? []).map((entity) => [entity.entityId, entity]));
+  const memberCount = items.reduce((sum, scene) => sum + sceneEntityCount(scene), 0);
+  const entityById = new Map<string, EntityView>(
+    (entities.data ?? []).map((entity) => [entity.entityId, entity]),
+  );
   const icons = useCatalogueIcons(items.map((scene) => scene.icon));
   const areaByKey = new Map(areas.map((area) => [area.key, area]));
+  const names: TargetNames = {
+    /**
+     * Names an entity.
+     *
+     * @param entityId - Its address.
+     * @returns Its name.
+     */
+    entity: (entityId) => entityById.get(entityId)?.name,
+
+    /**
+     * Names an area.
+     *
+     * @param areaKey - Its key.
+     * @returns Its name.
+     */
+    area: (areaKey) => areaByKey.get(areaKey)?.name,
+
+    /**
+     * Names a tag.
+     *
+     * @param tagKey - Its key.
+     * @returns Its name.
+     */
+    tag: (tagKey) => tags.find((tag) => tag.key === tagKey)?.name,
+  };
   const shown = items.filter((scene) =>
     matchesSceneFilter(scene, filter, {
       areaName: scene.areaKey === null ? undefined : areaByKey.get(scene.areaKey)?.name,
-      memberNames: scene.members.flatMap((member) => {
-        const entity = entityById.get(member.entityId);
+      memberNames: scene.members.flatMap(({ target }) => {
+        const entity = target.kind === 'entity' ? entityById.get(target.entityId) : undefined;
 
-        return entity === undefined ? [] : [entity.name, entity.areaName ?? ''];
+        return entity === undefined
+          ? [targetShort(target, names)]
+          : [entity.name, entity.areaName ?? ''];
       }),
     }),
   );
@@ -149,7 +181,9 @@ export function ScenesPage() {
     [...shown].sort((left, right) => {
       const byName = left.name.localeCompare(right.name);
       const order =
-        paging.sort === 'members' ? left.members.length - right.members.length || byName : byName;
+        paging.sort === 'members'
+          ? sceneEntityCount(left) - sceneEntityCount(right) || byName
+          : byName;
 
       return paging.direction === 'asc' ? order : -order;
     }),
@@ -183,7 +217,7 @@ export function ScenesPage() {
      * @param sceneId - Which one.
      * @returns What the server reported.
      */
-    mutationFn: async (sceneId: string): Promise<SceneApplyResult> => applyScene(sceneId),
+    mutationFn: async (sceneId: string): Promise<SceneRun> => applyScene(sceneId),
 
     /**
      * Clears the card's spinner and says how it went.
@@ -193,11 +227,21 @@ export function ScenesPage() {
      */
     onSuccess: (result, sceneId) => {
       setBusyId(null);
-      toastSceneApplied(
-        result,
-        items.find((each) => each.id === sceneId)?.name ?? sceneId,
-        (entityId) => entityById.get(entityId)?.name ?? entityId,
-      );
+      toastSceneApplied(result, items.find((each) => each.id === sceneId)?.name ?? sceneId, {
+        /**
+         * Names an entity.
+         *
+         * @param entityId - Its address.
+         * @returns Its name.
+         */
+        nameOf: (entityId) => entityById.get(entityId)?.name ?? entityId,
+
+        /** Applies it again. */
+        onRetry: () => {
+          setBusyId(sceneId);
+          apply.mutate(sceneId);
+        },
+      });
     },
 
     /**
@@ -279,14 +323,7 @@ export function ScenesPage() {
           icon: item.icon,
           areaId: item.areaKey === null ? null : (areaByKey.get(item.areaKey)?.id ?? null),
           onFailure: item.onFailure,
-          members: item.members.map((member) => ({
-            entityId: member.entityId as EntityId,
-            targetState: member.targetState,
-          })),
-          unresolvedMembers: item.unresolvedMembers.map((member) => ({
-            ...member,
-            entityId: member.entityId as EntityId,
-          })),
+          members: [...item.members],
         });
       } catch (error: unknown) {
         failed.push(`${item.name}: ${toMessage(error)}`);
@@ -484,7 +521,7 @@ export function ScenesPage() {
         >
           <ul>
             {rows.map((scene) => {
-              const memberAreas = areaNamesFor(scene, entityById);
+              const memberAreas = areaNamesFor(scene, entityById, areaByKey);
               const isBusy = busyId === scene.id;
               const place =
                 scene.areaKey === null
@@ -514,11 +551,11 @@ export function ScenesPage() {
                       >
                         {scene.name}
                       </Link>
-                      {scene.unresolvedMembers.length > 0 ? (
+                      {sceneMissingCount(scene) > 0 ? (
                         <span className="flex items-center gap-1 truncate text-ui-sm text-danger">
                           <AppIcon id="triangle-alert" size={12} />
                           {t('library.scenes.waiting', {
-                            count: scene.unresolvedMembers.length,
+                            count: sceneMissingCount(scene),
                             defaultValue_one: '1 member waits for an entity',
                             defaultValue_other: '{{count}} members wait for an entity',
                           })}
@@ -531,7 +568,7 @@ export function ScenesPage() {
                     </span>
                   </span>
                   <span className="hidden font-mono text-mono-ui text-foreground-muted tabular md:block">
-                    {scene.members.length}
+                    {sceneEntityCount(scene)}
                   </span>
                   <span className="flex justify-end">
                     {canApply ? (
@@ -539,9 +576,7 @@ export function ScenesPage() {
                         variant="ghost"
                         size="compact"
                         isBusy={isBusy}
-                        disabled={
-                          (busyId !== null && !isBusy) || scene.unresolvedMembers.length > 0
-                        }
+                        disabled={(busyId !== null && !isBusy) || sceneMissingCount(scene) > 0}
                         onClick={() => {
                           setBusyId(scene.id);
                           apply.mutate(scene.id);

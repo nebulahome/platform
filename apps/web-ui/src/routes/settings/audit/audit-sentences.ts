@@ -437,6 +437,7 @@ export const AUDIT_SENTENCES: Readonly<Record<SaidAction, Message>> = {
   'role.delete': defineMessage('audit.actions.roleDelete', '{{who}} deleted the role {{thing}}'),
   'role.update': defineMessage('audit.actions.roleUpdate', '{{who}} changed the role {{thing}}'),
   'scene.apply': defineMessage('audit.actions.sceneApply', '{{who}} started the scene {{thing}}'),
+  'scene.try': defineMessage('audit.actions.sceneTry', '{{who}} tried part of a scene'),
   'scene.create': defineMessage('audit.actions.sceneCreate', '{{who}} created the scene {{thing}}'),
   'scene.delete': defineMessage('audit.actions.sceneDelete', '{{who}} deleted the scene {{thing}}'),
   'scene.update': defineMessage('audit.actions.sceneUpdate', '{{who}} changed the scene {{thing}}'),

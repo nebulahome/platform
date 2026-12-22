@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ImportedAutomation } from '@/library/ha-import';
-import { missingOfAutomations, renameReferences } from '@/library/library-import';
+import {
+  missingOfAutomations,
+  missingOfScenes,
+  renameReferences,
+  resolveScenes,
+} from '@/library/library-import';
+import { GUESTS, SCENE_ENTITIES } from '@/testing/scene-samples';
 
 const SAMPLE: ImportedAutomation = {
   key: 'evening',
@@ -78,5 +84,56 @@ describe('renameReferences', () => {
     expect(json).not.toContain('old_kitchen');
     expect(json).toContain('"tagKey":"night"');
     expect(json).not.toContain('old_night');
+  });
+});
+
+describe('imported scenes', () => {
+  const has = {
+    entity: (entityId: string) => SCENE_ENTITIES.some((entity) => entity.entityId === entityId),
+    area: (areaKey: string) => areaKey === 'kitchen',
+    tag: () => true,
+  };
+  const entityOf = (entityId: string) =>
+    SCENE_ENTITIES.find((entity) => entity.entityId === entityId);
+
+  it('name the entities, the rooms and what each entity has to take', () => {
+    expect(missingOfScenes([GUESTS], has)).toEqual({
+      entities: [{ entityId: 'light.guest_room', uses: 1, capabilities: ['on_off', 'level'] }],
+      areas: [{ key: 'cellar', uses: 1 }],
+      tags: [],
+    });
+  });
+
+  it('are pointed at what the house has, what an entity cannot take left out', () => {
+    const [scene] = resolveScenes(
+      [GUESTS],
+      {
+        entities: new Map([['light.guest_room', 'switch.coffee']]),
+        areas: new Map([['cellar', 'kitchen']]),
+      },
+      entityOf,
+    );
+
+    expect(scene?.members.slice(1, 3)).toEqual([
+      {
+        target: { kind: 'entity', entityId: 'switch.coffee' },
+        commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
+      },
+      {
+        target: { kind: 'area', areaKey: 'kitchen', domain: 'light', exclude: [] },
+        commands: [{ capability: 'on_off', params: { command: 'turn_off' } }],
+      },
+    ]);
+  });
+
+  it('keep the first of two members that land on the same thing', () => {
+    const [scene] = resolveScenes(
+      [GUESTS],
+      { entities: new Map([['light.guest_room', 'light.floor_lamp']]) },
+      entityOf,
+    );
+
+    expect(scene?.members).toHaveLength(GUESTS.members.length - 1);
+    expect(scene?.members[0]?.commands[1]?.params['level']).toBe(70);
   });
 });

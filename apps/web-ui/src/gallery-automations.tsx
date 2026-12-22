@@ -25,7 +25,7 @@ import { AliasesPage } from '@/routes/library/aliases/aliases-page';
 import type { EditorEntry } from '@/routes/library/automation-row';
 import { TreeEditorPage } from '@/routes/library/automation-tree/tree-editor-page';
 import { AutomationsPage } from '@/routes/library/automations-page';
-import { ScenePage } from '@/routes/library/scene-page';
+import { SceneEditorPage } from '@/routes/library/scene-editor/scene-editor-page';
 import { ScenesPage } from '@/routes/library/scenes-page';
 import { SETTINGS_QUERY_KEYS } from '@/settings/api';
 import {
@@ -36,6 +36,7 @@ import {
 import { sampleCalendars } from '@/testing/calendar-samples';
 import { anArea, anEntity } from '@/testing/fixtures';
 import { aPackage } from '@/testing/package-fixtures';
+import { MOVIE_NIGHT, seedSceneHouse } from '@/testing/scene-samples';
 
 /**
  * An address, as the format holds one.
@@ -499,8 +500,10 @@ const EVENING_SCENE: SceneView = {
   icon: null,
   areaKey: 'living_room',
   onFailure: 'partial',
-  unresolvedMembers: [],
   members: [],
+  missing: { entities: [], areas: [], tags: [] },
+  counts: [{ domain: 'light', count: 3 }],
+  lastRun: null,
 };
 
 /**
@@ -689,55 +692,8 @@ function automationCache(automations: readonly AutomationView[]): QueryClient {
   return client;
 }
 
-/** The board's Evening scene: one member of every kind, and one waiting for an entity. */
-const SCENE_PAGE: SceneView = {
-  ...EVENING_SCENE,
-  members: [
-    {
-      entityId: entity('light.living_room'),
-      entityName: 'Living room ceiling',
-      targetState: { on_off: { isOn: true }, level: { level: 40 } },
-    },
-    {
-      entityId: entity('light.lr_strip'),
-      entityName: 'Living room strip',
-      targetState: { on_off: { isOn: true }, color_hs: { hue: 235, saturation: 80 } },
-    },
-    {
-      entityId: entity('cover.lr_blinds'),
-      entityName: 'Blinds',
-      targetState: { cover: { position: 0, tilt: 30, motion: 'stopped' } },
-    },
-    {
-      entityId: entity('climate.hall'),
-      entityName: 'Thermostat',
-      targetState: {
-        thermostat: { currentTemperature: 20, targetTemperature: 21, mode: 'heat', action: 'idle' },
-      },
-    },
-    {
-      entityId: entity('media_player.speaker'),
-      entityName: 'Speaker',
-      targetState: { media_player: { playback: 'playing', volume: 30, isMuted: false } },
-    },
-    {
-      entityId: entity('lock.front_door'),
-      entityName: 'Front door',
-      targetState: { lock: { lockState: 'locked' } },
-    },
-  ],
-  unresolvedMembers: [
-    {
-      entityId: entity('light.garden'),
-      targetState: { on_off: { isOn: true } },
-    },
-  ],
-};
-
 /** The cache of the list and the editor. */
 const FULL_CACHE = automationCache(AUTOMATIONS);
-
-FULL_CACHE.setQueryData(LIBRARY_QUERY_KEYS.scenes, [SCENE_PAGE]);
 
 /** The cache of a house with nothing yet. */
 const EMPTY_CACHE = automationCache([]);
@@ -927,15 +883,20 @@ export function EmptyLibrarySample() {
   );
 }
 
+/** The cache of the scene editor, on a house of its own. */
+const SCENE_CACHE = automationCache([]);
+
+seedSceneHouse(SCENE_CACHE);
+
 /**
- * A scene's own page, on the board's Evening.
+ * The scene editor. The whole of it, with a house that answers: `pnpm preview:scene`.
  *
  * @returns The page.
  */
-export function ScenePageSample() {
+export function SceneEditorSample() {
   return (
-    <Frame path="/scenes/:sceneId" at={`/scenes/${SCENE_PAGE.id}`} cache={FULL_CACHE}>
-      <ScenePage />
+    <Frame path="/scenes/:sceneId" at={`/scenes/${MOVIE_NIGHT.id}`} cache={SCENE_CACHE}>
+      <SceneEditorPage />
     </Frame>
   );
 }

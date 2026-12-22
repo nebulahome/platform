@@ -7119,84 +7119,9 @@
       "wholeFloor": "Tutto il piano",
       "wholeHouse": "Tutta la casa"
     },
-    "scene": {
-      "reading": "Lettura…",
-      "thereIsNoScene": "Non c'è nessuna scena con quell'id."
-    },
-    "sceneApply": {
-      "applied": "{{name}} applicata",
-      "failed": "Impossibile applicare {{name}}",
-      "failedMember": "non riuscito",
-      "partly_many": "{{name}} applicata, ma {{count}} non hanno risposto",
-      "partly_one": "{{name}} applicata, ma {{count}} non ha risposto",
-      "partly_other": "{{name}} applicata, ma {{count}} non hanno risposto"
-    },
     "sceneDialog": {
-      "addToTheScene": "Aggiungi alla scena",
-      "applyNow": "Applica ora",
-      "area": "Area",
-      "configureName": "Configura {{name}}",
-      "dialogIsShut": "La finestra è chiusa",
-      "howItApplies": "Come si applica",
-      "key": "Chiave",
-      "keyMustStartWith": "La chiave deve iniziare con una lettera e usare solo lettere minuscole, cifre e trattini bassi.",
-      "keyNeverChanges": "La chiave non cambia mai.",
-      "members": "Membri",
-      "nameCannotBeBlank": "Il nome non può essere vuoto.",
-      "newScene": "Nuova scena",
-      "noArea": "Nessuna",
-      "noneYetAddAn": "Ancora nessuno. Aggiungi un'entità per catturare come è in questo momento.",
-      "removeQuestion": "Rimuovere {{name}}? Non sarà più possibile applicarla.",
-      "removeTitle": "Rimuovi {{title}}",
-      "savedSetOfStates": "Un insieme di stati salvati. Ogni entità che aggiungi parte da quello che legge ora.",
-      "scenes": "Scene",
-      "whatItIs": "Cos'è",
-      "whatTheApiAnd": "Come la chiamano l'API e le automazioni. Non cambia più dopo questo.",
-      "created": "{{name}} creata",
-      "saved": "{{name}} salvata",
-      "notSaved": "La scena non è stata salvata",
       "removed": "{{name}} eliminata",
-      "notRemoved": "La scena non è stata eliminata",
-      "notInTheHouse": "Non è in questa casa. Scegli l'entità che rappresenta; fino ad allora la scena non si può applicare.",
-      "standsFor": "Rappresenta",
-      "removeFromTheScene": "Togli dalla scena",
-      "closeTitle": "Chiudi {{title}}",
-      "openTitle": "Apri {{title}}",
-      "unavailableKeepsValues": "Non disponibile ora · tiene gli ultimi valori che aveva.",
-      "importedTitle": "Caricata nel modulo",
-      "importedNote": "Salvala per tenerla.",
-      "cannotApplyYet": "Alcuni membri aspettano un'entità: sceglile prima.",
-      "file": "File",
-      "fileNote": "Come un unico file .json, da conservare o da portare in un'altra casa. Importa legge anche le scene di Home Assistant.",
-      "export": "Esporta",
-      "import": "Importa",
-      "membersNote_one": "{{count}} entità · aggiunta con lo stato attuale, poi modificata qui.",
-      "membersNote_many": "{{count}} entità · ognuna aggiunta con lo stato attuale, poi modificata qui.",
-      "membersNote_other": "{{count}} entità · ognuna aggiunta con lo stato attuale, poi modificata qui."
-    },
-    "sceneMemberFields": {
-      "level": "Livello",
-      "lock": "Serratura",
-      "locked": "Bloccata",
-      "mode": "Modalità",
-      "muted": "Muto",
-      "paused": "In pausa",
-      "playback": "Riproduzione",
-      "playing": "In riproduzione",
-      "position": "Posizione",
-      "power": "Accensione",
-      "stopped": "Fermo",
-      "targetTemperature": "Temperatura obiettivo",
-      "tilt": "Inclinazione",
-      "unlocked": "Sbloccata",
-      "volume": "Volume",
-      "white": "Bianco",
-      "colour": "Colore",
-      "saturation": "Saturazione",
-      "closed": "Chiusa",
-      "offKeepsTheRest": "Livello e colore non valgono finché è spenta.",
-      "colourTemperature": "Temperatura di colore",
-      "hue": "Tinta"
+      "notRemoved": "La scena non è stata eliminata"
     },
     "scenes": {
       "apply": "Applica",
@@ -8279,7 +8204,6 @@
       "reaches": "{{part}} raggiunge {{value}}",
       "leaves": "{{part}} lascia {{value}}"
     },
-    "copyId": "Copia id",
     "deviceRemoval": {
       "aliasesRead_many": "Degli alias leggono le sue entità: prima falli puntare altrove",
       "aliasesRead_one": "Un alias legge le sue entità: prima fallo puntare altrove",
@@ -11046,9 +10970,6 @@
     "off": "Disattivata",
     "missingEntity": "Manca un'entità che usa",
     "needsSetup": "Da configurare",
-    "members_one": "{{count}} membro",
-    "members_many": "{{count}} membri",
-    "members_other": "{{count}} membri",
     "devices_one": "{{count}} dispositivo",
     "devices_many": "{{count}} dispositivi",
     "devices_other": "{{count}} dispositivi",
@@ -12692,7 +12613,8 @@
       "userTwoFactorDisabled": "{{who}} ha disattivato la propria autenticazione a due fattori",
       "userTwoFactorEnabled": "{{who}} ha attivato la propria autenticazione a due fattori",
       "userUnlink": "{{who}} ha scollegato {{thing}} dal Single Sign-On",
-      "userUpdate": "{{who}} ha modificato l'account di {{thing}}"
+      "userUpdate": "{{who}} ha modificato l'account di {{thing}}",
+      "sceneTry": "{{who}} ha provato parte di una scena"
     },
     "anyone": "Chiunque",
     "atHome": "in casa ({{address}})",
@@ -12787,5 +12709,257 @@
     "text": "Qualcosa nell'interfaccia non ha funzionato. La casa continua a funzionare.",
     "reload": "Ricarica",
     "home": "Vai alla pagina iniziale"
+  },
+  "entitySettings": {
+    "words": {
+      "on": "Acceso",
+      "off": "Spento",
+      "open": "Aperta",
+      "closed": "Chiusa",
+      "locked": "Bloccata",
+      "unlocked": "Sbloccata",
+      "playing": "In riproduzione",
+      "paused": "In pausa",
+      "stopped": "Fermo",
+      "repeatOff": "No",
+      "repeatAll": "Tutti",
+      "repeatOne": "Uno",
+      "forward": "Avanti",
+      "reverse": "Indietro",
+      "noEffect": "Nessuno",
+      "partlyOpen": "Aperta al {{value}}",
+      "range": "Da {{low}} a {{high}}",
+      "modeTo": "{{mode}} a {{temperature}}",
+      "muted": "Muto",
+      "oscillating": "Oscillazione",
+      "named": "{{name}} {{value}}"
+    },
+    "anyColour": "Un altro colore",
+    "mixed": "Diversi",
+    "some": "Solo {{some}} di {{all}}",
+    "leave": "Lascia com’è: {{setting}}"
+  },
+  "sceneApply": {
+    "applied": "{{name}} applicata",
+    "partial": "{{applied}} di {{total}} applicate",
+    "putBack": "{{name}} annullata",
+    "putBackNote": "Tutto è tornato com’era.",
+    "failed": "Impossibile applicare {{name}}",
+    "retry": "Riprova",
+    "more_one": "{{count}} altra",
+    "more_many": "altre {{count}}",
+    "more_other": "altre {{count}}",
+    "silent_one": "{{who}} non ha risposto.",
+    "silent_many": "{{who}} non hanno risposto.",
+    "silent_other": "{{who}} non hanno risposto.",
+    "appliedNote_one": "{{count}} entità in {{time}}.",
+    "appliedNote_many": "{{count}} entità in {{time}}.",
+    "appliedNote_other": "{{count}} entità in {{time}}."
+  },
+  "sceneEditor": {
+    "missing": {
+      "words": "Non è in questa casa",
+      "kicker": "Manca",
+      "note": "Non è in questa casa. Finché non scegli cosa rappresenta, la scena non si può applicare.",
+      "standsFor": "Rappresenta",
+      "taken": "È già nella scena",
+      "takenNote": "La imposta già un altro blocco.",
+      "was": "Cosa doveva impostare",
+      "wasNote": "Resta tutto quello che la nuova entità accetta."
+    },
+    "unavailable": "Ora non disponibile",
+    "pick": "Scegli {{name}}",
+    "code": {
+      "appliedNote": "La griglia ora segue il codice.",
+      "label": "Scena in JSON",
+      "same": "Uguale alla griglia",
+      "changed_one": "{{count}} riga modificata · applicata tornando alla griglia",
+      "changed_many": "{{count}} righe modificate · applicate tornando alla griglia",
+      "changed_other": "{{count}} righe modificate · applicate tornando alla griglia"
+    },
+    "identity": {
+      "untitled": "Nuova scena",
+      "applied": "Applicata {{when}}",
+      "partial": "Applicata in parte {{when}}",
+      "putBack": "Annullata {{when}}",
+      "failed": "Non applicata {{when}}",
+      "applying": "In applicazione",
+      "never": "Mai applicata",
+      "label": "Scena",
+      "back": "Torna alle scene",
+      "missing_one": "Non si può applicare: manca un’entità",
+      "missing_many": "Non si può applicare: ne mancano {{count}}",
+      "missing_other": "Non si può applicare: ne mancano {{count}}"
+    },
+    "capture": {
+      "nothing": "Niente da prendere",
+      "nothingNote": "Quello che hai scelto non dice com’è adesso.",
+      "note": "Salva per tenerlo.",
+      "done_one": "{{who}}: impostata com’è adesso",
+      "done_many": "{{who}}: impostate come sono adesso",
+      "done_other": "{{who}}: impostate come sono adesso"
+    },
+    "save": {
+      "name": "Prima dai un nome",
+      "empty": "Prima aggiungi un’entità",
+      "emptyNote": "Senza, non fa niente.",
+      "failed": "La scena non è stata salvata"
+    },
+    "adding": {
+      "all": "Tutti i tipi di {{name}} sono già nella scena",
+      "confirm": "Aggiungi"
+    },
+    "menu": {
+      "captureAll": "Usa attuale per tutte",
+      "captureAllNote": "Imposta ogni entità com’è adesso",
+      "deleteNote": "Rimuovi questa scena",
+      "label": "Blocco",
+      "pick": "Seleziona",
+      "unpick": "Deseleziona",
+      "removeKey": "Canc"
+    },
+    "view": {
+      "grid": "Griglia"
+    },
+    "apply": {
+      "now": "Applica ora",
+      "busy": "Applicazione…",
+      "new": "Aggiungi qualcosa e salva, per applicarla",
+      "missing": "Manca qualcosa che la scena imposta",
+      "title": "Imposta la casa come dice la scena, adesso",
+      "denied": "Non puoi applicare le scene"
+    },
+    "add": "Aggiungi alla scena",
+    "row": {
+      "add": "Aggiungi a {{kind}}",
+      "chosen": "{{chosen}} di {{all}} selezionate",
+      "onOff": "{{on}} accese, {{off}} spente",
+      "changed": "Ha modifiche non salvate",
+      "clear": "Deseleziona",
+      "selectAll": "Seleziona tutto"
+    },
+    "import": {
+      "lead": "Importa una scena da un file JSON.",
+      "add": "Aggiungi alla scena",
+      "addNote": "Tiene quello che c’è; chi imposta la stessa cosa ne prende il posto.",
+      "replace": "Sostituisci tutto",
+      "replaceNote": "Annulla riporta quello che c’è adesso.",
+      "blocks_one": "{{count}} blocco",
+      "blocks_many": "{{count}} blocchi",
+      "blocks_other": "{{count}} blocchi"
+    },
+    "delete": {
+      "failed": "La scena non è stata eliminata",
+      "note": "Quello che ha impostato resta com’è. Non si può annullare.",
+      "used_one": "{{names}} la applica, e fallirà in quel punto.",
+      "used_many": "{{names}} la applicano, e falliranno in quel punto.",
+      "used_other": "{{names}} la applicano, e falliranno in quel punto."
+    },
+    "place": {
+      "tag": "Tag",
+      "floor": "Piano",
+      "room": "Stanza"
+    },
+    "foot": {
+      "try": "Prova",
+      "trying": "In prova…",
+      "tryTitle": "Manda solo questo alla casa, adesso",
+      "capture": "Usa attuale",
+      "captureTitle": "Impostalo com’è in questo momento",
+      "remove": "Rimuovi",
+      "removeTitle": "Toglilo dalla scena (Canc)"
+    },
+    "empty": {
+      "title": "Cosa deve impostare questa scena?",
+      "note": "Aggiungi entità, una stanza o un tag. Le entità entrano come sono adesso."
+    },
+    "outcome": {
+      "applied": "Applicata",
+      "appliedLower": "applicata",
+      "partlyApplied": "Applicata in parte",
+      "partial": "In parte",
+      "partialLower": "in parte",
+      "putBack": "Annullata",
+      "putBackLower": "annullata",
+      "failed": "Non applicata"
+    },
+    "history": {
+      "by": "Da {{name}}",
+      "byAlias": "Da un alias",
+      "byAutomation": "Da un’automazione",
+      "byHand": "A mano",
+      "skipped": "Lasciate com’erano, senza niente da impostare: {{names}}",
+      "show": "Mostra sulla griglia",
+      "notSaved": "Mai applicata: prima salva la scena.",
+      "gone": "Impostate allora e non più nella scena: {{names}}",
+      "notYet": "Non era ancora nella scena, {{when}}.",
+      "putBack_one": "{{count}} entità rimessa com’era",
+      "putBack_many": "{{count}} entità rimesse com’erano",
+      "putBack_other": "{{count}} entità rimesse com’erano",
+      "well_one": "{{count}} entità impostata",
+      "well_many": "{{count}} entità impostate",
+      "well_other": "{{count}} entità impostate"
+    },
+    "mark": {
+      "silent": "Non ha risposto",
+      "allSilent": "Nessuna ha risposto",
+      "someSilent": "{{failed}} di {{all}} non hanno risposto",
+      "skipped": "Non accetta niente di quello che questo blocco imposta",
+      "putBack": "Rimessa com’era",
+      "done": "Fatto",
+      "running": "In arrivo"
+    },
+    "try": {
+      "note": "Solo una prova: niente è stato salvato.",
+      "failed": "Impossibile provare {{who}}",
+      "answered_one": "{{who}} ha risposto",
+      "answered_many": "{{who}} hanno risposto",
+      "answered_other": "{{who}} hanno risposto",
+      "silent_one": "{{who}} non ha risposto",
+      "silent_many": "{{who}} non hanno risposto",
+      "silent_other": "{{who}} non hanno risposto"
+    },
+    "now": {
+      "differ": "Non tutte uguali",
+      "nothing": "Sconosciuto",
+      "already": "Già come nella scena",
+      "is": "Ora: {{words}}"
+    },
+    "several": {
+      "kicker": "Imposta insieme",
+      "title_one": "{{count}} selezionata",
+      "title_many": "{{count}} selezionate",
+      "title_other": "{{count}} selezionate"
+    },
+    "settings": {
+      "instead": "Al posto di: {{setting}}",
+      "group": "Come saranno",
+      "one": "Come sarà",
+      "keptMany": "Il resto è conservato, e torna quando sono accese.",
+      "keptOne": "Il resto è conservato, e torna quando si accende.",
+      "add": "Aggiungi qualcosa da impostare",
+      "several_one": "Imposta su {{count}}",
+      "several_many": "Imposta su tutte e {{count}}",
+      "several_other": "Imposta su tutte e {{count}}"
+    },
+    "details": {
+      "namePlaceholder": "Serata film",
+      "key": "Chiave",
+      "keyNote": "non cambia mai",
+      "area": "Area",
+      "noArea": "Nessuna"
+    },
+    "group": {
+      "nothing": "Qui non resta niente da impostare: ogni entità è esclusa o segue un altro blocco.",
+      "own_one": "{{names}} segue il suo blocco.",
+      "own_many": "{{names}} seguono il loro blocco.",
+      "own_other": "{{names}} seguono il loro blocco.",
+      "smaller_one": "{{count}} segue {{name}}, che ne imposta meno.",
+      "smaller_many": "{{count}} seguono {{name}}, che ne imposta meno.",
+      "smaller_other": "{{count}} seguono {{name}}, che ne imposta meno."
+    },
+    "removed_one": "{{who}}: rimossa",
+    "removed_many": "{{who}}: rimosse",
+    "removed_other": "{{who}}: rimosse"
   }
 }

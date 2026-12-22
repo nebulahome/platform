@@ -32,7 +32,9 @@ const SCENE = {
   areaKey: null,
   onFailure: 'partial',
   members: [],
-  unresolvedMembers: [],
+  missing: { entities: [], areas: [], tags: [] },
+  counts: [],
+  lastRun: null,
 } as unknown as SceneView;
 
 const AUTOMATION = {

@@ -10,6 +10,7 @@ import type { PackageState, SceneView, UserView } from '@nebulahome/contracts';
 import { isInAreas } from '@/lib/area-tree';
 import { matchesQuery } from '@/lib/search-text';
 import { nonDefault, readChoice, type ListCodec } from '@/lib/use-list-state';
+import { sceneMissingCount } from '@/library/scene-counts';
 
 // --- scenes ---------------------------------------------------------------------------------
 
@@ -87,7 +88,7 @@ export function matchesSceneFilter(
     return false;
   }
 
-  if (filter.isWaiting && scene.unresolvedMembers.length === 0) {
+  if (filter.isWaiting && sceneMissingCount(scene) === 0) {
     return false;
   }
 
