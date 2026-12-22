@@ -182,7 +182,7 @@ export function registerRegistryRoutes(environment: RouteEnvironment, context: A
      * Lists scenes.
      *
      * @param route - Who is asking.
-     * @returns Every scene, with the states it sets.
+     * @returns Every scene, with what it sets.
      */
     async (route): Promise<{ items: SceneView[] }> => {
       requirePermission(route.identity, 'scene:read');
@@ -206,8 +206,7 @@ export function registerRegistryRoutes(environment: RouteEnvironment, context: A
     /**
      * Creates a scene.
      *
-     * Members are stored as target states; applying them is a separate request that fans out
-     * ordinary entity commands.
+     * Nothing is sent: applying it is a request of its own.
      *
      * @param route - The body and who is asking.
      * @returns The scene as it now stands.
@@ -355,6 +354,8 @@ export function registerRegistryRoutes(environment: RouteEnvironment, context: A
      */
     async (route): Promise<Page<SceneRun>> => {
       requirePermission(route.identity, 'scene:read');
+      // Who was home and pressed it, and when: a guest may apply a scene and read no history.
+      requirePermission(route.identity, 'history:read');
 
       return listSceneRuns(context.db, route.params.sceneId, {
         limit: route.query.limit,

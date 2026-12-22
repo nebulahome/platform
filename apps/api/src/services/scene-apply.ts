@@ -42,10 +42,12 @@ import { isAuditedCapability } from './commands.js';
 import { nameRuns } from './scenes.js';
 
 /**
- * How much longer than the apply's own deadline the API waits for `core`'s answer: the ten
- * seconds `core` gives a rollback after an apply that ran out of time, and the way back.
+ * How much longer than the apply's own deadline the API waits for `core`'s answer: a command sent
+ * just before the deadline may take 11 seconds to be answered, the rollback after it has ten, and
+ * so may the last command of the rollback; then the way back. Given up sooner, a lock that moved
+ * would be left out of the audit log.
  */
-const ANSWER_MARGIN_MS = 12_000;
+const ANSWER_MARGIN_MS = 35_000;
 
 /** What applying a scene needs beyond the database. */
 export type ApplySceneOptions = {
@@ -115,7 +117,8 @@ async function askCore(
       deadlineMs,
     },
     applySceneReplySchema,
-    { traceId, timeoutMs: deadlineMs + ANSWER_MARGIN_MS },
+    // Expires: an apply reported as failed must not start late, once those before it are done.
+    { traceId, timeoutMs: deadlineMs + ANSWER_MARGIN_MS, expires: true },
   );
 
   for (const { entityId, capability, command } of reply.sent) {

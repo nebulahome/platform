@@ -411,6 +411,11 @@ describe('the times a scene was applied', () => {
     );
     const view = await call(read, 'GET', `/scenes/${sceneId}`);
 
+    // A guest applies scenes and reads no history.
+    expect(
+      (await call([{ key: 'scene:read', scope: '*' }], 'GET', `/scenes/${sceneId}/runs`)).status,
+    ).toBe(403);
+
     expect(first.items.map((run) => [run.time, run.startedByName])).toEqual([
       [at(3), 'Scene tester'],
       [at(2), null],

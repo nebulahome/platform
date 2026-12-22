@@ -429,7 +429,15 @@ export async function listSceneRuns(
   sceneId: string,
   page: { limit: number; cursor?: string },
 ): Promise<PageResult<SceneRun>> {
-  await readScene(db, sceneId);
+  const [scene] = await db
+    .select({ id: schema.registry.scenes.id })
+    .from(schema.registry.scenes)
+    .where(eq(schema.registry.scenes.id, sceneId))
+    .limit(1);
+
+  if (scene === undefined) {
+    throw new NotFoundError('No scene has that id', { details: { id: sceneId } });
+  }
 
   const runs = schema.history.sceneRuns;
   const rows = await db
