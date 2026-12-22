@@ -21,6 +21,9 @@ export type ChipChoice = {
   /** A mark before the label: a model's token. */
   readonly leading?: ReactNode;
 
+  /** A line under the label: the part of a device it is. The chips then stand in two columns. */
+  readonly note?: string;
+
   /** Tooltip text rendered on the chip. */
   readonly title?: string;
 };
@@ -73,9 +76,14 @@ export function ChoiceChips(props: ChoiceChipsProps) {
     tone = 'neutral',
   } = props;
   const isExclude = tone === 'exclude';
+  const isTall = options.some((option) => option.note !== undefined);
 
   return (
-    <div role="group" aria-label={label} className={cn('flex flex-wrap gap-1.5', className)}>
+    <div
+      role="group"
+      aria-label={label}
+      className={cn(isTall ? 'grid grid-cols-2 gap-1.5' : 'flex flex-wrap gap-1.5', className)}
+    >
       {options.map((option) => {
         const isChosen = value.includes(option.value);
 
@@ -84,9 +92,11 @@ export function ChoiceChips(props: ChoiceChipsProps) {
             key={option.value}
             title={option.title}
             className={cn(
-              'flex h-control-sm items-center rounded-chip border px-3 text-ui',
+              'flex items-center border text-ui',
+              isTall ? 'min-h-11.5 min-w-0 rounded-field py-1.5' : 'h-control-sm rounded-chip',
+              isTall && option.leading !== undefined ? 'px-2.5' : 'px-3',
               isDisabled ? 'cursor-default opacity-60' : 'press cursor-pointer',
-              option.leading !== undefined && 'gap-1.75 pl-1.25',
+              option.leading !== undefined && (isTall ? 'gap-2' : 'gap-1.75 pl-1.25'),
               isChosen
                 ? isExclude
                   ? 'border-dashed border-border-strong bg-transparent text-foreground-subtle line-through'
@@ -128,7 +138,18 @@ export function ChoiceChips(props: ChoiceChipsProps) {
                 {option.leading}
               </span>
             )}
-            {option.label}
+            {isTall ? (
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate text-ui-sm font-medium">{option.label}</span>
+                {option.note === undefined ? null : (
+                  <span className="truncate text-caption text-foreground-subtle no-underline">
+                    {option.note}
+                  </span>
+                )}
+              </span>
+            ) : (
+              option.label
+            )}
           </label>
         );
       })}

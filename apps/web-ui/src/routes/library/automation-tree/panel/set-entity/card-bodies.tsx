@@ -355,7 +355,7 @@ export function CardBody(props: CardBodyProps) {
           value={level}
           display={`${String(Math.round(level))} %`}
           fill={isLight ? 'warm' : 'accent'}
-          icon={<AppIcon id="sun" size={14} />}
+          icon={<AppIcon id="sun" />}
           onChange={(next) => {
             set('level', Math.round(next), true);
           }}
@@ -387,7 +387,7 @@ export function CardBody(props: CardBodyProps) {
             value={white}
             display={`${String(Math.round(white))} %`}
             fill="warm"
-            icon={<AppIcon size={14} id="sun-medium" />}
+            icon={<AppIcon id="sun-medium" />}
             onChange={(next) => {
               set('white', Math.round(next), true);
             }}
@@ -500,7 +500,7 @@ export function CardBody(props: CardBodyProps) {
             value={value}
             display={`${String(Math.round(value))} %`}
             fill="cyan"
-            icon={<AppIcon size={14} id={isPosition ? 'blinds' : 'rotate-3d'} />}
+            icon={<AppIcon id={isPosition ? 'blinds' : 'rotate-3d'} />}
             onChange={(next) => {
               set(cardKey, Math.round(next), true);
             }}
@@ -744,7 +744,7 @@ export function CardBody(props: CardBodyProps) {
             value={humidity}
             display={`${String(Math.round(humidity))} %`}
             fill="cyan"
-            icon={<AppIcon size={14} id="droplets" />}
+            icon={<AppIcon id="droplets" />}
             onChange={(next) => {
               set('humidity', Math.round(next), true);
             }}
@@ -828,7 +828,7 @@ export function CardBody(props: CardBodyProps) {
               value={volume}
               display={`${String(Math.round(volume))} %`}
               fill="violet"
-              icon={<AppIcon size={14} id="volume-2" />}
+              icon={<AppIcon id="volume-2" />}
               onChange={(next) => {
                 set('volume', Math.round(next), true);
               }}
@@ -1325,7 +1325,7 @@ export function CardBody(props: CardBodyProps) {
             value={percentage}
             display={`${String(Math.round(percentage))} %`}
             fill="cyan"
-            icon={<AppIcon size={14} id="fan" />}
+            icon={<AppIcon id="fan" />}
             onChange={(next) => {
               set('percentage', Math.round(next), true);
             }}

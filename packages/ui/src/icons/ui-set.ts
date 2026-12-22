@@ -208,6 +208,7 @@ import {
   Rss,
   Scan,
   ScanEye,
+  ScanLine,
   Search,
   SearchX,
   Send,
@@ -547,6 +548,7 @@ export const BUILTIN_UI_NODES = {
   'alarm-clock': drawing(AlarmClock),
   'person-standing': drawing(PersonStanding),
   'scan-eye': drawing(ScanEye),
+  'scan-line': drawing(ScanLine),
   'maximize-2': drawing(Maximize2),
   'octagon-alert': drawing(OctagonAlert),
 

@@ -1058,6 +1058,26 @@
   height: 34px;
 }
 
+/* On a cell of a scene's grid the mark is a dot after the name: the corner is for choosing. */
+.block-cell-edited {
+  flex: none;
+  align-self: center;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--color-warning);
+  opacity: 0;
+  scale: 0;
+  transition:
+    opacity 160ms,
+    scale 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.block-node[data-edited] .block-cell-edited {
+  opacity: 1;
+  scale: 1;
+}
+
 @keyframes block-flash {
   from {
     box-shadow: 0 0 0 0 var(--block-flash);
@@ -1114,6 +1134,15 @@
 
 .canvas-panel-view {
   animation: canvas-panel-swap 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* The picture of the last view, dissolving over the one that took its place. */
+.canvas-panel-leaving {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  background: var(--color-surface);
+  pointer-events: none;
 }
 
 @keyframes canvas-panel-swap {
@@ -1256,7 +1285,7 @@
   animation: block-flash-still 760ms ease-out forwards;
 }
 
-[data-motion='reduced'] .block-node .block-node-edited {
+[data-motion='reduced'] .block-node :is(.block-node-edited, .block-cell-edited) {
   transition: none;
 }
 
@@ -1280,7 +1309,7 @@
     animation: block-flash-still 760ms ease-out forwards;
   }
 
-  :root:not([data-motion='full']) .block-node .block-node-edited {
+  :root:not([data-motion='full']) .block-node :is(.block-node-edited, .block-cell-edited) {
     transition: none;
   }
 }
@@ -1815,16 +1844,50 @@
 }
 
 /*
- * The editors' bar (N-Blocks-Actions): a 36px bar the label and the reading sit inside, filled to
- * the value in the fill colour, or painted as the scale, with a thin mark at the value. The native
+ * The editors' bar (N-Blocks-Actions): a bar the label and the reading sit inside, filled to the
+ * value in the fill colour, or painted as the scale, with a thin mark at the value. The native
  * input lies over all of it, unseen, so keys, readers and fingers move it as they move any slider.
+ *
+ * Its icon and its words stand where those of what it sits among do: a `SelectField` (a 1px edge
+ * and 12px, a 16px icon, 8px), or, in a panel, a `PanelRow` (14px, 16px, 12px; the bar is 5px in).
  */
+@property --slider-at {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+
 .range-bar {
+  --bar-start: 0.8125rem;
+  --bar-end: 0.8125rem;
+  --bar-gap: 0.5rem;
+
   position: relative;
-  height: 2.25rem;
+  height: 2.375rem;
   overflow: hidden;
-  border-radius: var(--radius-tile);
+  border-radius: var(--radius-field);
   background: var(--slider-track, var(--color-surface-raised));
+}
+
+.range-bar[data-size='row'] {
+  --bar-start: 0.5625rem;
+  --bar-end: 0.875rem;
+  --bar-gap: 0.75rem;
+
+  height: 2.625rem;
+}
+
+.range-bar__name {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--bar-gap);
+}
+
+.range-bar__name > svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
 }
 
 .range-bar__fill {
@@ -1866,10 +1929,19 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0 0.75rem;
-  font-size: var(--text-caption);
+  padding: 0 var(--bar-end) 0 var(--bar-start);
+  font-size: var(--text-ui);
   color: var(--color-foreground);
   pointer-events: none;
+}
+
+/* Several values in one bar: full up to the lowest, faint from there to the highest. */
+.range-bar--mixed .range-bar__fill {
+  mask: linear-gradient(
+    90deg,
+    #000 calc(var(--slider-low) / var(--slider-at) * 100%),
+    rgb(0 0 0 / 0.5) 0
+  );
 }
 
 /* A fill drawn as a scale (a saturation from white to the full colour), cut where the value is:

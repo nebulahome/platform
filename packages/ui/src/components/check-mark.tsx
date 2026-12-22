@@ -66,6 +66,9 @@ export type CheckMarkProps = {
   /** `warning` paints it like a warning checkbox. */
   readonly tone?: 'primary' | 'warning';
 
+  /** The box of a list, or a round mark of 24 pixels on the corner of a card. */
+  readonly shape?: 'square' | 'round';
+
   /** The caller's classes: where it sits, what it does on focus. */
   readonly className?: string;
 };
@@ -77,7 +80,7 @@ export type CheckMarkProps = {
  * @returns The box, hidden from a screen reader.
  */
 export function CheckMark(props: CheckMarkProps) {
-  const { state, tone = 'primary', className } = props;
+  const { state, tone = 'primary', shape = 'square', className } = props;
 
   // The width in brackets: Tailwind 4 makes no class of `border-1.5`, and an empty box with no edge
   // was simply not there.
@@ -85,7 +88,8 @@ export function CheckMark(props: CheckMarkProps) {
     <span
       aria-hidden="true"
       className={cn(
-        'relative flex size-4.5 shrink-0 items-center justify-center rounded-check border-[1.5px] transition-colors duration-120',
+        'relative flex shrink-0 items-center justify-center border-[1.5px] transition-colors duration-120',
+        shape === 'round' ? 'size-6 rounded-pill' : 'size-4.5 rounded-check',
         state === false
           ? 'border-border-strong bg-transparent'
           : tone === 'warning'

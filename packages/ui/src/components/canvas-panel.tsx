@@ -9,9 +9,17 @@
  * Its head names what it shows, its body scrolls, its foot holds what is done to it. Its sections
  * are titled in small capitals beside a square in the lane's colour.
  */
-import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
 
 import { cn } from '../lib/cn.js';
+import { isMotionReduced, playMotion } from '../lib/motion.js';
 
 import { AppIcon } from './app-icon.js';
 import { GroupLabel } from './group-label.js';
@@ -64,6 +72,12 @@ export type CanvasPanelProps = {
    */
   readonly viewKey?: string;
 
+  /**
+   * How a new view takes the place of the last: it rises in (the default), or the last dissolves
+   * over it and nothing moves, for a panel whose views are much alike.
+   */
+  readonly swap?: 'rise' | 'dissolve';
+
   /** Where it sits over the canvas: position classes only. */
   readonly className?: string;
 
@@ -74,6 +88,139 @@ export type CanvasPanelProps = {
   readonly resize?: CanvasPanelResize;
 };
 
+/** How long the last view takes to dissolve, and a bar to glide to its new value. */
+const DISSOLVE_MS = 320;
+const GLIDE_MS = 520;
+
+/**
+ * Leaves a picture of a view over the one that takes its place, and fades it away. A copy, not the
+ * view itself: what is going can no longer change, nor be reached.
+ *
+ * @param view - The view that is going, still in the page.
+ */
+function dissolve(view: HTMLElement): void {
+  if (isMotionReduced() || typeof view.animate !== 'function' || view.parentElement === null) {
+    return;
+  }
+
+  const picture = view.cloneNode(true) as HTMLElement;
+  const scrolled = view.querySelector('[data-panel-body]')?.scrollTop ?? 0;
+
+  picture.inert = true;
+  picture.setAttribute('aria-hidden', 'true');
+  picture.dataset['leaving'] = '';
+  picture.classList.add('canvas-panel-leaving');
+
+  for (const named of picture.querySelectorAll('[id]')) {
+    named.removeAttribute('id');
+  }
+
+  view.parentElement.querySelector(':scope > [data-leaving]')?.remove();
+  view.parentElement.append(picture);
+
+  const body = picture.querySelector('[data-panel-body]');
+
+  if (body !== null) {
+    body.scrollTop = scrolled;
+  }
+
+  const fade = playMotion(picture, [{ opacity: 1 }, { opacity: 0 }], {
+    duration: DISSOLVE_MS,
+    easing: 'ease',
+    fill: 'forwards',
+  });
+
+  if (fade === null) {
+    picture.remove();
+  } else {
+    fade.addEventListener('finish', () => {
+      picture.remove();
+    });
+  }
+}
+
+/**
+ * Moves each bar of a new view from where the same bar stood in the last.
+ *
+ * @param view - The view just put in.
+ */
+function glideBars(view: HTMLElement): void {
+  const last = view.parentElement?.querySelector(':scope > [data-leaving]');
+
+  if (last === null || last === undefined) {
+    return;
+  }
+
+  const before = new Map(
+    [...last.querySelectorAll<HTMLElement>('[data-glide]')].map((bar) => [
+      bar.dataset['glide'],
+      bar.style.getPropertyValue('--slider-at'),
+    ]),
+  );
+
+  for (const bar of view.querySelectorAll<HTMLElement>('[data-glide]')) {
+    const from = before.get(bar.dataset['glide']);
+
+    if (from !== undefined && from !== '') {
+      playMotion(
+        bar,
+        [{ '--slider-at': from }, { '--slider-at': bar.style.getPropertyValue('--slider-at') }],
+        { duration: GLIDE_MS, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+      );
+    }
+  }
+}
+
+/**
+ * One view of the panel, mounted anew for each `viewKey`.
+ *
+ * @param props - What it holds.
+ * @param props.swap - How it comes in, or goes.
+ * @param props.isOpen - Whether the panel is in: out of sight, nothing dissolves.
+ * @param props.children - Its head, body and foot.
+ * @returns The view.
+ */
+function PanelView(props: {
+  readonly swap: 'rise' | 'dissolve';
+  readonly isOpen: boolean;
+  readonly children: ReactNode;
+}) {
+  const { swap, isOpen, children } = props;
+  const isDissolving = swap === 'dissolve' && isOpen;
+  const element = useRef<HTMLDivElement>(null);
+  const isLive = useRef(isDissolving);
+
+  // Read when it goes, by which time a panel that closed has said so.
+  useLayoutEffect(() => {
+    isLive.current = isDissolving;
+  }, [isDissolving]);
+
+  useLayoutEffect(() => {
+    const view = element.current;
+
+    if (view === null) {
+      return undefined;
+    }
+
+    glideBars(view);
+
+    return () => {
+      if (isLive.current) {
+        dissolve(view);
+      }
+    };
+  }, []);
+
+  return (
+    <div
+      ref={element}
+      className={cn('flex min-h-0 grow flex-col', swap === 'rise' && 'canvas-panel-view')}
+    >
+      {children}
+    </div>
+  );
+}
+
 /**
  * Renders the panel.
  *
@@ -81,7 +228,18 @@ export type CanvasPanelProps = {
  * @returns The panel.
  */
 export function CanvasPanel(props: CanvasPanelProps) {
-  const { isOpen, label, head, children, foot, viewKey, className, width, resize } = props;
+  const {
+    isOpen,
+    label,
+    head,
+    children,
+    foot,
+    viewKey,
+    className,
+    width,
+    resize,
+    swap = 'rise',
+  } = props;
   const [isDragging, setDragging] = useState(false);
   const dragRef = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
 
@@ -238,12 +396,15 @@ export function CanvasPanel(props: CanvasPanelProps) {
           />
         </div>
       )}
-      <div className="flex min-h-0 grow flex-col overflow-hidden rounded-[inherit]">
-        <div key={viewKey} className="canvas-panel-view flex min-h-0 grow flex-col">
+      <div className="relative flex min-h-0 grow flex-col overflow-hidden rounded-[inherit]">
+        <PanelView key={viewKey} swap={swap} isOpen={isOpen}>
           {head}
           {/* The scrollbar's room is kept whether or not one is drawn: what the panel holds does not
               narrow, and slide, the moment it grows taller than the panel. */}
-          <div className="min-h-0 grow scrollbar-stable overflow-y-auto overscroll-contain">
+          <div
+            data-panel-body=""
+            className="min-h-0 grow scrollbar-stable overflow-y-auto overscroll-contain"
+          >
             {children}
           </div>
           {foot === undefined ? null : (
@@ -251,7 +412,7 @@ export function CanvasPanel(props: CanvasPanelProps) {
               {foot}
             </div>
           )}
-        </div>
+        </PanelView>
       </div>
     </aside>
   );
