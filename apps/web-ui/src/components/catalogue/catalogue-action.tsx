@@ -1,6 +1,7 @@
 /**
  * The one thing to do on an item's page - install, update, reinstall, open - with what there is to
- * say of it under the button: what is going on, or why it cannot be done.
+ * say of it under the button: why it cannot be done, or something to know. While it is going on the
+ * button alone says so.
  */
 import type { ReactNode } from 'react';
 
@@ -21,9 +22,6 @@ export type CatalogueActionProps = {
 
   readonly isBusy?: boolean;
   readonly isDisabled?: boolean;
-
-  /** What is going on, while it is. */
-  readonly progress?: string | undefined;
 
   /** What went wrong, or stands in the way. */
   readonly problems?: readonly string[];
@@ -46,7 +44,6 @@ export function CatalogueAction(props: CatalogueActionProps) {
     isQuiet = false,
     isBusy = false,
     isDisabled = false,
-    progress,
     problems = [],
     note,
   } = props;
@@ -63,11 +60,7 @@ export function CatalogueAction(props: CatalogueActionProps) {
         {isBusy ? null : <AppIcon id={icon} size={16} />}
         <span className="truncate">{label}</span>
       </Button>
-      {isBusy && progress !== undefined ? (
-        <p role="status" className="text-center text-caption text-balance text-foreground-muted">
-          {progress}
-        </p>
-      ) : problems.length > 0 ? (
+      {problems.length > 0 ? (
         problems.map((problem) => <FormMessage key={problem}>{problem}</FormMessage>)
       ) : note === undefined || note === null ? null : (
         <p role="status" className="text-center text-caption text-balance text-foreground-muted">

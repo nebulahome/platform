@@ -120,7 +120,8 @@ export function composeGroups(
  * @param operations - The last operation on each project deployed from here.
  * @param installs - The installs still going, or failed.
  * @param filter - What the page is narrowed by.
- * @returns The cards: installs first, then the platform's, then the rest by name.
+ * @returns The cards: installs first, then the platform itself, the rest of its system by name, and
+ *   everything else by name.
  */
 export function containerTiles(
   containers: readonly ContainerSummary[],
@@ -157,12 +158,12 @@ export function containerTiles(
    * What a card is sorted by.
    *
    * @param tile - The card.
-   * @returns The platform's first, then by what the card is called.
+   * @returns The platform itself, the rest of its system, the others; then what the card is called.
    */
   const key = (tile: ComposeGroup | (typeof alone)[number]): [number, string] =>
     tile.kind === 'compose'
-      ? [tile.isSystem ? 0 : 1, tile.title]
-      : [tile.container.isSystem ? 0 : 1, tile.container.displayName];
+      ? [2, tile.title]
+      : [tile.container.isSelf ? 0 : tile.container.isSystem ? 1 : 2, tile.container.displayName];
 
   return [
     ...pending,

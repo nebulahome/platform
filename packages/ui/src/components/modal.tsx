@@ -918,17 +918,21 @@ export function Modal(props: ModalProps) {
         </IconButton>
       </header>
 
-      {/* Positioned for the same reason as the sectioned body. */}
+      {/* Positioned for the same reason as the sectioned body. The scrollbar's room is kept, inside
+       the right padding, whether or not one is drawn: what it holds does not slide when one is. */}
       <div
         ref={scroller}
-        className="relative min-h-0 grow overflow-y-auto in-data-moving:overflow-hidden"
+        className="relative min-h-0 grow scrollbar-stable overflow-y-auto in-data-moving:overflow-hidden"
         onScroll={(event) => {
           if (event.target === event.currentTarget) {
             scrolled.current.set(shownView.current, event.currentTarget.scrollTop);
           }
         }}
       >
-        <div ref={content} className="flex flex-col gap-5 px-6 py-5.5">
+        <div
+          ref={content}
+          className="flex flex-col gap-5 py-5.5 pr-[calc(1.5rem-var(--scrollbar-size))] pl-6"
+        >
           {children}
         </div>
       </div>

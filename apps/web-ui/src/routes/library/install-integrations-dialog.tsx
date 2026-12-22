@@ -147,10 +147,6 @@ export function InstallIntegrationsDialog(props: InstallIntegrationsDialogProps)
           isQuiet={action.kind === 'open'}
           isBusy={install.isPending}
           isDisabled={isBlocked}
-          progress={t(
-            'catalogue.installingIntegration',
-            'Downloading it and loading it into the hub. Nothing restarts.',
-          )}
           problems={[
             ...(install.error === null || trustRequiredOf(install.error) !== null
               ? []

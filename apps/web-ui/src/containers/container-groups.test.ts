@@ -26,6 +26,13 @@ const DATABASE = containerSummary({
   memoryUsedBytes: 50,
 });
 
+const BUS = containerSummary({
+  name: 'nebulahome-nats-1',
+  displayName: 'NATS',
+  isSystem: true,
+  compose: composeOf('nebulahome', 'nats'),
+});
+
 const PLEX = containerSummary({
   name: 'media-plex-1',
   displayName: 'Plex',
@@ -76,9 +83,9 @@ describe('composeGroups', () => {
 });
 
 describe('containerTiles', () => {
-  it('shows installs first, then the platform container by container, then the rest', () => {
+  it('shows installs first, then the platform itself, its system by name, then the rest', () => {
     const tiles = containerTiles(
-      [PLEX, ALONE, DATABASE, PLATFORM],
+      [PLEX, ALONE, DATABASE, BUS, PLATFORM],
       [],
       [INSTALL],
       OPEN_CONTAINER_FILTER,
@@ -92,7 +99,7 @@ describe('containerTiles', () => {
             ? tile.container.displayName
             : tile.install.name,
       ),
-    ).toEqual(['grafana', 'NebulaHome', 'PostgreSQL', 'Media Stack', 'Whoami']);
+    ).toEqual(['grafana', 'NebulaHome', 'NATS', 'PostgreSQL', 'Media Stack', 'Whoami']);
   });
 
   it('keeps a project when one of its containers passes the filter', () => {
