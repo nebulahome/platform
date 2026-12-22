@@ -23,11 +23,11 @@ import {
 } from '@nebulahome/contracts';
 import { AppIcon } from '@nebulahome/ui';
 
+import { Combobox } from '@/components/combobox';
 import { signalled } from '@/lib/signalled';
 import { fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { initialDraft, type DraftValue, type SetupDraft } from '@/library/setup-values';
 import { translatedFields } from '@/library/standard-field-words';
-import { Combobox } from '@/routes/library/add-device/combobox';
 import { Folded, OptionRows } from '@/routes/library/add-device/option-rows';
 import { DEVICE_GLYPH, DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
 import { NameIconField } from '@/routes/library/name-icon-field';

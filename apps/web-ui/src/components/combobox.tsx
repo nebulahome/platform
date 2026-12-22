@@ -1,8 +1,8 @@
 /**
  * A text field whose suggestions open under it (ROOT PLAN_INTEGRATIONS_V2.md D26): the Address
- * field lists the devices heard on the network, the Model field the integration's models. The
- * list opens on focus, narrows as the caller filters it by what is typed, and a pick fills the
- * field; typing something that is not listed is allowed too.
+ * field lists the devices heard on the network, the Model field the integration's models, the
+ * first run's Town field the towns. The list opens on focus, narrows as the caller filters it by
+ * what is typed, and a pick fills the field; typing something that is not listed is allowed too.
  *
  * The list floats over the dialog in the kit's {@link Popover}, as a dropdown's does, so opening it
  * moves nothing. The focus stays in the field: every key is handled there.
@@ -57,6 +57,12 @@ export type ComboboxProps = {
   /** The line at the foot of the list: "Type to filter, or pick one". */
   readonly listHint?: string;
 
+  /**
+   * What the list says, in place of suggestions, when there is none for what is typed. Absent, the
+   * list stays shut: also while the caller is still looking.
+   */
+  readonly emptyText?: string | undefined;
+
   /** Whether what is typed is drawn in mono: an address. */
   readonly isMono?: boolean;
 
@@ -79,8 +85,9 @@ export function Combobox(props: ComboboxProps) {
   const list = useRef<HTMLUListElement>(null);
   const [isOpen, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const { options } = props;
-  const isShown = isOpen && options.length > 0;
+  const { options, emptyText } = props;
+  const isEmpty = options.length === 0;
+  const isShown = isOpen && (!isEmpty || emptyText !== undefined);
   const current = Math.min(active, options.length - 1);
 
   // The arrows move past what the list shows: it follows them.
@@ -144,7 +151,7 @@ export function Combobox(props: ComboboxProps) {
         aria-expanded={isShown}
         aria-controls={listId}
         aria-autocomplete="list"
-        aria-activedescendant={isShown ? `${listId}-${String(current)}` : undefined}
+        aria-activedescendant={isShown && !isEmpty ? `${listId}-${String(current)}` : undefined}
         className={cn(props.isMono === true && 'font-mono placeholder:font-sans')}
         onFocus={() => {
           setOpen(true);
@@ -187,6 +194,16 @@ export function Combobox(props: ComboboxProps) {
           }}
           className="flex max-h-60 min-h-0 flex-col overflow-y-auto px-1.5 pb-1.5"
         >
+          {isEmpty ? (
+            <li
+              role="option"
+              aria-disabled="true"
+              aria-selected={false}
+              className="px-2.5 py-2 text-ui-sm text-foreground-muted"
+            >
+              {emptyText}
+            </li>
+          ) : null}
           {options.map((option, index) => (
             <li
               key={option.id}

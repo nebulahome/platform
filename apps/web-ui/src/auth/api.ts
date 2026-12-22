@@ -15,6 +15,7 @@ import {
   sessionUserSchema,
   setupResponseSchema,
   setupStatusSchema,
+  setupTownsSchema,
   ssoCompleteResponseSchema,
   ssoStartResponseSchema,
   type AuthenticatedResponse,
@@ -23,6 +24,7 @@ import {
   type SessionUser,
   type SetupRequest,
   type SetupStatus,
+  type SetupTown,
   type SsoCompleteRequest,
   type SsoCompleteResponse,
   type SsoStartRequest,
@@ -223,6 +225,29 @@ export async function completeSetup(request: SetupRequest): Promise<Authenticate
     body: request,
     isAuthenticated: false,
   });
+}
+
+/**
+ * Looks for towns to place the house in, before there is an account.
+ *
+ * @param query - The words typed, or a position.
+ * @param signal - Cancels the request.
+ * @returns The towns, best match first; none outside Italy.
+ */
+export async function fetchSetupTowns(
+  query: { readonly q: string } | { readonly latitude: number; readonly longitude: number },
+  signal?: AbortSignal,
+): Promise<SetupTown[]> {
+  const search = new URLSearchParams(
+    Object.entries(query).map(([name, value]) => [name, String(value)]),
+  );
+
+  return (
+    await apiRequest(`/setup/towns?${search.toString()}`, setupTownsSchema, {
+      isAuthenticated: false,
+      signal,
+    })
+  ).items;
 }
 
 /**

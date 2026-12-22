@@ -23,12 +23,12 @@ import type {
 } from '@nebulahome/contracts';
 import { AppIcon, ChoiceCard, ChoiceCards, FieldShell, IconWell, Segmented } from '@nebulahome/ui';
 
+import { Combobox, type ComboboxOption } from '@/components/combobox';
 import { relativeTime } from '@/lib/format-time';
 import { signalled } from '@/lib/signalled';
 import { fetchDiscovered, LIBRARY_QUERY_KEYS } from '@/library/api';
 import type { DraftValue, SetupDraft } from '@/library/setup-values';
 import { translatedFields } from '@/library/standard-field-words';
-import { Combobox, type ComboboxOption } from '@/routes/library/add-device/combobox';
 import { DEVICE_GLYPH, DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
 import { SetupForm } from '@/routes/library/setup-form';
 import { useAreas } from '@/routes/library/use-areas';

@@ -8,6 +8,8 @@ import {
   backupArchiveSchema,
   backupBrowseResultSchema,
   backupDownloadTicketSchema,
+  backupFirstRunArchiveSchema,
+  backupFirstRunCheckSchema,
   backupKeyFileSchema,
   backupLocationListSchema,
   backupLocationTestResultSchema,
@@ -19,6 +21,7 @@ import {
   type BackupArchive,
   type BackupArchiveList,
   type BackupBrowseResult,
+  type BackupFirstRunCheck,
   type BackupKeyFile,
   type BackupLocationCreate,
   type BackupLocationTest,
@@ -328,6 +331,62 @@ export async function startRestore(request: {
 }): Promise<string> {
   return (
     await apiRequest('/backup/restores', backupRunStartedSchema, { method: 'POST', body: request })
+  ).runId;
+}
+
+/**
+ * Has a backup file judged by its first bytes, on a machine without an account.
+ *
+ * @param head - Its first bytes, in base64.
+ * @returns What it is, whether this machine can take it, and what this machine runs.
+ */
+export async function checkFirstRunArchive(head: string): Promise<BackupFirstRunCheck> {
+  return apiRequest('/backup/first-run/check', backupFirstRunCheckSchema, {
+    method: 'POST',
+    body: { head },
+    isAuthenticated: false,
+  });
+}
+
+/**
+ * Sends a backup file to a machine without an account.
+ *
+ * @param file - The file.
+ * @param options - Progress and cancellation.
+ * @returns The name it has there.
+ */
+export async function uploadFirstRunArchive(
+  file: File,
+  options: UploadOptions = {},
+): Promise<string> {
+  return (
+    await apiUpload(
+      `/backup/first-run/archive?name=${encodeURIComponent(file.name)}`,
+      file,
+      backupFirstRunArchiveSchema,
+      options,
+    )
+  ).name;
+}
+
+/**
+ * Starts restoring the backup just sent, on a machine without an account.
+ *
+ * @param request - Which, and what opens it.
+ * @param request.archiveName - Its name on the machine.
+ * @param request.keyFile - The key file's text.
+ * @returns The run's id.
+ */
+export async function startFirstRunRestore(request: {
+  readonly archiveName: string;
+  readonly keyFile?: string;
+}): Promise<string> {
+  return (
+    await apiRequest('/backup/first-run/restore', backupRunStartedSchema, {
+      method: 'POST',
+      body: request,
+      isAuthenticated: false,
+    })
   ).runId;
 }
 

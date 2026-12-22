@@ -5,13 +5,17 @@
  * the glue: a click on the map becomes a position, a position becomes a mark, and the map is
  * taken down with the component.
  */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HouseMap, radiusFromDistance, stepRadius } from './house-map';
 
 /** The handlers the fake map was given, by event. */
 const handlers = new Map<string, (event: { latlng: { lat: number; lng: number } }) => void>();
+
+/** The handlers the tile layer was given, by event. */
+const tiles = vi.hoisted(() => new Map<string, () => void>());
 
 const fakeMap = {
   setView: vi.fn(),
@@ -106,9 +110,13 @@ vi.mock('leaflet', () => {
     /**
      * Listens to the layer.
      *
+     * @param event - What it says.
+     * @param handler - Who hears it.
      * @returns The layer.
      */
-    public on(): this {
+    public on(event: string, handler: () => void): this {
+      tiles.set(event, handler);
+
       return this;
     }
   }
@@ -288,6 +296,60 @@ describe('HouseMap', () => {
     expect(fakeMap.zoomIn).toHaveBeenCalledOnce();
     expect(fakeMap.zoomOut).toHaveBeenCalledOnce();
     expect(fakeMap.flyToBounds).toHaveBeenCalledOnce();
+  });
+
+  it('settles on a radius set beside it, not on the one its own handle sets', () => {
+    vi.useFakeTimers();
+
+    const onRadiusChange = vi.fn();
+    /**
+     * The map with a radius a slider beside it sets too.
+     *
+     * @param radius - The radius.
+     * @returns The map.
+     */
+    const withRadius = (radius: number): ReactElement => (
+      <HouseMap
+        value={{ latitude: 45.3452, longitude: 10.7368 }}
+        onChange={vi.fn()}
+        radius={radius}
+        fitsRadius
+        onRadiusChange={onRadiusChange}
+      />
+    );
+    const { rerender } = render(withRadius(100));
+
+    vi.advanceTimersByTime(1000);
+    fakeMap.flyToBounds.mockClear();
+
+    fireEvent.keyDown(markers[1]!.element, { key: 'ArrowRight' });
+    rerender(withRadius(101));
+    vi.advanceTimersByTime(1000);
+    expect(fakeMap.flyToBounds).not.toHaveBeenCalled();
+
+    // A slider dragged: the view settles once, when it stands still.
+    rerender(withRadius(120));
+    rerender(withRadius(140));
+    vi.advanceTimersByTime(1000);
+    expect(fakeMap.flyToBounds).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+
+  it('says when no tile could be had, and not when one came', () => {
+    const onUnavailable = vi.fn();
+
+    render(<HouseMap value={null} onChange={vi.fn()} onUnavailable={onUnavailable} />);
+    act(() => {
+      tiles.get('tileload')?.();
+      tiles.get('load')?.();
+    });
+    expect(onUnavailable).not.toHaveBeenCalled();
+
+    render(<HouseMap value={null} onChange={vi.fn()} onUnavailable={onUnavailable} />);
+    act(() => {
+      tiles.get('load')?.();
+    });
+    expect(onUnavailable).toHaveBeenCalledOnce();
   });
 
   it('draws no handle on a static map', () => {

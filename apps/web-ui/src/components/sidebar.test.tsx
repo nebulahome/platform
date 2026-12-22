@@ -20,7 +20,7 @@ import type * as PackagesApi from '@/extensions/api';
 import { fetchAvailablePackages, fetchPackages } from '@/extensions/api';
 import type * as LibraryApi from '@/library/api';
 import { fetchScenes, fetchVendors } from '@/library/api';
-import { toUsername } from '@/routes/first-run';
+import { toUsername } from '@/routes/first-run/store';
 import { usePreferences } from '@/settings/preferences';
 import { aVendor } from '@/testing/fixtures';
 import { anOffer, aPackage } from '@/testing/package-fixtures';

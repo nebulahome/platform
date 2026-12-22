@@ -2,20 +2,25 @@
  * The screen a restore is waited out on.
  *
  * It covers everything while the installation is restored: the page underneath reads data that is
- * about to be replaced. It follows the restore - from the backup service while the archive is
- * fetched and checked, from the public maintenance endpoint once the database is being swapped,
- * through the moments `api` itself restarts - and when it ends, it signs out on success (the
- * users are the archive's now) or says what went wrong, in full, and lets the person go back.
+ * about to be replaced. It follows the restore on the public maintenance endpoint, through the
+ * moments `api` itself restarts, and when it ends, it signs out on success (the users are the
+ * archive's now) or says what went wrong, in full, and lets the person go back.
+ *
+ * The first run follows its own restore, on its own screen: this one stays away from it.
  */
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
-import type { BackupPhase, MaintenanceState } from '@nebulahome/contracts';
+import type { BackupPhase } from '@nebulahome/contracts';
 import { Button, Card, ProgressBar } from '@nebulahome/ui';
 
 import { useMaintenance } from '@/auth/maintenance-store';
 import { useSession } from '@/auth/session-store';
-import { fetchBackupStatus, fetchMaintenance } from '@/backup/api';
+import {
+  readRestoreProgress,
+  RESTORE_POLL_MS,
+  type RestoreProgress,
+} from '@/backup/maintenance-progress';
 import { defineMessage, text, translate, type Message } from '@/i18n/messages';
 
 /** What each step is called on the screen. */
@@ -48,67 +53,13 @@ const PHASE_WORDS: Readonly<Partial<Record<BackupPhase, Message>>> = {
  * @param progress - What was last read, if anything.
  * @returns The step's words, or a general one.
  */
-function phaseWords(progress: Progress | undefined): string {
+function phaseWords(progress: RestoreProgress | undefined): string {
   const words =
     progress?.kind === 'running' && progress.phase !== null
       ? PHASE_WORDS[progress.phase]
       : undefined;
 
   return words === undefined ? translate('maintenance.working', 'Working') : text(words);
-}
-
-/** How often the screen asks how the restore goes. */
-const POLL_MS = 2000;
-
-/** What the screen shows: in progress, or how it ended. */
-type Progress =
-  | {
-      readonly kind: 'running';
-      readonly phase: BackupPhase | null;
-      readonly percent: number | null;
-    }
-  | { readonly kind: 'ended'; readonly state: MaintenanceState };
-
-/**
- * Asks how the restore goes: the maintenance state, and - before the database is being swapped -
- * the backup service's own progress.
- *
- * @param runId - The restore this page started, when it did.
- * @param signal - Cancels the requests.
- * @returns The progress.
- */
-async function readProgress(runId: string | null, signal: AbortSignal): Promise<Progress> {
-  let state: MaintenanceState;
-
-  try {
-    state = await fetchMaintenance(signal);
-  } catch {
-    // `api` restarting, in the middle of the switch.
-    return { kind: 'running', phase: 'starting_services', percent: null };
-  }
-
-  if (state.state === 'restoring') {
-    return { kind: 'running', phase: state.phase, percent: state.percent };
-  }
-
-  const isOurs = runId === null || state.runId === runId;
-
-  if (isOurs && state.outcome !== null) {
-    return { kind: 'ended', state };
-  }
-
-  // Not yet in maintenance: the archive is still being fetched and checked.
-  try {
-    const status = await fetchBackupStatus(signal);
-
-    return {
-      kind: 'running',
-      phase: status.active?.phase ?? 'downloading',
-      percent: status.active?.bytesDone ?? null,
-    };
-  } catch {
-    return { kind: 'running', phase: null, percent: null };
-  }
 }
 
 /**
@@ -118,7 +69,8 @@ async function readProgress(runId: string | null, signal: AbortSignal): Promise<
  */
 export function MaintenanceOverlay() {
   const { t } = useTranslation();
-  const isActive = useMaintenance((state) => state.isActive);
+  const isFirstRun = useSession((state) => state.status === 'setup-required');
+  const isActive = useMaintenance((state) => state.isActive) && !isFirstRun;
   const runId = useMaintenance((state) => state.runId);
   const leave = useMaintenance((state) => state.leave);
   const signOut = useSession((state) => state.signOut);
@@ -131,7 +83,7 @@ export function MaintenanceOverlay() {
      * @param query - The query, with what it last read.
      * @returns Milliseconds, or false to stop.
      */
-    refetchInterval: (query) => (query.state.data?.kind === 'ended' ? false : POLL_MS),
+    refetchInterval: (query) => (query.state.data?.kind === 'ended' ? false : RESTORE_POLL_MS),
 
     /**
      * Asks how the restore goes.
@@ -140,7 +92,7 @@ export function MaintenanceOverlay() {
      * @param context.signal - Cancels the request.
      * @returns The progress.
      */
-    queryFn: async ({ signal }: { signal: AbortSignal }) => readProgress(runId, signal),
+    queryFn: async ({ signal }: { signal: AbortSignal }) => readRestoreProgress(runId, signal),
   });
 
   if (!isActive) {
@@ -240,7 +192,7 @@ export function MaintenanceOverlay() {
                 window.location.reload();
               }}
             >
-              {t('maintenance.back', 'Back to the settings')}
+              {t('maintenance.back', 'Back')}
             </Button>
           </>
         )}

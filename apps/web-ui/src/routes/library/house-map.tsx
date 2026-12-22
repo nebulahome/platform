@@ -74,6 +74,15 @@ export type HouseMapProps = {
 
   /** The house card's map: no dragging, zooming or controls. */
   readonly isStatic?: boolean;
+
+  /**
+   * Whether the view settles on the ring when the radius changes from outside the map - a slider
+   * beside it. Never while its own handle sets it.
+   */
+  readonly fitsRadius?: boolean;
+
+  /** Called when every tile in view was given up on and none ever came: there is no internet. */
+  readonly onUnavailable?: () => void;
 };
 
 /** How close the map looks at a placed house. */
@@ -156,6 +165,9 @@ const REFIT_SECONDS = 0.38;
 
 /** Metres in a degree of latitude. */
 const METRES_PER_DEGREE = 111_320;
+
+/** How long a radius set from outside stands still before the view settles on it, in ms. */
+const RADIUS_SETTLE_MS = 160;
 
 /** How long the radius stays shown after an arrow press, in ms. */
 const KEY_TIP_MS = 1400;
@@ -409,7 +421,16 @@ function MapButtons(props: {
 export function HouseMap(props: HouseMapProps) {
   const { t } = useTranslation();
 
-  const { value, onChange, className, radius, onRadiusChange, isStatic = false } = props;
+  const {
+    value,
+    onChange,
+    className,
+    radius,
+    onRadiusChange,
+    isStatic = false,
+    fitsRadius = false,
+    onUnavailable,
+  } = props;
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const mark = useRef<L.CircleMarker | null>(null);
@@ -419,6 +440,8 @@ export function HouseMap(props: HouseMapProps) {
   const glyph = useRef<HTMLSpanElement>(null);
   // When a pin or the handle was last let go: the click the release makes is not a click.
   const releasedAt = useRef(Number.NEGATIVE_INFINITY);
+  // The radius the map's own handle set last: the view does not settle on it.
+  const ownRadius = useRef<number | null>(null);
   // Where round the ring the handle stands, in radians from the east.
   const handleAngle = useRef(0);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -428,11 +451,11 @@ export function HouseMap(props: HouseMapProps) {
   const isPlaced = value !== null;
 
   // The latest values, for the listeners registered once.
-  const latest = useRef({ onChange, onRadiusChange, radius: radius ?? 0 });
+  const latest = useRef({ onChange, onRadiusChange, onUnavailable, radius: radius ?? 0 });
 
   useEffect(() => {
-    latest.current = { onChange, onRadiusChange, radius: radius ?? 0 };
-  }, [onChange, onRadiusChange, radius]);
+    latest.current = { onChange, onRadiusChange, onUnavailable, radius: radius ?? 0 };
+  }, [onChange, onRadiusChange, onUnavailable, radius]);
 
   /**
    * Settles the view on the ring, moving there unless motion is reduced or the map is the card's.
@@ -500,6 +523,8 @@ export function HouseMap(props: HouseMapProps) {
       setIsLoaded(true);
     }, LOAD_FALLBACK_MS);
 
+    let hasTile = false;
+
     new ApiTileLayer('', {
       attribution: translate(
         'library.houseMap.openstreetmapContributors',
@@ -511,9 +536,17 @@ export function HouseMap(props: HouseMapProps) {
       updateWhenZooming: false,
       keepBuffer: 4,
     })
+      .on('tileload', () => {
+        hasTile = true;
+      })
+      // Every tile in view has come, or has been given up on.
       .on('load', () => {
         window.clearTimeout(fallback);
         setIsLoaded(true);
+
+        if (!hasTile) {
+          latest.current.onUnavailable?.();
+        }
       })
       .addTo(created);
     const stopWheel = isStatic ? null : smoothWheelZoom(created);
@@ -673,7 +706,7 @@ export function HouseMap(props: HouseMapProps) {
     const at = pin.current?.getLatLng();
 
     if (radius === undefined || at === undefined) {
-      return;
+      return undefined;
     }
 
     ring.current?.setRadius(radius);
@@ -693,7 +726,19 @@ export function HouseMap(props: HouseMapProps) {
     if (isStatic) {
       refitRef.current();
     }
-  }, [radius, isStatic]);
+
+    if (!fitsRadius || radius === ownRadius.current) {
+      return undefined;
+    }
+
+    const settle = window.setTimeout(() => {
+      refitRef.current();
+    }, RADIUS_SETTLE_MS);
+
+    return () => {
+      window.clearTimeout(settle);
+    };
+  }, [radius, isStatic, fitsRadius]);
 
   const canResize = onRadiusChange !== undefined && !isStatic;
 
@@ -802,6 +847,7 @@ export function HouseMap(props: HouseMapProps) {
       handleAngle.current = Math.atan2(held.y - centre.y, held.x - centre.x);
       made.setLatLng(ringPoint(current, at, next, handleAngle.current));
       made.openTooltip();
+      ownRadius.current = next;
       latest.current.onRadiusChange?.(next);
     });
     made.on('dragend', () => {
@@ -829,7 +875,8 @@ export function HouseMap(props: HouseMapProps) {
       }
 
       event.preventDefault();
-      latest.current.onRadiusChange?.(stepRadius(latest.current.radius, direction, event.shiftKey));
+      ownRadius.current = stepRadius(latest.current.radius, direction, event.shiftKey);
+      latest.current.onRadiusChange?.(ownRadius.current);
       made.openTooltip();
 
       // The radius stays shown a moment after the last press.
