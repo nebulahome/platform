@@ -41,3 +41,26 @@ export const bytea = customType<{ data: Buffer; driverData: Buffer }>({
     return 'bytea';
   },
 });
+
+/**
+ * A `jsonb` column whose values may be plain text, read back as it was written.
+ *
+ * The driver has parsed the JSON already; Drizzle's own `jsonb` parses once more whatever comes out
+ * a string, so text made of digits - an Italian region's code, `"25"` - would come back a number.
+ */
+export const jsonbValue = customType<{ data: unknown; driverData: unknown }>({
+  /**
+   * The column type as PostgreSQL names it.
+   *
+   * @returns `jsonb`.
+   */
+  dataType: () => 'jsonb',
+
+  /**
+   * The value as the driver sends it, which passes JSON on as text.
+   *
+   * @param value - The value.
+   * @returns Its JSON.
+   */
+  toDriver: (value) => JSON.stringify(value),
+});

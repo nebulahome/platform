@@ -24,6 +24,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { users } from './auth.js';
+import { jsonbValue } from './columns.js';
 
 /** The `system` schema. */
 export const systemSchema = pgSchema('system');
@@ -96,7 +97,7 @@ export const communityHubInstallations = systemSchema.table('community_hub_insta
  */
 export const settings = systemSchema.table('settings', {
   key: text('key').primaryKey(),
-  value: jsonb('value').notNull(),
+  value: jsonbValue('value').notNull(),
 
   /** Names the Zod schema in `@nebulahome/contracts` that validates `value`. */
   schemaRef: text('schema_ref').notNull(),
