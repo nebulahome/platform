@@ -10,6 +10,7 @@ import { useEffect, useRef } from 'react';
 
 import { isMotionReduced } from '@nebulahome/ui';
 
+import { onThemeChange } from '@/lib/on-theme-change';
 import {
   clamp,
   isAtRest,
@@ -280,11 +281,8 @@ export function StarField(props: StarFieldProps) {
       }
     };
 
-    const theme = new MutationObserver(refresh);
-    const system = globalThis.matchMedia('(prefers-color-scheme: light)');
+    const stopTheme = onThemeChange(refresh);
 
-    theme.observe(document.documentElement, { attributeFilter: ['data-theme'] });
-    system.addEventListener('change', refresh);
     globalThis.addEventListener('resize', refresh);
     readInks();
     draw(before);
@@ -292,8 +290,7 @@ export function StarField(props: StarFieldProps) {
     return () => {
       cancelAnimationFrame(frame);
       window.clearTimeout(timer);
-      theme.disconnect();
-      system.removeEventListener('change', refresh);
+      stopTheme();
       globalThis.removeEventListener('resize', refresh);
     };
   }, []);

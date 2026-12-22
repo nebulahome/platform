@@ -21,17 +21,16 @@
  * buttons or credit line (the dialog's map carries OpenStreetMap's credit). The map fades in once
  * its first tiles are in, house, ring and all, rather than the pin showing on an empty box.
  *
- * On the dark theme the tiles go through the night filter drawn below: the street map is light,
- * and the filter lays it out in the page's navy - the ground as dark as the card, the streets a
- * lighter navy, the words dim - keeping a little of its own blue and green for water and fields.
- * The wheel zooms smoothly (see `smoothWheelZoom`).
+ * On the dark theme each tile is turned to night as it arrives (`night-tile.ts`): the ground as
+ * dark as the card, the streets a shade lighter. The ring, the pin and the handle keep the primary
+ * colour.
  *
  * The view moves only when the house does: the effects read its latitude and longitude, never the
  * position object, which is new on every render of the caller. Read as an object, every live
  * update of the page flew the map back onto the ring - the map shook, and undid a zoom.
  */
 import L from 'leaflet';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -44,6 +43,8 @@ import { AppIcon, cn, IconButton, isMotionReduced } from '@nebulahome/ui';
 import { numberFormat } from '@/i18n/formatters';
 import { translate } from '@/i18n/messages';
 import { apiBlob } from '@/lib/api-client';
+import { onThemeChange } from '@/lib/on-theme-change';
+import { paintNight } from '@/routes/library/night-tile';
 import { smoothWheelZoom } from '@/routes/library/smooth-wheel-zoom';
 
 import 'leaflet/dist/leaflet.css';
@@ -69,17 +70,11 @@ export type HouseMapProps = {
   /** How far round the house its map is kept, in metres: draws the ring. */
   readonly radius?: number;
 
-  /** Called with the radius as the handle on the ring sets it. */
+  /** Called with the radius the handle on the ring was let go at, or stepped to. */
   readonly onRadiusChange?: (radius: number) => void;
 
   /** The house card's map: no dragging, zooming or controls. */
   readonly isStatic?: boolean;
-
-  /**
-   * Whether the view settles on the ring when the radius changes from outside the map - a slider
-   * beside it. Never while its own handle sets it.
-   */
-  readonly fitsRadius?: boolean;
 
   /** Called when every tile in view was given up on and none ever came: there is no internet. */
   readonly onUnavailable?: () => void;
@@ -121,53 +116,11 @@ const RELEASE_CLICK_MS = 400;
  */
 const RING_PADDING = 2;
 
-/**
- * The night filter's tone, by how dark a spot of the street map is (0 the white of a street, 1
- * the black of a word, in twentieths): the blue of the page's navy at that spot. The white of the
- * streets turns lighter than the ground round them, which is what makes them read as streets.
- */
-const NIGHT_BLUE = [
-  0.26, 0.09, 0.1, 0.135, 0.165, 0.19, 0.21, 0.235, 0.26, 0.29, 0.32, 0.35, 0.38, 0.41, 0.44, 0.47,
-  0.5, 0.52, 0.54, 0.56, 0.58,
-];
-
-/**
- * A channel of the night tone, as a share of its blue: the navy's in the dark, warmer towards the
- * words.
- *
- * @param dark - The share in the dark.
- * @param light - The share at the words.
- * @returns The channel's table, for `feFuncR` or `feFuncG`.
- */
-function nightChannel(dark: number, light: number): string {
-  const last = NIGHT_BLUE.length - 1;
-
-  return NIGHT_BLUE.map((blue, index) =>
-    (blue * (dark + ((light - dark) * index) / last)).toFixed(3),
-  ).join(' ');
-}
-
-/**
- * How dark a spot is, for the tone: one minus a lightness that counts the yellow and orange of the
- * main roads as white as the side streets, so all the roads come out alike.
- */
-const NIGHT_DARKNESS_ROW = '-1 -0.2 0.2 0 1';
-
-/** The spot's own colour less its grey, about the middle: its hue, kept a little. */
-const NIGHT_HUE_MATRIX =
-  '0.7874 -0.7152 -0.0722 0 0.5 -0.2126 0.2848 -0.0722 0 0.5 -0.2126 -0.7152 0.9278 0 0.5 0 0 0 1 0';
-
-/** How much of the street map's own hue the night keeps. */
-const NIGHT_HUE_SHARE = 0.2;
-
 /** How long the view takes to settle on the ring, in seconds. */
 const REFIT_SECONDS = 0.38;
 
 /** Metres in a degree of latitude. */
 const METRES_PER_DEGREE = 111_320;
-
-/** How long a radius set from outside stands still before the view settles on it, in ms. */
-const RADIUS_SETTLE_MS = 160;
 
 /** How long the radius stays shown after an arrow press, in ms. */
 const KEY_TIP_MS = 1400;
@@ -177,6 +130,13 @@ const KEY_TIP_MS = 1400;
  * map enlarges these rather than fetch past the cache, so it stays quick and works offline.
  */
 const CACHED_ZOOM_MAXIMUM = 17;
+
+/**
+ * How much larger than it came a tile is painted for the night. The night turns the soft edge of a
+ * street into a hard one, and the map round a house is drawn enlarged: painted at its own size, the
+ * streets would have steps.
+ */
+const NIGHT_SCALE = 2;
 
 /** How close two positions may be and still be the same place: a tenth of a metre. */
 const SAME_PLACE = 1e-6;
@@ -199,30 +159,42 @@ function frameOf(map: L.Map, isStatic: boolean): L.FitBoundsOptions {
 }
 
 /**
- * A tile layer whose tiles come through the API client, credential and all.
+ * A tile layer whose tiles come through the API client, credential and all, and are turned to
+ * night as they arrive when the stylesheet says it is one (`--house-map-night`).
  */
 class ApiTileLayer extends L.TileLayer {
   /**
-   * Makes one tile: an image filled in once the picture has arrived.
+   * Makes one tile: a canvas painted once the picture has arrived.
    *
    * @param coords - Which tile.
    * @param done - Told when the picture is there, or why it is not.
-   * @returns The image.
+   * @returns The canvas.
    */
   public override createTile(coords: L.Coords, done: L.DoneCallback): HTMLElement {
-    const tile = document.createElement('img');
-
-    tile.alt = '';
+    const tile = document.createElement('canvas');
+    // Now: the map may be gone by the time the picture is here.
+    const box = this._map.getContainer();
 
     apiBlob(`/map/tiles/${String(coords.z)}/${String(coords.x)}/${String(coords.y)}`)
-      .then((blob) => {
-        const url = URL.createObjectURL(blob);
+      .then(async (blob) => createImageBitmap(blob))
+      .then((picture) => {
+        const isDark = isNight(box);
+        const scale = isDark ? NIGHT_SCALE : 1;
+        const pen = tile.getContext('2d', { willReadFrequently: true });
 
-        tile.addEventListener('load', () => {
-          URL.revokeObjectURL(url);
-          done(undefined, tile);
-        });
-        tile.src = url;
+        tile.width = picture.width * scale;
+        tile.height = picture.height * scale;
+        pen?.drawImage(picture, 0, 0, tile.width, tile.height);
+        picture.close();
+
+        if (pen !== null && isDark) {
+          const image = pen.getImageData(0, 0, tile.width, tile.height);
+
+          paintNight(image.data);
+          pen.putImageData(image, 0, 0);
+        }
+
+        done(undefined, tile);
       })
       .catch((error: unknown) => {
         done(error instanceof Error ? error : new Error(String(error)), tile);
@@ -230,6 +202,16 @@ class ApiTileLayer extends L.TileLayer {
 
     return tile;
   }
+}
+
+/**
+ * Whether the map is drawn for the night: the stylesheet knows the theme.
+ *
+ * @param element - The map's box.
+ * @returns True on the dark theme.
+ */
+function isNight(element: HTMLElement): boolean {
+  return getComputedStyle(element).getPropertyValue('--house-map-night').trim() === '1';
 }
 
 /**
@@ -331,6 +313,20 @@ function radiusText(radius: number): string {
 }
 
 /**
+ * Says the radius on the ring's handle: on its tip, and to a screen reader.
+ *
+ * @param handle - The handle, when there is one.
+ * @param radius - In metres.
+ */
+function sayRadius(handle: L.Marker | null, radius: number): void {
+  const element = handle?.getElement();
+
+  handle?.setTooltipContent(radiusText(radius));
+  element?.setAttribute('aria-valuenow', String(radius));
+  element?.setAttribute('aria-valuetext', radiusText(radius));
+}
+
+/**
  * Reads the theme's primary colour, for what the map draws itself.
  *
  * @returns The colour, as CSS has it.
@@ -428,7 +424,6 @@ export function HouseMap(props: HouseMapProps) {
     radius,
     onRadiusChange,
     isStatic = false,
-    fitsRadius = false,
     onUnavailable,
   } = props;
   const container = useRef<HTMLDivElement>(null);
@@ -440,13 +435,10 @@ export function HouseMap(props: HouseMapProps) {
   const glyph = useRef<HTMLSpanElement>(null);
   // When a pin or the handle was last let go: the click the release makes is not a click.
   const releasedAt = useRef(Number.NEGATIVE_INFINITY);
-  // The radius the map's own handle set last: the view does not settle on it.
-  const ownRadius = useRef<number | null>(null);
   // Where round the ring the handle stands, in radians from the east.
   const handleAngle = useRef(0);
   const [isLoaded, setIsLoaded] = useState(false);
   const [zoomEdge, setZoomEdge] = useState<'in' | 'out' | null>(null);
-  const nightId = `house-map-night-${useId().replace(/[^\w-]/gu, '')}`;
   const hasRing = radius !== undefined;
   const isPlaced = value !== null;
 
@@ -496,9 +488,6 @@ export function HouseMap(props: HouseMapProps) {
       return undefined;
     }
 
-    // The night filter drawn below, for the tiles: the stylesheet applies it on the dark theme.
-    element.style.setProperty('--house-map-night', `url("#${nightId}")`);
-
     const created = L.map(element, {
       attributionControl: !isStatic,
       // Quarter zooms (any zoom on the card), so the ring is framed as the board frames it.
@@ -525,7 +514,7 @@ export function HouseMap(props: HouseMapProps) {
 
     let hasTile = false;
 
-    new ApiTileLayer('', {
+    const streets = new ApiTileLayer('', {
       attribution: translate(
         'library.houseMap.openstreetmapContributors',
         '© OpenStreetMap contributors',
@@ -578,6 +567,11 @@ export function HouseMap(props: HouseMapProps) {
 
     map.current = created;
 
+    // A tile keeps the theme it was painted for: they are painted again, from the browser's cache.
+    const stopTheme = onThemeChange(() => {
+      streets.redraw();
+    });
+
     // The box changes size as a dialog grows into place: the map learns its size and settles again.
     const observer =
       typeof ResizeObserver === 'undefined'
@@ -593,6 +587,7 @@ export function HouseMap(props: HouseMapProps) {
       window.clearTimeout(fallback);
       observer?.disconnect();
       stopWheel?.();
+      stopTheme();
       created.remove();
       map.current = null;
       mark.current = null;
@@ -600,7 +595,7 @@ export function HouseMap(props: HouseMapProps) {
       ring.current = null;
       handle.current = null;
     };
-  }, [isStatic, nightId]);
+  }, [isStatic]);
 
   const latitude = value?.latitude ?? null;
   const longitude = value?.longitude ?? null;
@@ -706,7 +701,7 @@ export function HouseMap(props: HouseMapProps) {
     const at = pin.current?.getLatLng();
 
     if (radius === undefined || at === undefined) {
-      return undefined;
+      return;
     }
 
     ring.current?.setRadius(radius);
@@ -715,30 +710,13 @@ export function HouseMap(props: HouseMapProps) {
       handle.current?.setLatLng(ringPoint(map.current, at, radius, handleAngle.current));
     }
 
-    handle.current?.setTooltipContent(radiusText(radius));
-
-    const element = handle.current?.getElement();
-
-    element?.setAttribute('aria-valuenow', String(radius));
-    element?.setAttribute('aria-valuetext', radiusText(radius));
+    sayRadius(handle.current, radius);
 
     // The card's map has no handle to let go of: it settles as the radius changes.
     if (isStatic) {
       refitRef.current();
     }
-
-    if (!fitsRadius || radius === ownRadius.current) {
-      return undefined;
-    }
-
-    const settle = window.setTimeout(() => {
-      refitRef.current();
-    }, RADIUS_SETTLE_MS);
-
-    return () => {
-      window.clearTimeout(settle);
-    };
-  }, [radius, isStatic, fitsRadius]);
+  }, [radius, isStatic]);
 
   const canResize = onRadiusChange !== undefined && !isStatic;
 
@@ -771,6 +749,7 @@ export function HouseMap(props: HouseMapProps) {
       .addTo(current);
     const element = made.getElement();
     let isDragging = false;
+    let held = latest.current.radius;
 
     /**
      * Shows or hides the handle.
@@ -801,7 +780,8 @@ export function HouseMap(props: HouseMapProps) {
      * @param event - The pointer.
      */
     const onPointerMove = (event: PointerEvent): void => {
-      if (isDragging || event.pointerType === 'touch') {
+      // A button held is something being moved: the map, the pin or the handle itself.
+      if (isDragging || event.buttons !== 0 || event.pointerType === 'touch') {
         return;
       }
 
@@ -834,27 +814,30 @@ export function HouseMap(props: HouseMapProps) {
 
     made.on('dragstart', () => {
       isDragging = true;
+      held = latest.current.radius;
       window.clearTimeout(keyTimer);
       show(true);
+      made.openTooltip();
     });
     made.on('drag', () => {
       const at = house.getLatLng();
-      const next = radiusFromDistance(at.distanceTo(made.getLatLng()));
       const centre = current.latLngToLayerPoint(at);
-      const held = current.latLngToLayerPoint(made.getLatLng());
+      const pulled = current.latLngToLayerPoint(made.getLatLng());
 
-      // The handle keeps to the ring, at the angle it is pulled to.
-      handleAngle.current = Math.atan2(held.y - centre.y, held.x - centre.x);
-      made.setLatLng(ringPoint(current, at, next, handleAngle.current));
-      made.openTooltip();
-      ownRadius.current = next;
-      latest.current.onRadiusChange?.(next);
+      held = radiusFromDistance(at.distanceTo(made.getLatLng()));
+      // The handle keeps to the ring, at the angle it is pulled to. Drawn here, not by the page: a
+      // form drawn again at each pixel is what made the ring lag behind the hand.
+      handleAngle.current = Math.atan2(pulled.y - centre.y, pulled.x - centre.x);
+      ring.current?.setRadius(held);
+      made.setLatLng(ringPoint(current, at, held, handleAngle.current));
+      sayRadius(made, held);
     });
     made.on('dragend', () => {
       // Let go, the view stays as it is: the round button brings it back onto the house.
       isDragging = false;
       releasedAt.current = performance.now();
       made.closeTooltip();
+      latest.current.onRadiusChange?.(held);
     });
 
     /**
@@ -875,8 +858,7 @@ export function HouseMap(props: HouseMapProps) {
       }
 
       event.preventDefault();
-      ownRadius.current = stepRadius(latest.current.radius, direction, event.shiftKey);
-      latest.current.onRadiusChange?.(ownRadius.current);
+      latest.current.onRadiusChange?.(stepRadius(latest.current.radius, direction, event.shiftKey));
       made.openTooltip();
 
       // The radius stays shown a moment after the last press.
@@ -930,39 +912,6 @@ export function HouseMap(props: HouseMapProps) {
           }}
         />
       )}
-      {/* Not hidden: a filter in a hidden subtree draws nothing. */}
-      <svg aria-hidden="true" className="pointer-events-none absolute size-0">
-        <filter
-          id={nightId}
-          colorInterpolationFilters="sRGB"
-          x="0"
-          y="0"
-          width="100%"
-          height="100%"
-        >
-          <feColorMatrix
-            in="SourceGraphic"
-            type="matrix"
-            result="darkness"
-            values={`${NIGHT_DARKNESS_ROW} ${NIGHT_DARKNESS_ROW} ${NIGHT_DARKNESS_ROW} 0 0 0 1 0`}
-          />
-          <feComponentTransfer in="darkness" result="tone">
-            <feFuncR type="table" tableValues={nightChannel(0.46, 0.7)} />
-            <feFuncG type="table" tableValues={nightChannel(0.53, 0.74)} />
-            <feFuncB type="table" tableValues={NIGHT_BLUE.join(' ')} />
-          </feComponentTransfer>
-          <feColorMatrix in="SourceGraphic" type="matrix" result="hue" values={NIGHT_HUE_MATRIX} />
-          <feComposite
-            in="tone"
-            in2="hue"
-            operator="arithmetic"
-            k1={0}
-            k2={1}
-            k3={NIGHT_HUE_SHARE}
-            k4={-NIGHT_HUE_SHARE / 2}
-          />
-        </filter>
-      </svg>
     </div>
   );
 }

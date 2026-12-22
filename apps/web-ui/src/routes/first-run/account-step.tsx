@@ -9,13 +9,14 @@
  * one to change. The password's only rule is its length, which is the API's: it is said in the
  * empty field, and again once the field is left too short.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { AppIcon, Button, TextField } from '@nebulahome/ui';
 
 import { PasswordField } from '@/components/password-field';
 import { isPasswordAcceptable, PASSWORD_MINIMUM_LENGTH } from '@/lib/password-rules';
+import { loadHouseMap } from '@/routes/first-run/ready-map';
 import { StepFoot } from '@/routes/first-run/step-foot';
 import { edit, goTo, toUsername, useFirstRun } from '@/routes/first-run/store';
 
@@ -35,6 +36,12 @@ export function AccountStep() {
   const { t } = useTranslation();
   const draft = useFirstRun((state) => state.draft);
   const [hasLeftNames, setLeftNames] = useState(false);
+
+  // The next step's map: its code is here by the time somebody gets there.
+  useEffect(() => {
+    void loadHouseMap();
+  }, []);
+
   const [hasLeftPassword, setLeftPassword] = useState(false);
   const isLongEnough = isPasswordAcceptable(draft.password);
   const isUsernameShort = draft.username.length < USERNAME_MINIMUM;

@@ -6,7 +6,6 @@
  * taken down with the component.
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HouseMap, radiusFromDistance, stepRadius } from './house-map';
@@ -298,41 +297,34 @@ describe('HouseMap', () => {
     expect(fakeMap.flyToBounds).toHaveBeenCalledOnce();
   });
 
-  it('settles on a radius set beside it, not on the one its own handle sets', () => {
-    vi.useFakeTimers();
-
+  it('draws the ring itself while its handle is held, and hands the radius over when let go', () => {
     const onRadiusChange = vi.fn();
-    /**
-     * The map with a radius a slider beside it sets too.
-     *
-     * @param radius - The radius.
-     * @returns The map.
-     */
-    const withRadius = (radius: number): ReactElement => (
+
+    render(
       <HouseMap
         value={{ latitude: 45.3452, longitude: 10.7368 }}
         onChange={vi.fn()}
-        radius={radius}
-        fitsRadius
+        radius={100}
         onRadiusChange={onRadiusChange}
-      />
+      />,
     );
-    const { rerender } = render(withRadius(100));
+    fakeCircle.setRadius.mockClear();
 
-    vi.advanceTimersByTime(1000);
-    fakeMap.flyToBounds.mockClear();
+    const knob = markers[1];
 
-    fireEvent.keyDown(markers[1]!.element, { key: 'ArrowRight' });
-    rerender(withRadius(101));
-    vi.advanceTimersByTime(1000);
-    expect(fakeMap.flyToBounds).not.toHaveBeenCalled();
+    knob?.handlers.get('dragstart')?.();
+    knob?.handlers.get('drag')?.();
+    knob?.handlers.get('drag')?.();
 
-    // A slider dragged: the view settles once, when it stands still.
-    rerender(withRadius(120));
-    rerender(withRadius(140));
-    vi.advanceTimersByTime(1000);
-    expect(fakeMap.flyToBounds).toHaveBeenCalledOnce();
-    vi.useRealTimers();
+    // The fake's points are all in one place: the ring is held at its smallest.
+    expect(fakeCircle.setRadius).toHaveBeenLastCalledWith(10);
+    expect(knob?.element.getAttribute('aria-valuenow')).toBe('10');
+    expect(onRadiusChange).not.toHaveBeenCalled();
+
+    knob?.handlers.get('dragend')?.();
+
+    expect(onRadiusChange).toHaveBeenCalledOnce();
+    expect(onRadiusChange).toHaveBeenCalledWith(10);
   });
 
   it('says when no tile could be had, and not when one came', () => {

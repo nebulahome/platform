@@ -25,7 +25,7 @@ import { useSession } from '@/auth/session-store';
 import { isApiError } from '@/lib/api-error';
 import { toMessage } from '@/lib/error-message';
 import { BROWSER_ZONE, timeZoneChoices } from '@/lib/time-zones';
-import { Coordinates, PlaceMap, RadiusSlider, TownField } from '@/routes/first-run/house-place';
+import { Coordinates, PlaceMap, TownField } from '@/routes/first-run/house-place';
 import { StepFoot } from '@/routes/first-run/step-foot';
 import { edit, resetFirstRun, useFirstRun } from '@/routes/first-run/store';
 
@@ -125,7 +125,6 @@ export function HouseStep() {
         <TownField />
       </div>
       <PlaceMap />
-      <RadiusSlider />
       <div className="grid items-start gap-5 sm:grid-cols-2">
         <SelectField
           label={t('firstRun.home.timeZone', 'Time zone')}

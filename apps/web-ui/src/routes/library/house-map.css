@@ -31,21 +31,20 @@
 }
 
 /*
- * The map in the theme, as the areas board draws it: on the dark theme the street tiles go through
- * the night filter the map draws (see house-map.tsx), which lays them out in the page's navy. Only
- * the tiles: the ring, the pin and the handle keep the primary colour.
+ * The map in the theme, as the areas board draws it: on the dark theme each street tile is painted
+ * in the page's navy as it arrives (house-map.tsx reads this, `night-tile.ts` paints).
  */
-.house-map .leaflet-tile-pane {
-  filter: var(--house-map-night, none);
+.house-map {
+  --house-map-night: 1;
 }
 
-[data-theme='light'] .house-map .leaflet-tile-pane {
-  filter: none;
+[data-theme='light'] .house-map {
+  --house-map-night: 0;
 }
 
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme='dark']) .house-map .leaflet-tile-pane {
-    filter: none;
+  :root:not([data-theme='dark']) .house-map {
+    --house-map-night: 0;
   }
 }
 
@@ -188,7 +187,7 @@
  * the pin standing on an empty box while the streets arrive round it.
  */
 .house-map .leaflet-map-pane {
-  transition: opacity 480ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity 220ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .house-map[data-loading] .leaflet-map-pane {

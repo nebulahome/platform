@@ -10,6 +10,7 @@
  * shows at each screen - a title and one line, never more, the steps above the card, the sky.
  */
 import type { ReactNode } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 
 import { SetupSteps } from '@nebulahome/ui';
 
@@ -94,7 +95,7 @@ function wordsOf(state: FirstRunState): { readonly title: string; readonly subti
             ? translate('firstRun.home.lineSearch', 'Search for the town, or click on the map.')
             : translate(
                 'firstRun.home.linePlaced',
-                'Drag it onto the exact spot and set the radius.',
+                'Drag the house onto the exact spot, and the ring for its radius.',
               ),
       };
     case 'ready':
@@ -162,22 +163,32 @@ export function useFirstRunFrame(
   status: SessionStatus,
   isIntro: boolean,
 ): Partial<AuthLayoutProps> | null {
-  const state = useFirstRun();
+  // What the frame shows, and nothing else of the store: it holds the whole page, which would be
+  // drawn again at every letter typed.
+  const { screen, isHeld, isLeaving, title, subtitle } = useFirstRun(
+    useShallow((state) => ({
+      screen: state.screen,
+      isHeld: state.isHeld,
+      isLeaving: state.isLeaving,
+      ...wordsOf(state),
+    })),
+  );
 
-  if (status !== 'setup-required' && !state.isHeld) {
+  if (status !== 'setup-required' && !isHeld) {
     return null;
   }
 
-  const { depth, steps, step = 0, isOpen = false } = SCREENS[state.screen];
+  const { depth, steps, step = 0, isOpen = false } = SCREENS[screen];
 
   return {
-    ...wordsOf(state),
-    view: state.screen,
+    title,
+    subtitle,
+    view: screen,
     look: isOpen ? 'open' : 'card',
-    isWide: state.screen !== 'welcome',
+    isWide: screen !== 'welcome',
     depth,
-    isLeaving: state.isLeaving,
-    stars: <StarField isLoading={isIntro} depth={depth} isLeaving={state.isLeaving} />,
+    isLeaving,
+    stars: <StarField isLoading={isIntro} depth={depth} isLeaving={isLeaving} />,
     ...(steps === undefined
       ? {}
       : {

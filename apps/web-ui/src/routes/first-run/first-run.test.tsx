@@ -263,13 +263,18 @@ describe('a new house', () => {
     open();
     await passAccount();
 
+    // The radius is the ring's, on the map: no slider beside it.
+    expect(screen.queryByRole('slider')).toBeNull();
+
     fireEvent.focus(screen.getByLabelText(/^Town/u));
     type(/^Town/u, 'vic');
     fireEvent.mouseDown(await screen.findByRole('option', { name: /^Vicenza/u }));
 
     expect(screen.getByLabelText(/^Town/u)).toHaveProperty('value', 'Vicenza');
     expect(mapProps().value).toEqual({ latitude: 45.6, longitude: 11.62 });
-    expect(screen.getByText('Drag it onto the exact spot and set the radius.')).toBeTruthy();
+    expect(
+      screen.getByText('Drag the house onto the exact spot, and the ring for its radius.'),
+    ).toBeTruthy();
     expect(vi.mocked(fetchSetupTowns).mock.calls.map(([query]) => query)).toEqual([{ q: 'vic' }]);
   });
 
@@ -357,6 +362,7 @@ describe('a new house', () => {
 
     expect(screen.queryByText('the map')).toBeNull();
     expect(screen.getByText('No position yet')).toBeTruthy();
+    expect(screen.getByRole('slider', { name: 'Radius of the house' })).toBeTruthy();
     expect(screen.getByText('There is no map without internet: the town is enough.')).toBeTruthy();
   });
 
