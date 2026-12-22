@@ -268,6 +268,12 @@ export async function writeSettings(
           details: { key },
         });
       }
+
+      // A duration is also a policy of the database, which deletes by it: both or neither.
+      if (key.endsWith('retention_days')) {
+        // eslint-disable-next-line no-await-in-loop -- see above
+        await tx.execute(sql`SELECT system.apply_retention(${key})`);
+      }
     }
   });
 }

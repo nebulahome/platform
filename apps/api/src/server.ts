@@ -60,6 +60,7 @@ import { registerInfraredRoutes } from './routes/infrared.js';
 import { registerIngressRoutes, registerIngressSessionRoute } from './routes/ingress.js';
 import { registerIntegrationRoutes, registerVendorFileRoutes } from './routes/integrations.js';
 import { registerLinkRoutes } from './routes/links.js';
+import { registerLogRoutes } from './routes/logs.js';
 import { registerMapRoutes } from './routes/map.js';
 import { registerMetaRoutes } from './routes/meta.js';
 import { registerModbusRoutes } from './routes/modbus.js';
@@ -484,6 +485,7 @@ export async function buildServer(context: ApiContext): Promise<FastifyInstance>
   registerRoleRoutes(environment, context);
   registerSettingsRoutes(environment, context);
   registerAuditRoutes(environment, context);
+  registerLogRoutes(environment, context);
   registerFirewallRoutes(environment, context);
   registerFirewallAddressRoutes(environment, context);
   registerFirewallRuleRoutes(environment, context);

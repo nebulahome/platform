@@ -63,8 +63,15 @@ const FOREIGN_LEVELS: Readonly<Record<string, LogLevel>> = {
 /** What Postgres says more about the line before. */
 const POSTGRES_MORE = new Set(['DETAIL', 'HINT', 'CONTEXT', 'STATEMENT', 'QUERY', 'LOCATION']);
 
-/** A line that goes on from the one before: a stack's frame, an indented block, its end. */
-const CONTINUES = /^(?:\s|[})\]^])/u;
+/**
+ * A line that goes on from the one before: a stack's frame, an indented block, its end, and what
+ * Node adds under a warning.
+ */
+const CONTINUES = /^(?:\s|[})\]^]|\(Use `node )/u;
+
+/** Colours and the like, which some libraries write whatever they write to. */
+// eslint-disable-next-line no-control-regex -- the escape character is what is looked for
+const ESCAPES = /\u001B\[[\d;?]*[A-Za-z]/gu;
 
 /** The fields of a record that are columns, or that say nothing about what happened. */
 const TAKEN = new Set([
@@ -233,6 +240,11 @@ function jsonOf(text: string): Record<string, unknown> | null {
  */
 function fromJson(service: string, line: RawLine, json: Record<string, unknown>): LogRecord {
   const source = sourceOf(service, json);
+  const message = bounded(
+    maskText((typeof json['msg'] === 'string' ? json['msg'] : line.text).replace(ESCAPES, '')),
+    MESSAGE_LIMIT,
+  );
+  const level = levelOf(json['level']);
   // What names the source is a column; under another source it is still worth keeping.
   const kept = Object.entries(json).filter(
     ([key]) =>
@@ -244,13 +256,10 @@ function fromJson(service: string, line: RawLine, json: Record<string, unknown>)
   return {
     time: timeOf(json['time'], line.stamp),
     id: idOf(service, line.file, line.offset),
-    level: levelOf(json['level']),
+    level: isNoise(service, message) ? Math.min(level, PINO_LEVEL_BY_NAME.info) : level,
     ...source,
     instanceId: nameOf(json['instanceId']),
-    message: bounded(
-      maskText(typeof json['msg'] === 'string' ? json['msg'] : line.text),
-      MESSAGE_LIMIT,
-    ),
+    message,
     traceId: nameOf(json['traceId']),
     context: contextOf(Object.fromEntries(kept)),
   };
@@ -281,6 +290,46 @@ function fromText(service: string, text: Text): LogRecord {
 }
 
 /**
+ * Reads a line of text.
+ *
+ * @param line - The line.
+ * @returns The word Postgres or NATS gave it, what it says, and whether it goes on from another.
+ */
+function readText(line: string): { word: string; said: string; isMore: boolean } {
+  const text = line.replace(ESCAPES, '');
+  const foreign = POSTGRES.exec(text) ?? NATS.exec(text);
+  const word = foreign?.[1] ?? '';
+
+  return {
+    word,
+    said: foreign === null ? text : text.slice(foreign[0].length),
+    isMore: POSTGRES_MORE.has(word) || (foreign === null && CONTINUES.test(text)),
+  };
+}
+
+/**
+ * Where the last thing said begins, when it is text that may go on in lines not read yet.
+ *
+ * @param lines - The lines.
+ * @returns Its place among them; the end when nothing is left open.
+ */
+export function openTextStart(lines: readonly RawLine[]): number {
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    const text = lines[index]?.text ?? '';
+
+    if (jsonOf(text) !== null) {
+      return index === lines.length - 1 ? lines.length : index + 1;
+    }
+
+    if (!readText(text).isMore) {
+      return index;
+    }
+  }
+
+  return 0;
+}
+
+/**
  * Reads lines of one service, in order.
  *
  * @param service - The service.
@@ -308,16 +357,10 @@ export function parseLines(service: string, lines: readonly RawLine[]): LogRecor
       continue;
     }
 
-    const foreign = POSTGRES.exec(line.text) ?? NATS.exec(line.text);
-    const word = foreign?.[1] ?? '';
-    const said = foreign === null ? line.text : line.text.slice(foreign[0].length);
-    const goesOn: boolean =
-      open !== null &&
-      open.more.length < JOIN_LIMIT &&
-      (POSTGRES_MORE.has(word) || (foreign === null && CONTINUES.test(line.text)));
+    const { word, said, isMore } = readText(line.text);
 
-    if (goesOn) {
-      open?.more.push(POSTGRES_MORE.has(word) ? `${word}: ${said}` : said);
+    if (isMore && open !== null && open.more.length < JOIN_LIMIT) {
+      open.more.push(POSTGRES_MORE.has(word) ? `${word}: ${said}` : said);
     } else if (said.trim() !== '') {
       close();
       open = {

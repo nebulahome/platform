@@ -14,7 +14,7 @@ import type { OwnLines } from './own-lines.js';
 import { DEFAULT_SETTINGS, readLoggerSettings, type LoggerSettings } from './settings.js';
 
 /** How often the files are looked at. */
-const POLL_MS = 1000;
+const POLL_MS = 500;
 
 /** How long to wait when a destination is away. */
 const AWAY_MS = 2000;
@@ -105,7 +105,7 @@ export class LoggerService {
     await this.#running;
 
     // eslint-disable-next-line no-await-in-loop -- a pass goes on from the one before
-    while ((await this.#console.pass()) === 'more');
+    while ((await this.#console.pass(true)) === 'more');
   }
 
   /**

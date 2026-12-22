@@ -10,8 +10,8 @@ import path from 'node:path';
 import { failureReason } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
 
-import { readNext, type Cursor } from './follow.js';
-import { parseLines } from './parse.js';
+import { dateOf, readNext, type Cursor, type RawLine } from './follow.js';
+import { openTextStart, parseLines } from './parse.js';
 import type { LogRecord } from './record.js';
 
 /**
@@ -19,6 +19,12 @@ import type { LogRecord } from './record.js';
  * starts and stops, which is no problem and must not look like one.
  */
 const AWAY_SAID_AFTER_MS = 60_000;
+
+/**
+ * How long the last thing a service said may still go on. Postgres writes an error and the query it
+ * was in as lines of their own, and a read can fall between them.
+ */
+const OPEN_MS = 1000;
 
 /** How a pass went. */
 export type Pass =
@@ -78,9 +84,10 @@ export class Delivery {
    * Delivers a chunk of each service's lines: a little of each, so one that writes without end
    * does not keep the others waiting.
    *
+   * @param isLast - Whether no other pass follows, so nothing waits to see if it goes on.
    * @returns How it went.
    */
-  public async pass(): Promise<Pass> {
+  public async pass(isLast = false): Promise<Pass> {
     let hasMore = false;
 
     try {
@@ -90,7 +97,7 @@ export class Delivery {
 
       for (const service of services) {
         // eslint-disable-next-line no-await-in-loop -- one at a time: a failure stops the pass
-        hasMore = (await this.#carry(service)) || hasMore;
+        hasMore = (await this.#carry(service, isLast)) || hasMore;
       }
     } catch (error: unknown) {
       this.#sayAway(error);
@@ -107,15 +114,17 @@ export class Delivery {
    * Delivers a chunk of one service's lines.
    *
    * @param service - The service.
+   * @param isLast - Whether no other pass follows.
    * @returns Whether there was any.
    */
-  async #carry(service: string): Promise<boolean> {
-    const { lines, cursor, lost } = readNext(
-      path.join(this.#options.logsDir, service),
-      this.#cursors[service],
-    );
+  async #carry(service: string, isLast: boolean): Promise<boolean> {
+    const read = readNext(path.join(this.#options.logsDir, service), this.#cursors[service]);
+    const { lost } = read;
+    const lines = isLast ? read.lines : this.#ended(read.lines);
+    const next = read.lines[lines.length];
+    const last = lines.at(-1);
 
-    if (lines.length === 0 || cursor === undefined) {
+    if (last === undefined || read.cursor === undefined) {
       return false;
     }
 
@@ -128,12 +137,33 @@ export class Delivery {
       );
     }
 
-    this.#cursors[service] = cursor;
+    this.#cursors[service] =
+      next === undefined ? read.cursor : { file: next.file, offset: next.offset, last: last.stamp };
     // Replaced in one go: a power cut leaves the old one or the new one.
     writeFileSync(`${this.#file}.tmp`, JSON.stringify(this.#cursors));
     renameSync(`${this.#file}.tmp`, this.#file);
 
     return true;
+  }
+
+  /**
+   * The lines that can go: all but the last thing said, when it is text and may go on. That one is
+   * read again at the next pass, where it comes first and goes as soon as it is old enough.
+   *
+   * @param lines - The lines read.
+   * @returns Those that can go.
+   */
+  #ended(lines: readonly RawLine[]): readonly RawLine[] {
+    const start = openTextStart(lines);
+    const first = lines[0];
+
+    if (start > 0 || first === undefined) {
+      return lines.slice(0, start);
+    }
+
+    const isYoung = Math.abs(this.#now() - dateOf(first.stamp).getTime()) < OPEN_MS;
+
+    return isYoung ? [] : lines;
   }
 
   /**

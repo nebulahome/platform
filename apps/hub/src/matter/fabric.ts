@@ -20,6 +20,7 @@ import {
   ConfigStorage,
   Environment,
   LogDestination,
+  LogFormat,
   Logger,
   LogLevel,
   MatterController,
@@ -388,15 +389,18 @@ function routeLogs(logger: PlatformLogger): void {
   Logger.destinations['default'] = LogDestination({
     name: 'default',
     level: LogLevel.NOTICE,
+    format: LogFormat('plain'),
 
     /**
      * Writes one line.
      *
-     * @param text - The line, formatted.
+     * @param line - The line, formatted: the time, the level and the facility come first.
      * @param message - What it says, with its level and facility.
      */
-    write: (text, message) => {
+    write: (line, message) => {
       const fields = { facility: message.facility };
+      const said = ` ${message.facility} `;
+      const text = line.slice(line.indexOf(said) + said.length).trimStart();
 
       if (message.level >= LogLevel.ERROR) {
         logger.error(fields, text);

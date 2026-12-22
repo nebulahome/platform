@@ -24,6 +24,7 @@ import type { FirewallRequestLog } from './services/firewall-requests.js';
 import type { AsnIndex } from './services/firewall-rules.js';
 import type { GeoipUpdater } from './services/geoip-updater.js';
 import type { IconService } from './services/icons.js';
+import type { LogPolicyKeeper } from './services/log-policy.js';
 import type { MaintenanceMonitor } from './services/maintenance.js';
 import type { MapTileService } from './services/map-tiles.js';
 import type { SsoContext } from './services/sso/runtime.js';
@@ -70,6 +71,9 @@ export type ApiContext = {
 
   /** Authenticated live WebSocket connections indexed by user and session. */
   readonly wsRegistry: WsRegistry;
+
+  /** How much the services write, and the one source being recorded. */
+  readonly logPolicy: LogPolicyKeeper;
 
   /** The icon catalogue: the built-in set with the owner's rows laid over it. */
   readonly icons: IconService;

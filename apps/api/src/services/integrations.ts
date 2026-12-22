@@ -23,6 +23,8 @@ import { and, eq, isNotNull, like, or, sql } from 'drizzle-orm';
 
 import type { BusClient } from '@nebulahome/bus';
 import {
+  ERROR_CODES,
+  isNebulaError,
   busSubjects,
   catalogueReplySchema,
   ConflictError,
@@ -515,6 +517,22 @@ export function withCatalogueOnce<TContext extends IntegrationsContext>(
   };
 }
 
+/** How long after this service the hub may take to be up, in seconds. */
+const HUB_START_SECONDS = 60;
+
+/**
+ * How grave it is that the hub did not answer. The two start side by side and the hub, which loads
+ * every integration, is ready last: at each start it is silent for a moment.
+ *
+ * @param error - What the request ended with.
+ * @returns The level to say it at.
+ */
+export function levelOfSilence(error: unknown): 'info' | 'warn' {
+  const isSilence = isNebulaError(error) && error.code === ERROR_CODES.DEVICE_UNAVAILABLE;
+
+  return isSilence && process.uptime() < HUB_START_SECONDS ? 'info' : 'warn';
+}
+
 /**
  * The catalogue, or nothing when the hub is away.
  *
@@ -533,7 +551,10 @@ export async function catalogueIfUp(context: IntegrationsContext): Promise<Integ
   try {
     return await listCatalogue(context);
   } catch (error: unknown) {
-    context.logger.warn({ err: error }, 'The hub did not answer for its catalogue');
+    context.logger[levelOfSilence(error)](
+      { err: error },
+      'The hub did not answer for its catalogue',
+    );
 
     return [];
   }

@@ -392,6 +392,7 @@ async function readRows(
         AND ${periodCondition(filter.period)}
         AND (${actorCondition(filter.actors)})
         AND ${searchCondition(filter.q)}
+        AND ${filter.trace === undefined ? sql`true` : sql`a.trace_id = ${filter.trace}`}
         AND ${from === undefined ? sql`true` : sql`(a.time, a.id) < (${from.key}::timestamptz, ${from.id ?? ''}::uuid)`}
       ORDER BY a.time DESC, a.id DESC
       LIMIT ${limit}

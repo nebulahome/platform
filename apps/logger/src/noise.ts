@@ -20,8 +20,18 @@ const NOISE: readonly Noise[] = [
   { service: 'postgres', message: /background worker .* trying to connect to template/u },
   // A service asks before the database is up, and asks again: it says so itself if it matters.
   { service: 'postgres', message: /the database system is (?:starting up|shutting down)/u },
+  // This service asks before the first start has made its role, and asks again. Were it to last, no
+  // line would reach the page at all.
+  { service: 'postgres', message: /password authentication failed for user "nebula_logger"/u },
+  // Alpine has none, and Postgres says so once, when it makes the database.
+  { service: 'postgres', message: /no usable system locales were found/u },
   // The bus's password is in a file of its own, read by the bus alone, and it listens on loopback.
   { service: 'nats', message: /Plaintext passwords detected/u },
+  // How the platform uses matter.js, said at each start: a fabric of its own, without Bluetooth.
+  { service: 'hub', message: /^Using (?:development values|test vendor ID) /u },
+  { service: 'hub', message: /^BLE is not enabled on this platform/u },
+  // Its list of vendors, downloaded again when it is needed, is left open at every stop.
+  { service: 'hub', message: /^Storage "vendors" was not closed before process exit/u },
 ];
 
 /**

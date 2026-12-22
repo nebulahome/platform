@@ -132,6 +132,19 @@ describe('text', () => {
     expect([warned?.level, slow?.level, stopping?.level]).toEqual([30, 40, 30]);
   });
 
+  it('takes colours out, and what the platform knows to be harmless down', () => {
+    const [coloured, matter] = parseLines(
+      'hub',
+      raw(
+        '\u001B[33mWARN\u001B[0m something',
+        '{"level":"warn","msg":"Using test vendor ID 0xfff1 for controller fabric"}',
+      ),
+    );
+
+    expect(coloured).toMatchObject({ level: 40, message: 'WARN something' });
+    expect(matter?.level).toBe(30);
+  });
+
   it('keeps no more than it can store', () => {
     const [long, nul] = parseLines(
       'core',

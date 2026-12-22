@@ -40,6 +40,7 @@ import { IdempotencyStore } from './http/idempotency.js';
 import { buildServer } from './server.js';
 import { AuditLog } from './services/audit.js';
 import { EventFanout } from './services/events.js';
+import { LogPolicyKeeper } from './services/log-policy.js';
 import { MaintenanceMonitor } from './services/maintenance.js';
 import { createSsoContext } from './services/sso/runtime.js';
 import { WsRegistry } from './services/ws-registry.js';
@@ -113,6 +114,7 @@ async function testContext(db: ApiContext['db']): Promise<ApiContext> {
     now,
   });
   const context: ApiContext = {
+    logPolicy: new LogPolicyKeeper({ db, bus: undefined, logger }),
     config,
     db,
     bus: undefined,

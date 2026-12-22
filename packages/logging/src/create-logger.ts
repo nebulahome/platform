@@ -12,7 +12,7 @@ import { pino, type DestinationStream, type Logger, type LoggerOptions } from 'p
 
 import type { LogLevel } from '@nebulahome/contracts';
 
-import { formatLogContext, formatLogLine, type RenderableLogRecord } from './format.js';
+import { formatLogRecord, type RenderableLogRecord } from './format.js';
 import { REDACTED_PATHS, REDACTION_PLACEHOLDER } from './redaction.js';
 import { currentTraceId } from './trace.js';
 
@@ -101,9 +101,7 @@ function createRenderingStream(output: NodeJS.WritableStream): DestinationStream
 
         try {
           const record = JSON.parse(line) as RenderableLogRecord & Record<string, unknown>;
-          const context = formatLogContext(record);
-
-          output.write(`${formatLogLine(record)}${context === '' ? '' : ` ${context}`}\n`);
+          output.write(`${formatLogRecord(record)}\n`);
         } catch {
           // Not JSON, so something wrote to this stream that did not come from pino. Passing it
           // through unchanged is better than swallowing it: whatever it is, it is still output

@@ -8,7 +8,7 @@ import { writeSync } from 'node:fs';
 import { setTimeout } from 'node:timers/promises';
 
 import { PINO_LEVEL_BY_NAME, type DockerLogLevel, type HiddenLogName } from '@nebulahome/contracts';
-import { formatLogContext, formatLogLine } from '@nebulahome/logging';
+import { formatLogRecord } from '@nebulahome/logging';
 
 import type { LogRecord } from '../record.js';
 import type { LoggerSettings } from '../settings.js';
@@ -52,21 +52,18 @@ export function renderLines(
       : new RegExp(String.raw`\b(${domains.join('|')})\.[a-z0-9_]+`, 'gu');
   const lines = records
     .filter((record) => record.level >= FROM_LEVEL[settings.dockerLevel])
-    .map((record) => {
-      const context = formatLogContext({
-        ...(record.instanceId === null ? {} : { instanceId: record.instanceId }),
-        ...record.context,
-        ...(record.traceId === null ? {} : { traceId: record.traceId }),
-      });
-      const line = formatLogLine({
-        time: record.time,
-        level: record.level,
-        service: record.sourceId,
-        msg: record.message,
-      });
-
-      return `${line}${context === '' ? '' : ` ${context}`}\n`;
-    })
+    .map(
+      (record) =>
+        `${formatLogRecord({
+          ...(record.instanceId === null ? {} : { instanceId: record.instanceId }),
+          ...record.context,
+          ...(record.traceId === null ? {} : { traceId: record.traceId }),
+          time: record.time,
+          level: record.level,
+          service: record.sourceId,
+          msg: record.message,
+        })}\n`,
+    )
     .join('');
 
   return names === null ? lines : lines.replace(names, '$1.[hidden]');

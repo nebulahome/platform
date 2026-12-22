@@ -30,6 +30,7 @@ import { IdempotencyStore } from '@/http/idempotency.js';
 import { buildServer } from '@/server.js';
 import { AuditLog } from '@/services/audit.js';
 import { EventFanout } from '@/services/events.js';
+import { LogPolicyKeeper } from '@/services/log-policy.js';
 import { MaintenanceMonitor } from '@/services/maintenance.js';
 import { LdapClientService, type LdapClientFactory } from '@/services/sso/ldap.js';
 import { OidcClientService, OidcFlowStore } from '@/services/sso/oidc.js';
@@ -781,6 +782,7 @@ export async function createSsoTestHarness(
   });
 
   const context: ApiContext = {
+    logPolicy: new LogPolicyKeeper({ db: database.db, bus: undefined, logger }),
     config,
     db: database.db,
     bus: undefined,

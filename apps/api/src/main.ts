@@ -49,6 +49,7 @@ import { AsnIndex } from './services/firewall-rules.js';
 import { GeoipUpdater } from './services/geoip-updater.js';
 import { createIconStore, IconService } from './services/icons.js';
 import { libraryKindOfEntry } from './services/library-events.js';
+import { LogPolicyKeeper } from './services/log-policy.js';
 import { MaintenanceMonitor } from './services/maintenance.js';
 import { createMapTileService } from './services/map-tiles.js';
 import { createSsoContext } from './services/sso/runtime.js';
@@ -355,6 +356,8 @@ async function start(): Promise<void> {
     now,
   });
 
+  const logPolicy = new LogPolicyKeeper({ db: database.db, bus: client, logger });
+
   const context: ApiContext = {
     config,
     db: database.db,
@@ -367,6 +370,7 @@ async function start(): Promise<void> {
     idempotency,
     audit,
     events,
+    logPolicy,
     wsRegistry,
     icons,
     mapTiles: createMapTileService({
@@ -407,6 +411,7 @@ async function start(): Promise<void> {
     autoAdoption.start(client);
   }
 
+  logPolicy.start();
   geoip.start();
   firewallGate.start();
   sso.health.start();
@@ -462,6 +467,7 @@ async function start(): Promise<void> {
         idempotency.stop();
         events.stop();
         autoAdoption.stop();
+        logPolicy.stop();
         geoip.stop();
         firewallGate.stop();
         sso.health.stop();

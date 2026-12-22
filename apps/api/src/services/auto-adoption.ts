@@ -28,6 +28,7 @@ import type { AuditLog } from './audit.js';
 import { rehomeBrokerDevices } from './brokers.js';
 import type { DevicesContext } from './devices.js';
 import { adoptDiscovered, listDiscovered } from './discovery.js';
+import { levelOfSilence } from './integrations.js';
 import { offerTwins } from './links.js';
 
 /** How often the list is read without being told it changed. */
@@ -226,7 +227,10 @@ export class AutoAdoption {
 
       if (this.#failures.get(REHOME_FAILURE) !== reason) {
         this.#failures.set(REHOME_FAILURE, reason);
-        context.logger.warn({ err: error }, 'Could not hand Matter devices to their integrations');
+        context.logger[levelOfSilence(error)](
+          { err: error },
+          'Could not hand Matter devices to their integrations',
+        );
       }
 
       return;

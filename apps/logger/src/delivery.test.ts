@@ -112,6 +112,26 @@ describe('Delivery', () => {
     expect(said.at(-1)).toBe('Lines are delivered again');
   });
 
+  it('keeps a crash together when a read falls in the middle of it', async () => {
+    let now = Date.parse('2026-12-22T10:00:00.100Z');
+    const delivery = deliveryWith({ now: () => now });
+
+    write('hub', '{"level":"info","msg":"fine"}', 'Error: broken');
+    await delivery.pass();
+    expect(await delivery.pass()).toBe('done');
+    expect(delivered).toEqual(['hub: fine']);
+
+    write('hub', '    at work (index.js:1:1)');
+    now += 2000;
+    await delivery.pass();
+    expect(delivered).toEqual(['hub: fine', 'hub: Error: broken']);
+
+    now = Date.parse('2026-12-22T10:00:00.100Z');
+    write('hub', 'last words');
+    await delivery.pass(true);
+    expect(delivered.at(-1)).toBe('hub: last words');
+  });
+
   it('says when lines were deleted before it read them', async () => {
     const delivery = deliveryWith();
 

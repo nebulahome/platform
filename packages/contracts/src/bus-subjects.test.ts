@@ -23,8 +23,8 @@ describe('subject builders', () => {
     );
   });
 
-  it('builds log subjects from the service and the level', () => {
-    expect(busSubjects.log('core', 'warn')).toBe('nebula.v1.log.core.warn');
+  it('says how much to write on a subject of its own', () => {
+    expect(busSubjects.logPolicy()).toBe('nebula.v1.sys.log_policy');
   });
 });
 

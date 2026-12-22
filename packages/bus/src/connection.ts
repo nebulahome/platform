@@ -7,7 +7,7 @@
  * SIGTERM arriving while a service is waiting for a broker that will never come back has to be
  * able to end it.
  */
-import { connect, Events, type NatsConnection } from 'nats';
+import { connect, DebugEvents, Events, type NatsConnection } from 'nats';
 
 import { withTraceId, type PlatformLogger } from '@nebulahome/logging';
 
@@ -115,7 +115,14 @@ function watchStatus(
         state.attempt = 0;
       }
 
-      logger.warn(
+      // The client's own heartbeat, every two minutes: no change at all.
+      if (status.type === DebugEvents.PingTimer) {
+        continue;
+      }
+
+      const isLoss = status.type === Events.Disconnect || status.type === Events.Error;
+
+      logger[isLoss ? 'warn' : 'info'](
         { event: status.type, server: connection.getServer() },
         'Bus connection status changed',
       );

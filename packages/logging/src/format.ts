@@ -145,3 +145,17 @@ export function formatLogContext(record: Readonly<Record<string, unknown>>): str
 
   return Object.keys(context).length === 0 ? '' : JSON.stringify(context);
 }
+
+/**
+ * Renders one record whole: the line, and whatever else it carries beside it.
+ *
+ * @param record - The record, including its arbitrary context fields.
+ * @returns The line, without a trailing newline.
+ */
+export function formatLogRecord(
+  record: RenderableLogRecord & Readonly<Record<string, unknown>>,
+): string {
+  const context = formatLogContext(record);
+
+  return `${formatLogLine(record)}${context === '' ? '' : ` ${context}`}`;
+}

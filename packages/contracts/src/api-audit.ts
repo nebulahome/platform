@@ -243,6 +243,9 @@ export const auditFilterSchema = z.object({
     .pipe(z.array(auditActorKeySchema).max(50))
     .optional(),
 
+  /** The id of one piece of work, as the log has it. */
+  trace: z.string().max(200).optional(),
+
   /** Words to find in who, what and the details. */
   q: z.string().trim().max(200).optional(),
 });
