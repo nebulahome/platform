@@ -235,7 +235,7 @@ export function PartRow(props: {
       data-part={def.key}
       aria-pressed={isSelected}
       className={cn(
-        'alias-part flex size-full min-w-0 gap-3 rounded-inner px-3 text-left transition-colors hover:bg-foreground/3',
+        'alias-part relative flex size-full min-w-0 gap-3 rounded-inner px-3 text-left transition-colors hover:bg-foreground/3',
         'focus-visible:shadow-focus focus-visible:outline-none',
         isPicture ? 'items-start pt-3' : 'items-center',
       )}
