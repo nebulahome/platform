@@ -3631,8 +3631,6 @@
     "installAPackage": "Installa un pacchetto",
     "installAnIntegration": "Installa un'integrazione",
     "installed": "Installato",
-    "installingIntegration": "La scarico e la carico nell'hub. Non si riavvia niente.",
-    "installingPackage": "Lo scarico e lo avvio. Non si riavvia nient'altro.",
     "installsLabel": "Installazioni",
     "installs_many": "{{count}} installazioni",
     "installs_one": "{{count}} installazione",

@@ -92,7 +92,9 @@ export function ModelList(props: ModelListProps) {
             })}
           </p>
         ) : (
-          <ul className="grid max-h-80 gap-x-6 overflow-y-auto border-t border-border px-5 py-2 sm:grid-cols-2">
+          // Rows as tall as their names: a clipped name has no height of its own, and rows left to
+          // share the list's would squeeze to fit it.
+          <ul className="grid max-h-80 scrollbar-stable auto-rows-max gap-x-6 overflow-y-auto border-t border-border py-2 pr-[calc(1.25rem-var(--scrollbar-size))] pl-5 sm:grid-cols-2">
             {shown.map((model) => (
               <li
                 key={model}

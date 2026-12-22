@@ -114,10 +114,6 @@ export function InstallPackagesDialog(props: InstallPackagesDialogProps) {
           isQuiet={action.kind === 'open'}
           isBusy={job.isPending}
           isDisabled={action.kind === 'install' && !canInstall}
-          progress={t(
-            'catalogue.installingPackage',
-            'Downloading and starting it. Nothing else restarts.',
-          )}
           problems={[
             ...(job.error === null || trustRequiredOf(job.error) !== null
               ? []
