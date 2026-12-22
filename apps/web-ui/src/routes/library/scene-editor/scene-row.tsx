@@ -11,7 +11,7 @@ import { AppIcon, Button, cn, Collapse, IconButton, useIsPhone } from '@nebulaho
 import { useSceneActions } from '@/routes/library/scene-editor/scene-actions';
 import { SceneCell, type SceneCellProps } from '@/routes/library/scene-editor/scene-cell';
 import { isChanged } from '@/routes/library/scene-editor/scene-changes';
-import { onAndOff, type SceneRowData } from '@/routes/library/scene-editor/scene-rows';
+import { onAndOff, onOffWords, type SceneRowData } from '@/routes/library/scene-editor/scene-rows';
 import { useScene, useSceneStore } from '@/routes/library/scene-editor/scene-store';
 import { domainIcon, domainLabel } from '@/routes/library/targets/target-words';
 
@@ -49,12 +49,14 @@ export const SceneRow = memo(function SceneRow(props: SceneRowProps) {
   const count = String(ids.length);
   const summary =
     chosen > 0
-      ? t('sceneEditor.row.chosen', '{{chosen}} of {{all}} selected', {
-          chosen,
-          all: ids.length,
-        })
+      ? isPhone
+        ? `${String(chosen)}/${count}`
+        : t('sceneEditor.row.chosen', '{{chosen}} of {{all}} selected', {
+            chosen,
+            all: ids.length,
+          })
       : isFolded && off > 0
-        ? `${count} · ${t('sceneEditor.row.onOff', '{{on}} on, {{off}} off', { on, off })}`
+        ? `${count} · ${onOffWords(on, off)}`
         : count;
 
   return (
@@ -70,7 +72,7 @@ export const SceneRow = memo(function SceneRow(props: SceneRowProps) {
           }}
         >
           <AppIcon id={domainIcon(row.domain)} size={15} />
-          <h2 className="truncate text-ui font-medium text-foreground">{name}</h2>
+          <h2 className="shrink-0 text-ui font-medium text-foreground">{name}</h2>
           <span className="truncate text-[12.5px] text-foreground-subtle tabular-nums">
             {summary}
           </span>

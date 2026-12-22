@@ -86,12 +86,13 @@ const block = (start: string): HTMLElement =>
   screen.getByRole('button', { name: new RegExp(`^${start} · `, 'u') });
 
 /**
- * What a block says: its name and how it will be.
+ * What a block says: its name and how it will be, without what its marks add.
  *
  * @param start - The start of it.
  * @returns "Floor lamp · On · 40% · Amber".
  */
-const says = (start: string): string => block(start).getAttribute('aria-label') ?? '';
+const says = (start: string): string =>
+  block(start).getAttribute('aria-label')?.split(', ')[0] ?? '';
 
 /**
  * Whether a button cannot be pressed.

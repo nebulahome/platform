@@ -95,7 +95,8 @@ export function useEditorShortcuts(keys: EditorKeys): void {
       const key = event.key.toLowerCase();
 
       if (event.key === 'Escape') {
-        if (isSomethingOpen() || onEscape?.() === true) {
+        // A menu closes on it before the key gets here, and says it has taken it.
+        if (event.defaultPrevented || isSomethingOpen() || onEscape?.() === true) {
           return;
         }
 

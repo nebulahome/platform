@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { onFailureSchema, sceneMembersSchema } from '@nebulahome/contracts';
 
 import { carryMemberIds, type SceneDraft } from '@/library/scene-draft';
-import { serialize, type CodeText } from '@/routes/library/editor/code/code-text';
+import { notJson, serialize, type CodeText } from '@/routes/library/editor/code/code-text';
 import {
   useCodeSwitch,
   type CodeReading,
@@ -53,7 +53,7 @@ export function readSceneCode(text: string): SceneCodeCheck {
   try {
     raw = JSON.parse(text);
   } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : String(error) };
+    return { ok: false, message: notJson(text, error) };
   }
 
   const parsed = sceneCodeSchema.safeParse(raw);

@@ -126,6 +126,25 @@ describe('setOn', () => {
 });
 
 describe('marks', () => {
+  it('leave with what went well, and do not come back on a scene edited since', () => {
+    const [a = '', b = ''] = lights;
+    const marks = new Map([
+      [a, { tone: 'success', label: 'Done' } as const],
+      [b, { tone: 'danger', label: 'It did not answer' } as const],
+    ]);
+
+    store.getState().mark(marks);
+
+    const { key, draft } = store.getState().marks ?? {};
+
+    store.getState().edit((current) => ({ ...current, name: 'Other' }));
+    store.getState().fade(marks);
+    expect([...(store.getState().marks?.byId.keys() ?? [])]).toEqual([b]);
+    // The same send of the same scene: nothing flashes again, and the edited one shows none.
+    expect(store.getState().marks).toMatchObject({ key, draft });
+    expect(store.getState().marks?.draft).not.toBe(store.getState().draft);
+  });
+
   it('are of the scene they were made for: an edit makes another', () => {
     store.getState().mark(new Map([[lights[0] ?? '', { tone: 'success', label: 'Done' }]]));
     expect(store.getState().marks?.draft).toBe(store.getState().draft);

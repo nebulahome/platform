@@ -17,7 +17,7 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MAX_SCENE_MEMBERS, sceneViewSchema, type SceneView } from '@nebulahome/contracts';
-import { Toaster } from '@nebulahome/ui';
+import { toast, Toaster } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { blockIdOf } from '@/lib/block-ids';
@@ -120,7 +120,8 @@ function openEditor(at = MOVIE.id): void {
 
 const block = (start: string): HTMLElement =>
   screen.getByRole('button', { name: new RegExp(`^${start} · `, 'u') });
-const says = (start: string): string => block(start).getAttribute('aria-label') ?? '';
+const says = (start: string): string =>
+  block(start).getAttribute('aria-label')?.split(', ')[0] ?? '';
 const panel = () => within(screen.getByRole('complementary', { name: 'Block' }));
 const changes = () => screen.queryByRole('button', { name: /unsaved change/u });
 
@@ -500,6 +501,93 @@ describe('a full scene', () => {
 
     expect(await screen.findByText('The scene is full', {}, { timeout: 5000 })).toBeTruthy();
     expect(document.querySelector('dialog[open]')).toBeNull();
+  });
+});
+
+describe('the keys and the ear', () => {
+  it('go on from the block beside one taken out', async () => {
+    openEditor();
+    block('Floor lamp').focus();
+    fireEvent.click(block('Floor lamp'));
+    fireEvent.keyDown(document.body, { key: 'Delete' });
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(block('Side lamp'));
+    });
+  });
+
+  it('go back to the block when its panel is closed', async () => {
+    openEditor();
+    block('Floor lamp').focus();
+    fireEvent.click(block('Floor lamp'));
+
+    const close = panel().getByRole('button', { name: 'Close (Esc)' });
+
+    close.focus();
+    fireEvent.click(close);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(block('Floor lamp'));
+    });
+  });
+
+  it('close a menu with Escape, and not the panel under it', () => {
+    openEditor();
+    fireEvent.click(block('Floor lamp'));
+    fireEvent.click(panel().getByRole('button', { name: 'Add something to set' }));
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(panel().getByRole('heading', { level: 2 }).textContent).toBe('Floor lamp');
+  });
+
+  it('are told what the marks of a block show', () => {
+    openEditor();
+    expect(block('Ground floor').getAttribute('aria-label')).toContain(', 2 lights');
+
+    fireEvent.click(block('Floor lamp'));
+    fireEvent.click(panel().getByRole('button', { name: 'Green' }));
+    expect(block('Floor lamp').getAttribute('aria-label')).toBe(
+      'Floor lamp · On · 40% · Green, changed',
+    );
+  });
+});
+
+describe('leaving with changes that cannot be saved', () => {
+  it('goes back to the page, where it says why', async () => {
+    const warning = vi.spyOn(toast, 'warning');
+
+    openEditor('new');
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Party' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Scenes' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save and leave' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(warning).toHaveBeenCalledWith(expect.objectContaining({ title: 'Add an entity first' }));
+  });
+});
+
+describe('a folded row', () => {
+  it('opens when something in it went wrong in the run drawn', async () => {
+    client.setQueryData([...LIBRARY_QUERY_KEYS.scenes, MOVIE.id, 'runs'], {
+      pages: [{ items: runsOf(MOVIE_NIGHT, Date.now()) }],
+      pageParams: [undefined],
+    });
+    openEditor();
+
+    const heading = (): HTMLElement => screen.getByRole('button', { name: /^Lights/u });
+
+    fireEvent.click(heading());
+    expect(heading().getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: 'History' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Show on the grid' })[0]!);
+    await waitFor(() => {
+      expect(heading().getAttribute('aria-expanded')).toBe('true');
+    });
   });
 });
 

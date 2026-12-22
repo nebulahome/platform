@@ -212,9 +212,10 @@ export function useUnsavedGuard(options: UnsavedGuardOptions): LeaveGuard {
                   setSaving(true);
                   void (latest.current.onSave?.() ?? Promise.resolve(false)).then((isSaved) => {
                     setSaving(false);
+                    // Refused, it goes too: why is said on the page, which it would stand over.
+                    setPending(null);
 
                     if (isSaved && target !== null) {
-                      setPending(null);
                       go(target.to, target.state);
                     }
                   });

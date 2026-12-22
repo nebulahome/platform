@@ -105,7 +105,8 @@ describe('settingTint', () => {
         [ON, step('color_hs', { command: 'set_color', hue: 0, saturation: 100 })],
         'light',
       ),
-    ).toMatch(/^(rgb|hsl|#)/u);
+      // Darker in the light theme, where words are written in it.
+    ).toMatch(/^light-dark\(color-mix\(.*black\), (hsl\(.*\))\)$/u);
     expect(
       settingTint([step('thermostat', { command: 'set_mode', mode: 'cool' })], 'climate'),
     ).toBe('var(--color-cyan)');

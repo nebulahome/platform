@@ -5368,7 +5368,8 @@
       "problem": "Problema",
       "saved": "Salvata",
       "unsaved": "Non salvata",
-      "valid": "Valido"
+      "valid": "Valido",
+      "notJson": "JSON non valido, alla riga {{line}}"
     },
     "details": {
       "title": "Dettagli"
@@ -12785,10 +12786,15 @@
     "row": {
       "add": "Aggiungi a {{kind}}",
       "chosen": "{{chosen}} di {{all}} selezionate",
-      "onOff": "{{on}} accese, {{off}} spente",
       "changed": "Ha modifiche non salvate",
       "clear": "Deseleziona",
-      "selectAll": "Seleziona tutto"
+      "selectAll": "Seleziona tutto",
+      "on_one": "{{count}} accesa",
+      "on_many": "{{count}} accese",
+      "on_other": "{{count}} accese",
+      "off_one": "{{count}} spenta",
+      "off_many": "{{count}} spente",
+      "off_other": "{{count}} spente"
     },
     "import": {
       "lead": "Importa una scena da un file JSON.",
@@ -12870,7 +12876,8 @@
       "answered_other": "{{who}} hanno risposto",
       "silent_one": "{{who}} non ha risposto",
       "silent_many": "{{who}} non hanno risposto",
-      "silent_other": "{{who}} non hanno risposto"
+      "silent_other": "{{who}} non hanno risposto",
+      "nothing": "Niente da inviare"
     },
     "now": {
       "differ": "Non tutte uguali",
@@ -12909,7 +12916,8 @@
       "own_other": "{{names}} seguono il loro blocco.",
       "smaller_one": "{{count}} segue {{name}}, che ne imposta meno.",
       "smaller_many": "{{count}} seguono {{name}}, che ne imposta meno.",
-      "smaller_other": "{{count}} seguono {{name}}, che ne imposta meno."
+      "smaller_other": "{{count}} seguono {{name}}, che ne imposta meno.",
+      "empty": "Niente da impostare"
     },
     "removed_one": "{{who}}: rimossa",
     "removed_many": "{{who}}: rimosse",
@@ -12920,6 +12928,7 @@
     "full": {
       "title": "La scena è piena",
       "note": "Contiene al massimo {{max}} blocchi."
-    }
+    },
+    "changed": "modificato"
   }
 }

@@ -37,6 +37,7 @@ import { useSession } from '@/auth/session-store';
 import { translate } from '@/i18n/messages';
 import { blockIdOf } from '@/lib/block-ids';
 import { toMessage, whyFailed } from '@/lib/error-message';
+import { keepFocus } from '@/lib/keep-focus';
 import {
   createScene,
   deleteScene,
@@ -279,6 +280,27 @@ function Editor(props: EditorProps) {
     }
   }, [traceId, store, isPhone]);
 
+  // What went wrong in it is not left in a folded row, as after a send.
+  useEffect(() => {
+    const { draft: current, fold } = store.getState();
+
+    if (traced === undefined) {
+      return;
+    }
+
+    const { tags } = traceOfScene(traced, current.members);
+
+    for (const member of current.members) {
+      const tone = tags.get(blockIdOf(member))?.tone;
+
+      if (tone === 'danger' || tone === 'warning') {
+        fold(domainOf(member.target, house), false);
+      }
+    }
+    // Once for each run drawn: a row folded after it stays so.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [traced?.id]);
+
   const actions = useMemo(
     (): SceneActions => ({
       canWrite,
@@ -354,8 +376,10 @@ function Editor(props: EditorProps) {
         const state = store.getState();
         const removed = state.draft.members.filter((member) => ids.has(blockIdOf(member)));
         const names = removed.map((member) => faceOf(member.target, house).name);
+        const next = grid.current?.beside(ids) ?? null;
 
         state.edit((current) => removeMembers(current, ids), { select: null });
+        keepFocus(() => grid.current?.buttonOf(next));
         toast.info({
           title: t('sceneEditor.removed', {
             count: names.length,

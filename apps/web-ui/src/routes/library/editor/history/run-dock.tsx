@@ -96,7 +96,9 @@ export function RunDock<TRun extends EditorRun>(props: {
 
     const width = stage.clientWidth;
     const atLeft = beside?.current ?? null;
-    const from = atLeft === null ? EDGE : atLeft.offsetLeft + atLeft.offsetWidth + GAP;
+    // With nothing at its left, clear of the app's rail, which stands over the stage's edge.
+    const rail = Number.parseFloat(getComputedStyle(element).getPropertyValue('--rail-inset')) || 0;
+    const from = atLeft === null ? rail + EDGE : atLeft.offsetLeft + atLeft.offsetWidth + GAP;
     const to = isPanelOpen ? width - EDGE - panelWidth - GAP : width - EDGE;
 
     if (!isSlim) {
@@ -182,11 +184,15 @@ export function RunDock<TRun extends EditorRun>(props: {
         </IconWell>
         <span className="flex min-w-0 grow flex-col pr-2.5 pl-1.5">
           <b className="truncate text-ui-sm font-medium">
-            {outcome.label} · {runDayTime(run.time)}
+            {isPhone ? outcome.label : `${outcome.label} · ${runDayTime(run.time)}`}
           </b>
           <small className="truncate text-caption text-foreground-subtle">
-            {source.lineOf(run)}
-            {run.durationMs === null ? '' : ` · ${formatDuration(run.durationMs)}`}
+            {/* On a phone the time stands here, where nothing cuts it: it tells the runs apart. */}
+            {[
+              ...(isPhone ? [runDayTime(run.time)] : []),
+              source.lineOf(run),
+              ...(run.durationMs === null ? [] : [formatDuration(run.durationMs)]),
+            ].join(' · ')}
           </small>
         </span>
         <IslandDivider />

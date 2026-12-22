@@ -1,26 +1,25 @@
 /**
- * Keeps the messages above what an editor has along the bottom of the page: they stand
- * `--toast-room` higher while it is there.
+ * Keeps the messages off what an editor has at the bottom of the page and off its panel: they stand
+ * `--toast-room` higher and `--toast-inset` further in while those are there.
  */
 import { useEffect } from 'react';
 
 /**
  * Asks for the room.
  *
- * @param room - How much, in pixels; 0 for none.
+ * @param room - How much at the bottom, as a length.
+ * @param inset - How much at the right, as a length.
  */
-export function useToastRoom(room: number): void {
+export function useToastRoom(room: string, inset: string): void {
   useEffect(() => {
     const { style } = document.documentElement;
 
-    if (room === 0) {
-      return undefined;
-    }
-
-    style.setProperty('--toast-room', `${String(room)}px`);
+    style.setProperty('--toast-room', room);
+    style.setProperty('--toast-inset', inset);
 
     return () => {
       style.removeProperty('--toast-room');
+      style.removeProperty('--toast-inset');
     };
-  }, [room]);
+  }, [room, inset]);
 }

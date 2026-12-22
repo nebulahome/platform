@@ -86,12 +86,7 @@ export function useSceneSend(): SceneSend {
       }
 
       timer.current = setTimeout(() => {
-        const left = [...marks].filter(([, mark]) => ['danger', 'warning'].includes(mark.tone));
-
-        // Marks of a scene edited since are gone by themselves.
-        if (store.getState().marks?.byId === marks) {
-          store.getState().mark(left.length === 0 ? null : new Map(left));
-        }
+        store.getState().fade(marks);
       }, MARK_MS);
     },
     [store, house],
@@ -166,7 +161,15 @@ export function useSceneSend(): SceneSend {
 
           land(entities);
 
-          if (failed.length === 0) {
+          if (entities.length === 0) {
+            toast.info({
+              title: t('sceneEditor.try.nothing', 'Nothing to send'),
+              message: t(
+                'sceneEditor.group.nothing',
+                'Nothing is left to set here: every entity is excluded or follows another block.',
+              ),
+            });
+          } else if (failed.length === 0) {
             toast.success({
               title: t('sceneEditor.try.answered', {
                 count: chosen.length,

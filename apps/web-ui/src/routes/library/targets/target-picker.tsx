@@ -5,7 +5,7 @@
  * One choice is active at a time across all tabs; choosing a group clears explicit entities and
  * vice versa, and a dot marks whichever tab currently holds the choice.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -29,6 +29,7 @@ import {
 } from '@nebulahome/ui';
 
 import { text } from '@/i18n/messages';
+import { keepFocus } from '@/lib/keep-focus';
 import { capabilityStateOf } from '@/library/entity-control';
 import {
   ENTITY_FAMILIES,
@@ -205,6 +206,17 @@ function TargetPickerSessionView(props: TargetPickerSessionViewProps) {
   const [tabOverride, setTabOverride] = useState<PickerTab | null>(null);
   const [query, setQuery] = useState('');
   const [family, setFamily] = useState<EntityFamily | ''>('');
+
+  // What opened it, which has the focus until it is drawn. It goes whole when it closes, and a
+  // dialog taken off the page gives nothing back by itself.
+  const [opener] = useState(() => document.activeElement);
+
+  useEffect(
+    () => () => {
+      keepFocus(() => (opener instanceof HTMLElement ? opener : null));
+    },
+    [opener],
+  );
 
   const markerTab = tabOfChoice(choice, directory.areas);
   const initialTab = tabOfChoice(toChoice(value), directory.areas);

@@ -13,7 +13,12 @@ import { useTranslation } from 'react-i18next';
 import { AppIcon, Button, copyText, playMotion, toast, useIsPhone } from '@nebulahome/ui';
 
 import { EditorFoot, EditorHead } from '@/routes/library/aliases/editor-frame';
-import { changedLines, formatCode, type CodeText } from '@/routes/library/editor/code/code-text';
+import {
+  changedLines,
+  formatCode,
+  notJson,
+  type CodeText,
+} from '@/routes/library/editor/code/code-text';
 import { isDirty, useEditorShell } from '@/routes/library/editor/document-store';
 
 const CodeEditor = lazy(async () => import('@/routes/library/editor/code/code-editor'));
@@ -179,7 +184,7 @@ function CodeCard(
     } catch (error) {
       toast.error({
         title: t('editor.code.fixFirst', 'Fix the code first'),
-        message: error instanceof Error ? error.message : String(error),
+        message: notJson(text, error),
       });
     }
   };

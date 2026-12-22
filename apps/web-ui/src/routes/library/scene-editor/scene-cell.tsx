@@ -98,23 +98,38 @@ export const SceneCell = memo(function SceneCell(props: SceneCellProps) {
   const isReachable = useIsReachable(
     target.kind === 'entity' ? house.entityOf(target.entityId) : undefined,
   );
-  const isOff = commands.some((step) => isOffStep(step));
+  const isEmpty = face.isGroup && !face.isMissing && count === 0;
+  const isOff = isEmpty || commands.some((step) => isOffStep(step));
 
   // What went wrong stands in the words' place: a finger cannot hover the mark for it.
   const words = face.isMissing
     ? t('sceneEditor.missing.words', 'Not in this house')
     : mark?.tone === 'danger' || mark?.tone === 'warning'
       ? mark.label
-      : settingWords(commands, subject);
+      : isEmpty
+        ? t('sceneEditor.group.empty', 'Nothing to set')
+        : settingWords(commands, subject);
+  const howMany = face.isGroup && !face.isMissing ? countWords(count, domain) : undefined;
+  const unavailable = t('sceneEditor.unavailable', 'Unavailable now');
+
+  // What its marks say to the eye, said after what it is.
+  const label = [
+    `${face.name} · ${words}`,
+    howMany,
+    isEdited ? t('sceneEditor.changed', 'changed') : undefined,
+    mark === undefined ? (isReachable ? undefined : unavailable) : mark.label,
+  ]
+    .filter((part, index) => part !== undefined && (index === 0 || part !== words))
+    .join(', ');
 
   return (
     <BlockCell
-      label={`${face.name} · ${words}`}
+      label={label}
       tint={face.isMissing ? 'var(--color-danger)' : settingTint(commands, domain)}
       glyph={<SceneTile face={face} isOff={isOff && !face.isMissing} />}
       name={face.name}
       isNameMono={face.isMissing}
-      count={face.isGroup && !face.isMissing ? countWords(count, domain) : undefined}
+      count={howMany}
       words={words}
       isGroup={face.isGroup}
       isMuted={isOff && !face.isMissing}
@@ -138,8 +153,8 @@ export const SceneCell = memo(function SceneCell(props: SceneCellProps) {
         ) : isReachable ? undefined : (
           <span
             role="img"
-            aria-label={t('sceneEditor.unavailable', 'Unavailable now')}
-            title={t('sceneEditor.unavailable', 'Unavailable now')}
+            aria-label={unavailable}
+            title={unavailable}
             className="flex size-6 shrink-0 items-center justify-center text-warning"
           >
             <AppIcon id="wifi-off" size={15} />
