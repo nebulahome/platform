@@ -244,7 +244,7 @@ describe('completing a device the API created', () => {
       deviceClass: 'voltage',
       unitOfMeasurement: 'V',
     };
-    const relayOf = (request().entities as unknown[])[0];
+    const relayOf = (request()['entities'] as unknown[])[0];
 
     /**
      * Registers the cell again and reads its row.
