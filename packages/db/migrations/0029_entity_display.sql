@@ -1,0 +1,36 @@
+-- 0029_entity_display.sql
+--
+-- How the owner reads a numeric sensor: the unit and the decimals its value is written with. Null
+-- is the class's own way (`sensor-classes.json`). Only the interface reads them: what is stored,
+-- compared and sent stays in the entity's unit. No registration or sync writes these.
+--
+-- Also the house's system of units, beside `units.temperature`.
+--
+-- Rollback: UPDATE registry.entities SET display_precision = display_decimals
+--            WHERE source = 'derived' AND display_decimals IS NOT NULL;
+--           ALTER TABLE registry.entities DROP COLUMN display_unit, DROP COLUMN display_decimals;
+--           DELETE FROM system.settings WHERE key = 'units.system';
+--           DELETE FROM system.schema_migrations WHERE id = 29;
+
+ALTER TABLE registry.entities
+  ADD COLUMN display_unit     text,
+  ADD COLUMN display_decimals smallint,
+  ADD CONSTRAINT entities_display_decimals_range
+    CHECK (display_decimals IS NULL OR display_decimals BETWEEN 0 AND 6);
+
+-- An alias's precision is its owner's choice, not an integration's word.
+UPDATE registry.entities
+   SET display_decimals = display_precision,
+       display_precision = NULL
+ WHERE source = 'derived'
+   AND display_precision IS NOT NULL;
+
+INSERT INTO system.settings (key, value, schema_ref) VALUES
+  ('units.system', '"metric"'::jsonb, 'settings:units.system');
+
+-- A house that chose Imperial at the first run had only its °F kept.
+UPDATE system.settings
+   SET value = '"imperial"'::jsonb
+ WHERE key = 'units.system'
+   AND EXISTS (SELECT 1 FROM system.settings
+                WHERE key = 'units.temperature' AND value = '"fahrenheit"'::jsonb);

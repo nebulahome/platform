@@ -76,6 +76,7 @@ describe('the migration set', () => {
       '0026_targets.sql',
       '0027_sso.sql',
       '0028_backup_archives.sql',
+      '0029_entity_display.sql',
     ]);
   });
 

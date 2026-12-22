@@ -27,6 +27,7 @@ import {
 } from './firewall.js';
 import { DEFAULT_LOCALE, supportedLocaleSchema } from './locale.js';
 import type { LOG_LEVELS } from './log-level.js';
+import { UNIT_SYSTEMS } from './sensor-classes.js';
 import { updateChannelSchema, updateWindowSchema } from './updates.js';
 
 /** The shape of a setting key. Mirrors `settings_key_format` in DATABASE.md. */
@@ -212,6 +213,13 @@ export const SETTINGS = [
     schema: z.enum(['celsius', 'fahrenheit']),
     defaultValue: 'celsius',
     description: 'Unit temperatures are displayed in',
+  },
+  {
+    key: 'units.system',
+    schema: z.enum(UNIT_SYSTEMS),
+    defaultValue: 'metric',
+    description:
+      'Units that lengths, speeds, rain, pressures, volumes and weights are displayed in',
   },
   {
     key: 'house.timezone',
