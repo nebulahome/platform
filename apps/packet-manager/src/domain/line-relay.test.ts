@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createLineRelay } from './line-relay.js';
 
@@ -51,7 +51,9 @@ describe('createLineRelay', () => {
     expect(written[0]).toMatchObject({ packageId: 'music', time: '2026-12-22T10:00:00.000Z' });
   });
 
-  it('leaves out what comes past 200 lines a second, and says how many', () => {
+  it('lets a burst through, cuts a flood to a trickle, and says how much it left out', () => {
+    vi.useFakeTimers();
+
     const { relay, written, clock } = relayWith();
 
     for (let index = 0; index < 1000; index += 1) {
@@ -59,11 +61,35 @@ describe('createLineRelay', () => {
     }
 
     expect(written).toHaveLength(200);
+    // Said by itself: a package that falls silent writes nothing to say it behind.
+    vi.advanceTimersByTime(10_000);
+    expect(written.slice(200)).toMatchObject([{ level: 'warn', dropped: 800 }]);
+
     clock.at += 1000;
-    relay('stdout', 'calm again');
-    expect(written.slice(200)).toMatchObject([
-      { level: 'warn', dropped: 800 },
-      { level: 'info', msg: 'calm again' },
-    ]);
+
+    for (let index = 0; index < 1000; index += 1) {
+      relay('stdout', 'again');
+    }
+
+    expect(written).toHaveLength(221);
+    vi.useRealTimers();
+  });
+
+  it('counts what the lines weigh, too', () => {
+    const { relay, written } = relayWith();
+
+    for (let index = 0; index < 100; index += 1) {
+      relay('stdout', 'x'.repeat(16_000));
+    }
+
+    expect(written).toHaveLength(16);
+  });
+
+  it('survives a record nobody can write again', () => {
+    const { relay, written } = relayWith();
+
+    relay('stdout', `{"msg":"x","a":${'['.repeat(7000)}${']'.repeat(7000)}}`);
+    expect(written).toHaveLength(1);
+    expect(written[0]).toMatchObject({ packageId: 'music' });
   });
 });

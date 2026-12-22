@@ -31,23 +31,64 @@ const SECRET_NAMES = [
   'sessionid',
 ];
 
-/** What a secret looks like inside a text, and what stays of it. */
+/** The same names as they stand in a text, where a word may be cut with a dash too. */
+const NAMES_IN_TEXT = SECRET_NAMES.map((name) => name.replaceAll('_', '[_-]?')).join('|');
+
+/**
+ * What a value under such a name looks like: all of a quoted one, spaces included, its quotes
+ * escaped or not; else up to a space, or to the comma before the next name. Two characters at
+ * least, and not the word for nothing.
+ */
+const VALUE = [
+  String.raw`\\"(?:(?!\\")[^\r\n])*(?:\\")?`,
+  String.raw`"(?:[^"\\\r\n]|\\.)*"?`,
+  String.raw`'(?:[^'\\\r\n]|\\.)*'?`,
+  String.raw`(?!(?:null|true|false|undefined)\b)(?:[^\s"',;&]|,(?!\s|$|[\w-]{1,40}[=:])){2,}`,
+].join('|');
+
+/**
+ * What a secret looks like inside a text, and what stays of it.
+ *
+ * Whoever writes a line chooses its text, so each of these reads a text once: nothing in them
+ * repeats without a bound from every place it could start at. `masking.test.ts` times them.
+ */
 const SECRET_SHAPES: readonly (readonly [RegExp, string])[] = [
+  // Postgres quotes the row it refused, which can be a person's password hash: all of it, over
+  // several lines too, up to what it says next.
+  [
+    /Failing row contains \((?:(?!\n[A-Z]{2,12}: )[\s\S])*/gu,
+    `Failing row contains (${REDACTION_PLACEHOLDER})`,
+  ],
   // A signed token: three parts, the first of which always starts the same way.
-  [/\beyJ[\w-]+\.[\w-]+\.[\w-]+/gu, REDACTION_PLACEHOLDER],
+  [/(?<![\w-])eyJ[\w-]+\.[\w-]+\.[\w-]+/gu, REDACTION_PLACEHOLDER],
   // With a digit or its padding in it: "Basic settings" is not one.
   [/\b(Bearer|Basic)\s+(?=[\w.~+/-]*[\d=])[\w.~+/-]{6,}=*/giu, `$1 ${REDACTION_PLACEHOLDER}`],
   // `scheme://user:password@host`.
-  [/(\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@]*:)[^\s@/]+@/giu, `$1${REDACTION_PLACEHOLDER}@`],
-  // `password=…`, `"token": "…"`. Not what follows is itself a word of the sentence: a value only.
   [
-    /\b((?:[\w-]*(?:password|passwd|secret|token|api[_-]?key))["']?\s*[=:]\s*["']?)[^\s"',;&]+/giu,
+    /((?<![a-z0-9+.-])[a-z][a-z0-9+.-]{0,30}:\/\/[^\s:/@]{0,256}:)[^\s@/]{1,1024}@/giu,
+    `$1${REDACTION_PLACEHOLDER}@`,
+  ],
+  // The two headers, whose value is the rest of the line.
+  [
+    /((?:cookie|authorization)\\?["']?\s{0,4}[=:]\s{0,4}\\?["']?)[^\r\n"'\\]+/giu,
     `$1${REDACTION_PLACEHOLDER}`,
   ],
-  // Postgres quotes the row it refused, which can be a person's password hash: all of it, over
-  // several lines too, up to what it says next.
-  [/(Failing row contains \()[\s\S]*?(\)\.?(?=\n[A-Z]+: |$))/gu, `$1${REDACTION_PLACEHOLDER}$2`],
+  // `password=…`, `"token": "…"`. Not what follows is itself a word of the sentence: a value only.
+  [
+    new RegExp(String.raw`((?:${NAMES_IN_TEXT})s?\\?["']?\s{0,4}[=:]\s{0,4})(?:${VALUE})`, 'giu'),
+    `$1${REDACTION_PLACEHOLDER}`,
+  ],
 ];
+
+/** How deep a value is looked into. Nothing worth reading is further down, and a stack ends. */
+const DEPTH_LIMIT = 16;
+
+/** What stands for what is further down. */
+const TOO_DEEP = '[too deep]';
+
+/** What the database stores in no text: a NUL, and half of a character. */
+// eslint-disable-next-line no-control-regex -- the character is what is looked for
+const UNSTORABLE = /[\u0000\p{Cs}]/gu;
 
 /**
  * Whether a name is one a secret tends to be kept under.
@@ -62,41 +103,49 @@ export function looksSecret(name: string): boolean {
 }
 
 /**
- * Takes out of a text what has the shape of a secret.
+ * Takes out of a text what has the shape of a secret, and what no database can store.
  *
  * @param text - The text.
  * @returns It, without.
  */
 export function maskText(text: string): string {
-  return SECRET_SHAPES.reduce((masked, [shape, kept]) => masked.replace(shape, kept), text);
+  return SECRET_SHAPES.reduce(
+    (masked, [shape, kept]) => masked.replace(shape, kept),
+    text.replace(UNSTORABLE, ''),
+  );
 }
 
 /**
  * Takes the secrets out of a value, at any depth: by the name each is under, and by its shape.
  *
  * @param value - What a line carries.
+ * @param depth - How deep it already is.
  * @returns A copy, without.
  */
-export function maskValue(value: unknown): unknown {
+export function maskValue(value: unknown, depth = 0): unknown {
   if (typeof value === 'string') {
     return maskText(value);
-  }
-
-  if (Array.isArray(value)) {
-    return value.map((item) => maskValue(item));
   }
 
   if (typeof value !== 'object' || value === null) {
     return value;
   }
 
+  if (depth === DEPTH_LIMIT) {
+    return TOO_DEEP;
+  }
+
+  if (Array.isArray(value)) {
+    return value.map((item) => maskValue(item, depth + 1));
+  }
+
   return Object.fromEntries(
     Object.entries(value).map(([name, inner]) => [
-      name,
+      name.replace(UNSTORABLE, ''),
       // An empty one says something - there was no password - and hides nothing.
       looksSecret(name) && inner !== null && inner !== '' && typeof inner !== 'boolean'
         ? REDACTION_PLACEHOLDER
-        : maskValue(inner),
+        : maskValue(inner, depth + 1),
     ]),
   );
 }

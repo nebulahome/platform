@@ -103,6 +103,34 @@ describe('readNext', () => {
     expect(readAll(cursor)).toMatchObject({ texts: ['five', 'six'], holes: 1 });
   });
 
+  it('goes on when the clock was set back, whichever of its files are left', () => {
+    write('current', 'one');
+
+    let { cursor } = readAll();
+
+    // The machine started with a date in the future, and was put right.
+    renameSync(path.join(folder, 'current'), path.join(folder, '@b.s'));
+    appendFileSync(path.join(folder, 'current'), '2020-01-01 00:00:00.000000001  two\n');
+
+    const next = readAll(cursor);
+
+    expect(next).toMatchObject({ texts: ['two'], holes: 0 });
+    ({ cursor } = next);
+    rmSync(path.join(folder, '@b.s'));
+    renameSync(path.join(folder, 'current'), path.join(folder, '@a.s'));
+    appendFileSync(path.join(folder, 'current'), '2019-01-01 00:00:00.000000001  three\n');
+    expect(readAll(cursor)).toMatchObject({ texts: ['three'], holes: 0 });
+  });
+
+  it('reads past what a power cut left blank', () => {
+    appendFileSync(path.join(folder, 'current'), Buffer.alloc(5000));
+    write('current', 'one');
+    appendFileSync(path.join(folder, 'current'), `${'\0'.repeat(40)}half a line\n`);
+    write('current', 'two');
+
+    expect(readAll().texts).toEqual(['one', 'half a line', 'two']);
+  });
+
   it('does not start over when its file is gone and nothing newer came', () => {
     write('current', 'one');
 

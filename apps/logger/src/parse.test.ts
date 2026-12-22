@@ -63,8 +63,44 @@ describe('a line of our own', () => {
     expect(about).toMatchObject({
       sourceKind: 'service',
       sourceId: 'packet-manager',
-      context: { packageId: 'music' },
+      context: { package: 'music' },
     });
+  });
+
+  it('lets no line, whatever it holds, keep the ones behind it from being read', () => {
+    const records = parseLines(
+      'hub',
+      raw(
+        String.raw`{"msg":"x","stack":"\\u0000 cannot be converted"}`,
+        `{"msg":"deep","a":${'['.repeat(5000)}${']'.repeat(5000)}}`,
+        String.raw`ERROR: unsupported escape \u0000 in text`,
+        '{"msg":"after"}',
+      ),
+    );
+
+    expect(records.map((record) => record.message)).toEqual([
+      'x',
+      'deep',
+      String.raw`ERROR: unsupported escape \u0000 in text`,
+      'after',
+    ]);
+    expect(records[0]?.context).toEqual({ stack: String.raw`\u0000 cannot be converted` });
+  });
+
+  it('does not print a record without a message as its message', () => {
+    const [record] = parseLines('core', raw('{"credentials":{"pin":"S3CRET"},"cookie":"S3CRET2"}'));
+
+    expect(record?.message).toBe('A record without a message');
+    expect(JSON.stringify(record)).not.toContain('S3CRET');
+  });
+
+  it('believes nobody but the api about a browser', () => {
+    const [record] = parseLines(
+      'packet-manager',
+      raw('{"service":"pkg-music","packageId":"music","source":"browser","msg":"x"}'),
+    );
+
+    expect(record).toMatchObject({ sourceKind: 'package', sourceId: 'music' });
   });
 
   it('tells what a browser said from the service it said it to', () => {

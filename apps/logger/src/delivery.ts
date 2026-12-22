@@ -7,10 +7,12 @@
 import { readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { z } from 'zod';
+
 import { failureReason } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
 
-import { dateOf, readNext, type Cursor, type RawLine } from './follow.js';
+import { dateOf, readNext, type Cursor, type RawLine, type Read } from './follow.js';
 import { openTextStart, parseLines } from './parse.js';
 import type { LogRecord } from './record.js';
 
@@ -25,6 +27,17 @@ const AWAY_SAID_AFTER_MS = 180_000;
  * was in as lines of their own, and a read can fall between them.
  */
 const OPEN_MS = 1000;
+
+/** The file the cursors are kept in, as it must read to be believed. */
+const cursorsSchema = z.record(
+  z.string(),
+  z.object({
+    file: z.string(),
+    offset: z.int().nonnegative(),
+    last: z.string(),
+    done: z.array(z.string()),
+  }),
+);
 
 /** How a pass went. */
 export type Pass =
@@ -68,6 +81,9 @@ export class Delivery {
   #awaySince: number | null = null;
   #isAwaySaid = false;
 
+  /** Why a service's files could not be read in this pass; the others' go on. */
+  #unreadable: unknown = null;
+
   /**
    * Picks up where the destination was.
    *
@@ -90,6 +106,8 @@ export class Delivery {
   public async pass(isLast = false): Promise<Pass> {
     let hasMore = false;
 
+    this.#unreadable = null;
+
     try {
       const services = readdirSync(this.#options.logsDir, { withFileTypes: true })
         .filter((entry) => entry.isDirectory())
@@ -105,7 +123,11 @@ export class Delivery {
       return 'away';
     }
 
-    this.#sayBack();
+    if (this.#unreadable === null) {
+      this.#sayBack();
+    } else {
+      this.#sayAway(this.#unreadable);
+    }
 
     return hasMore ? 'more' : 'done';
   }
@@ -118,7 +140,16 @@ export class Delivery {
    * @returns Whether there was any.
    */
   async #carry(service: string, isLast: boolean): Promise<boolean> {
-    const read = readNext(path.join(this.#options.logsDir, service), this.#cursors[service]);
+    let read: Read;
+
+    try {
+      read = readNext(path.join(this.#options.logsDir, service), this.#cursors[service]);
+    } catch (error: unknown) {
+      this.#unreadable = error;
+
+      return false;
+    }
+
     const { lost } = read;
     const lines = isLast ? read.lines : this.#ended(read.lines);
     const next = read.lines[lines.length];
@@ -138,7 +169,7 @@ export class Delivery {
     }
 
     this.#cursors[service] =
-      next === undefined ? read.cursor : { file: next.file, offset: next.offset, last: last.stamp };
+      next === undefined ? read.cursor : { ...read.cursor, offset: next.offset, last: last.stamp };
     // Replaced in one go: a power cut leaves the old one or the new one.
     writeFileSync(`${this.#file}.tmp`, JSON.stringify(this.#cursors));
     renameSync(`${this.#file}.tmp`, this.#file);
@@ -173,7 +204,7 @@ export class Delivery {
    */
   #readCursors(): Record<string, Cursor> {
     try {
-      return JSON.parse(readFileSync(this.#file, 'utf8')) as Record<string, Cursor>;
+      return cursorsSchema.parse(JSON.parse(readFileSync(this.#file, 'utf8')));
     } catch {
       return {};
     }

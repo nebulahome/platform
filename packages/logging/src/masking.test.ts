@@ -16,6 +16,16 @@ describe('maskValue', () => {
     }
   });
 
+  it('stops at a depth no line needs, and drops what no database stores', () => {
+    const deep = JSON.parse('['.repeat(5000) + ']'.repeat(5000)) as unknown;
+
+    expect(JSON.stringify(maskValue(deep))).toContain('[too deep]');
+    expect(maskValue({ 'a\u0000b': 'c\u0000d\ud800', said: String.raw`\u0000` })).toEqual({
+      ab: 'cd',
+      said: String.raw`\u0000`,
+    });
+  });
+
   it('keeps what is not one, and what says there is none', () => {
     const line = {
       host: '192.168.1.60',
@@ -48,12 +58,60 @@ describe('maskText', () => {
   });
 
   it.each([
+    ['a value with spaces', 'password: "correct horse battery"', 'horse'],
+    ['a value with a comma', 'password=ab,cd12 then more', 'cd12'],
+    ['JSON inside a text', String.raw`sent {\"password\":\"hunter2 and\"}`, 'hunter2'],
+    ['a cookie', 'Set-Cookie: sid=abc123; theme=dark', 'abc123'],
+    ['a header without a scheme', 'authorization: abc123def', 'abc123def'],
+    ['a private key', 'private-key=k3y5', 'k3y5'],
+    ['a session', '{"sessionId":"s-9"}', 's-9'],
+    ['a value nobody closed', 'token: "t-1 and so on', 'so on'],
+  ])('takes out all of %s', (...[, text, secret]) => {
+    expect(maskText(text)).not.toContain(secret);
+    expect(maskText(text)).toContain('[redacted]');
+  });
+
+  it('keeps what follows a secret on the same line', () => {
+    expect(maskText('token=abc,host=192.168.1.60 refused')).toBe(
+      'token=[redacted],host=192.168.1.60 refused',
+    );
+  });
+
+  it('reads hostile text once: a package cannot hold everybody up with a line', () => {
+    const pieces = [
+      '-a',
+      'eyJ-',
+      'a.',
+      'eyJa.',
+      'password',
+      'password=',
+      'token:"',
+      String.raw`token:\"`,
+      'Failing row contains (',
+      'Basic ',
+      'a://b:',
+      ',a',
+      'cookie:',
+    ];
+
+    for (const piece of pieces) {
+      const text = piece.repeat(65_536 / piece.length);
+      const from = performance.now();
+
+      maskText(text);
+      expect(performance.now() - from, piece).toBeLessThan(250);
+    }
+  });
+
+  it.each([
     'Socket did not open',
     'http://192.168.1.60/rpc',
     'The token was not accepted',
     'Basic information about the house',
     'Opening rtsp://192.168.1.70:554/stream1',
     'Plaintext passwords detected, use nkeys or bcrypt',
+    'Unexpected token: < in JSON',
+    '{"password": null, "token": false}',
   ])('leaves an ordinary sentence alone: %s', (text) => {
     expect(maskText(text)).toBe(text);
   });

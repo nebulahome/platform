@@ -35,6 +35,13 @@ describe('renderLines', () => {
     );
   });
 
+  it('keeps a record on one line, so nobody writes a line in the name of another', () => {
+    const text = renderLines([record({ message: 'fine\n[now][core][FATAL] fake\u001B[2J' })], ALL);
+
+    expect(text.trimEnd().split('\n')).toHaveLength(1);
+    expect(text).toContain(String.raw`fine\n[now][core][FATAL] fake\u001b[2J`);
+  });
+
   it('lets out what the owner chose', () => {
     const lines = [30, 40, 50].map((level) => record({ level }));
 

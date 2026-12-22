@@ -2,7 +2,7 @@
  * The `logger` service: every line of every service, from the files `s6-log` writes to the database
  * and to the container's output.
  */
-import { setTimeout as sleep } from 'node:timers/promises';
+import { setImmediate as breathe, setTimeout as sleep } from 'node:timers/promises';
 
 import type { Database } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
@@ -16,8 +16,12 @@ import { DEFAULT_SETTINGS, readLoggerSettings, type LoggerSettings } from './set
 /** How often the files are looked at. */
 const POLL_MS = 500;
 
-/** How long to wait when a destination is away. */
+/**
+ * How long to wait when a destination is away: longer each time, up to half a minute. A database
+ * that refuses writes says so in its own log each time it is asked.
+ */
 const AWAY_MS = 2000;
+const LONGEST_AWAY_MS = 30_000;
 
 /** How often the settings are read again. */
 const SETTINGS_EVERY_MS = 10_000;
@@ -115,16 +119,24 @@ export class LoggerService {
    */
   async #repeat(pass: () => Promise<Pass>): Promise<void> {
     const { signal } = this.#stopping;
+    let awayMs = AWAY_MS;
 
     while (!signal.aborted) {
       // eslint-disable-next-line no-await-in-loop -- a pass goes on from the one before
       const went = await pass();
 
-      if (went !== 'more') {
+      if (went === 'more') {
+        awayMs = AWAY_MS;
+        // Behind by megabytes, there is always more: whatever else waits - a signal to stop, the
+        // other destination - gets its turn between two passes.
+        // eslint-disable-next-line no-await-in-loop -- see above
+        await breathe();
+      } else {
         // eslint-disable-next-line no-await-in-loop -- the wait between two passes
-        await sleep(went === 'away' ? AWAY_MS : POLL_MS, undefined, { signal }).catch(() => {
+        await sleep(went === 'away' ? awayMs : POLL_MS, undefined, { signal }).catch(() => {
           // Stopped while waiting.
         });
+        awayMs = went === 'away' ? Math.min(awayMs * 2, LONGEST_AWAY_MS) : AWAY_MS;
       }
     }
   }

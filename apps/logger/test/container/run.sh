@@ -88,10 +88,15 @@ broken() { start broken -e RATE=100 -e LOG_LEVEL=nonsense; sleep 25
 secrets() { start secrets -e RATE=10; ready secrets || return; sleep 3
   expect "no secret in docker logs" "$(output secrets | grep -oE 'PLAIN-[a-z]+' | sort -u | tr '\n' ' ')" ""
   expect "no secret in the database" "$(sql secrets "SELECT coalesce(string_agg(DISTINCT substring(message || context::text from 'PLAIN-[a-z]+'), ' '), '') FROM history.logs WHERE source_id = 'samples'")" ""
-  expect "all of its lines are there" "$(sql secrets "SELECT count(*) FROM history.logs WHERE source_id = 'samples'")" 9
+  expect "all of its lines are there" "$(sql secrets "SELECT count(*) FROM history.logs WHERE source_id = 'samples'")" 11
   expect "a lock has no name in docker logs" "$(output secrets | grep -oE 'lock\.[a-z_[]+hidden|lock\.front_door' | sort -u)" "lock.[hidden"
   expect "and has it on the page" "$(sql secrets "SELECT context->>'entityId' FROM history.logs WHERE message = 'Lock did not answer'")" lock.front_door
   expect "an integration cannot read the files" "$(inside secrets 's6-setuidgid nebula cat /data/logs/samples/current 2>&1 | grep -c PLAIN')" 0; }
+
+# A house that is not on UTC: every line keeps its own time.
+rome() { start rome -e RATE=10 -e TZ=Europe/Rome; ready rome || return; sleep 3
+  expect "no line is an hour out" "$(sql rome "SELECT count(*) FROM history.logs WHERE abs(extract(epoch FROM now() - time)) > 900")" 0
+  over "with text lines among them" "$(sql rome "SELECT count(*) FROM history.logs WHERE source_id = 'postgres'")" 5; }
 
 # The disk the files are on fills up, then is freed. Postgres must keep answering.
 disk() { start disk -e RATE=100 --tmpfs /data/logs:size=6m; ready disk || return
@@ -112,7 +117,7 @@ platform() { IMAGE=$FULL start platform
   echo "     problems after a restart:"; sql platform "SELECT DISTINCT level, source_id, left(message, 140) FROM history.logs WHERE level >= 40 AND time > now() - interval '45 seconds'"; }
 
 docker build -q --build-arg "IMAGE=$FULL" -t "$IMAGE" . >/dev/null || exit 1
-[ $# -gt 0 ] || set -- frozen killed nodb halt collector rotation overrun power broken secrets disk platform
+[ $# -gt 0 ] || set -- frozen killed nodb halt collector rotation overrun power broken secrets rome disk platform
 for name in "$@"; do "$name" > "$WORK/$name" 2>&1 & sleep 0.3; done
 wait
 for name in "$@"; do echo "# $name"; cat "$WORK/$name"; done

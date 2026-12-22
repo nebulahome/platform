@@ -111,19 +111,17 @@ export function idOf(service: string, file: string, offset: number): string {
 }
 
 /**
- * Cuts a text to a length. Postgres stores no NUL, which a broken print can hold.
+ * Cuts a text to a length.
  *
  * @param text - The text.
  * @param limit - The length.
  * @returns It, no longer than that.
  */
 function bounded(text: string, limit: number): string {
-  const clean = text.replaceAll('\u0000', '');
-
   // Half of a character cut in two is no text to the database.
-  return clean.length > limit
-    ? `${clean.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/u, '')}…`
-    : clean;
+  return text.length > limit
+    ? `${text.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/u, '')}…`
+    : text;
 }
 
 /**
@@ -133,7 +131,9 @@ function bounded(text: string, limit: number): string {
  * @returns It, or null when it is no text.
  */
 function nameOf(value: unknown): string | null {
-  return typeof value === 'string' && value !== '' ? bounded(value, NAME_LIMIT) : null;
+  const name = typeof value === 'string' ? bounded(maskText(value), NAME_LIMIT) : '';
+
+  return name === '' ? null : name;
 }
 
 /**
@@ -146,17 +146,14 @@ function contextOf(context: Readonly<Record<string, unknown>>): Record<string, u
   const masked = maskValue(context) as Record<string, unknown>;
   const json = JSON.stringify(masked);
 
-  if (json.length > CONTEXT_LIMIT) {
-    return { cut: bounded(json, CONTEXT_LIMIT) };
-  }
-
-  return json.includes(String.raw`\u0000`)
-    ? (JSON.parse(json.replaceAll(String.raw`\u0000`, '')) as Record<string, unknown>)
-    : masked;
+  return json.length > CONTEXT_LIMIT ? { cut: bounded(json, CONTEXT_LIMIT) } : masked;
 }
 
 /**
  * Who wrote a record.
+ *
+ * A package's lines come through `packet-manager`, which writes its id on each. An integration runs
+ * inside the hub, and the hub's word for whose a line is cannot be told from the integration's own.
  *
  * @param service - The service whose file it was in.
  * @param record - The record.
@@ -169,7 +166,8 @@ function sourceOf(
   const packageId = nameOf(record['packageId']);
   const vendorId = nameOf(record['vendorId']);
 
-  if (record['source'] === 'browser') {
+  // Only `api` hears browsers: another's word for it would be a line in somebody else's name.
+  if (record['source'] === 'browser' && service === 'api') {
     return { sourceKind: 'browser', sourceId: 'web-ui' };
   }
 
@@ -231,6 +229,50 @@ function jsonOf(text: string): Record<string, unknown> | null {
 }
 
 /**
+ * What a record says.
+ *
+ * @param json - The record.
+ * @returns Its message; a word for its absence when it has none, since what it carries is shown
+ * beside it with its secrets taken out by name.
+ */
+function saidIn(json: Readonly<Record<string, unknown>>): string {
+  for (const key of ['msg', 'message']) {
+    if (typeof json[key] === 'string' && json[key] !== '') {
+      return json[key];
+    }
+  }
+
+  return 'A record without a message';
+}
+
+/**
+ * Makes a record, or says that a line could not be read. Whatever a line holds, the ones behind it
+ * must go on: the reader would stop at the same one for ever.
+ *
+ * @param service - The service.
+ * @param line - The line, or the first of those put together.
+ * @param make - Makes the record.
+ * @returns The record.
+ */
+function readable(service: string, line: RawLine, make: () => LogRecord): LogRecord {
+  try {
+    return make();
+  } catch (error: unknown) {
+    return {
+      time: dateOf(line.stamp),
+      id: idOf(service, line.file, line.offset),
+      level: PINO_LEVEL_BY_NAME.warn,
+      sourceKind: 'service',
+      sourceId: service,
+      instanceId: null,
+      message: 'A line could not be read',
+      traceId: null,
+      context: { reason: error instanceof Error ? error.message.slice(0, 200) : 'unknown' },
+    };
+  }
+}
+
+/**
  * Turns a JSON line into a record.
  *
  * @param service - The service.
@@ -240,18 +282,18 @@ function jsonOf(text: string): Record<string, unknown> | null {
  */
 function fromJson(service: string, line: RawLine, json: Record<string, unknown>): LogRecord {
   const source = sourceOf(service, json);
-  const message = bounded(
-    maskText((typeof json['msg'] === 'string' ? json['msg'] : line.text).replace(ESCAPES, '')),
-    MESSAGE_LIMIT,
-  );
+  const message = bounded(maskText(saidIn(json).replace(ESCAPES, '')), MESSAGE_LIMIT);
   const level = levelOf(json['level']);
   // What names the source is a column; under another source it is still worth keeping.
-  const kept = Object.entries(json).filter(
-    ([key]) =>
-      !TAKEN.has(key) ||
-      (key === 'packageId' && source.sourceKind !== 'package') ||
-      (key === 'vendorId' && source.sourceKind !== 'integration'),
-  );
+  const kept = Object.entries(json).filter(([key]) => !TAKEN.has(key));
+
+  if (json['packageId'] !== undefined && source.sourceKind !== 'package') {
+    kept.push(['package', json['packageId']]);
+  }
+
+  if (json['vendorId'] !== undefined && source.sourceKind !== 'integration') {
+    kept.push(['integration', json['vendorId']]);
+  }
 
   return {
     time: timeOf(json['time'], line.stamp),
@@ -285,7 +327,11 @@ function fromText(service: string, text: Text): LogRecord {
     instanceId: null,
     message,
     traceId: null,
-    context: text.more.length === 0 ? {} : contextOf({ detail: text.more.join('\n') }),
+    // Cut before the secrets are looked for, too: a query can be as long as it likes.
+    context:
+      text.more.length === 0
+        ? {}
+        : contextOf({ detail: text.more.join('\n').slice(0, 2 * CONTEXT_LIMIT) }),
   };
 }
 
@@ -343,7 +389,9 @@ export function parseLines(service: string, lines: readonly RawLine[]): LogRecor
   /** Ends the text being put together. */
   const close = (): void => {
     if (open !== null) {
-      records.push(fromText(service, open));
+      const text = open;
+
+      records.push(readable(service, text.line, () => fromText(service, text)));
       open = null;
     }
   };
@@ -353,7 +401,7 @@ export function parseLines(service: string, lines: readonly RawLine[]): LogRecor
 
     if (json !== null) {
       close();
-      records.push(fromJson(service, line, json));
+      records.push(readable(service, line, () => fromJson(service, line, json)));
       continue;
     }
 

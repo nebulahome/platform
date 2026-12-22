@@ -6,16 +6,18 @@
  * in memory alone, until the next restart. A line that is JSON goes as it is; any other - a
  * library's print, a crash's stack - is wrapped, saying whose it is.
  *
- * A package that writes without end must not push this service's own lines out of its files, so
- * each may write so many a second and the rest are counted, not kept.
+ * A package that writes without end must not fill the disk nor push out of its files what others
+ * wrote, so each has a budget of lines and of bytes: a burst goes through, a flood is cut to a
+ * trickle. The rest are counted, not kept, and the count is said.
  */
 import { logLevelInLine } from '@nebulahome/contracts';
 
-/** How many lines a second one package may pass on. */
-const LINES_PER_SECOND = 200;
+/** The most a package may pass on at once, and how much of it comes back each second. */
+const LINES = { burst: 200, perSecond: 20 };
+const BYTES = { burst: 256 * 1024, perSecond: 8 * 1024 };
 
-/** The window the lines are counted in, in milliseconds. */
-const WINDOW_MS = 1000;
+/** How long after the first line left out the count is said, in milliseconds. */
+const SAY_AFTER_MS = 10_000;
 
 /** What the relay needs. */
 export type LineRelayOptions = {
@@ -64,8 +66,9 @@ function recordOf(text: string): Record<string, unknown> | null {
  */
 export function createLineRelay(options: LineRelayOptions): LineRelay {
   const { packageId, write, now = Date.now } = options;
-  let windowStart = now();
-  let passed = 0;
+  let lines: number = LINES.burst;
+  let bytes: number = BYTES.burst;
+  let countedAt = now();
   let dropped = 0;
 
   /**
@@ -88,37 +91,63 @@ export function createLineRelay(options: LineRelayOptions): LineRelay {
     );
   };
 
+  /** Says how many lines were left out since it last did. */
+  const sayDropped = (): void => {
+    say('warn', 'The package writes too much: lines were left out', { dropped });
+    dropped = 0;
+  };
+
+  /**
+   * The line to pass on.
+   *
+   * @param text - The line as the package wrote it.
+   * @returns It, in the package's name; null for one that is no record, or cannot be written again.
+   */
+  const relayed = (text: string): string | null => {
+    const record = recordOf(text);
+
+    try {
+      // Its own word for who it is would not do: a package could write in another's name.
+      return record === null
+        ? null
+        : JSON.stringify({ ...record, service: `pkg-${packageId}`, packageId });
+    } catch {
+      return null;
+    }
+  };
+
   return (stream, text) => {
     if (text.trim() === '') {
       return;
     }
 
-    if (now() - windowStart >= WINDOW_MS) {
-      if (dropped > 0) {
-        say('warn', 'The package writes too much: lines were left out', { dropped });
+    const seconds = Math.max(0, now() - countedAt) / 1000;
+
+    countedAt = now();
+    lines = Math.min(LINES.burst, lines + seconds * LINES.perSecond);
+    bytes = Math.min(BYTES.burst, bytes + seconds * BYTES.perSecond);
+
+    if (lines < 1 || bytes < text.length) {
+      if (dropped === 0) {
+        // Later, and by itself: a package that falls silent would otherwise never have it said.
+        setTimeout(sayDropped, SAY_AFTER_MS).unref();
       }
 
-      windowStart = now();
-      passed = 0;
-      dropped = 0;
-    }
-
-    if (passed >= LINES_PER_SECOND) {
       dropped += 1;
 
       return;
     }
 
-    passed += 1;
+    lines -= 1;
+    bytes -= text.length;
 
-    const record = recordOf(text);
+    const line = relayed(text);
 
-    if (record === null) {
+    if (line === null) {
       // What is written to stderr is worth a look, unless the line itself says it is not.
       say(logLevelInLine(text) ?? (stream === 'stderr' ? 'warn' : 'info'), text);
     } else {
-      // Its own word for who it is would not do: a package could write in another's name.
-      write(JSON.stringify({ ...record, service: `pkg-${packageId}`, packageId }));
+      write(line);
     }
   };
 }

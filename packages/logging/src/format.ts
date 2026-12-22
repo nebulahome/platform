@@ -88,8 +88,25 @@ function renderLevel(level: string | number | undefined): string {
   return level === undefined || level.length === 0 ? UNKNOWN_LEVEL : level.toUpperCase();
 }
 
+/** What would end a line, or move the cursor of whoever reads it. */
+// eslint-disable-next-line no-control-regex -- the characters are what is looked for
+const CONTROL = /[\u0000-\u0008\u000A-\u001F\u007F-\u009F\u2028\u2029]/gu;
+
 /**
- * Renders one log record as a line.
+ * Writes a character as JSON does.
+ *
+ * @param character - The character.
+ * @returns `\n` for the end of a line.
+ */
+function escaped(character: string): string {
+  return character === '\n'
+    ? String.raw`\n`
+    : `\\u${(character.codePointAt(0) ?? 0).toString(16).padStart(4, '0')}`;
+}
+
+/**
+ * Renders one log record as a line. One record is one line: a message with a line end in it would
+ * otherwise read as a line of somebody else's.
  *
  * The name bracket shows the **package** when the record came from one and the service
  * otherwise. A package is what an owner recognises - they installed `nvr`, they never installed
@@ -106,7 +123,7 @@ export function formatLogLine(record: RenderableLogRecord): string {
   const time = renderTime(record.time);
   const name = record.packageId ?? record.service ?? UNKNOWN_SOURCE;
   const level = renderLevel(record.level);
-  const message = record.msg ?? '';
+  const message = (record.msg ?? '').replace(CONTROL, escaped);
 
   return `[${time}][${name}][${level}] ${message}`;
 }

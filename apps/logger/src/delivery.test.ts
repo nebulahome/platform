@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -130,6 +130,18 @@ describe('Delivery', () => {
     write('hub', 'last words');
     await delivery.pass(true);
     expect(delivered.at(-1)).toBe('hub: last words');
+  });
+
+  it('starts from the files when what it kept does not read', async () => {
+    write('hub', 'one');
+
+    for (const kept of ['null', '{"hub":{"file":3}}', '{"hub":']) {
+      writeFileSync(path.join(root, 'state', 'test.json'), kept);
+      delivered = [];
+
+      await deliveryWith().pass();
+      expect(delivered, kept).toEqual(['hub: one']);
+    }
   });
 
   it('says when lines were deleted before it read them', async () => {
