@@ -245,8 +245,11 @@ export function VendorPage() {
       </Button>
     ) : undefined;
 
+  // How it stands counts its devices: not said before they are read.
   const status =
-    found === undefined ? null : vendorStatusOf({ ...found, deviceCount: devices.length });
+    found === undefined || all.data === undefined
+      ? null
+      : vendorStatusOf({ ...found, deviceCount: devices.length });
 
   return (
     <>
@@ -341,7 +344,9 @@ export function VendorPage() {
                       {t('library.vendor.webPage', 'Web page')}
                     </Button>
                   )}
-                  {hasPairing ? <PairingButton pairing={pairing} /> : null}
+                  {hasPairing && all.data !== undefined ? (
+                    <PairingButton pairing={pairing} />
+                  ) : null}
                   {canDiscover ? (
                     <Button
                       variant="ghost"
@@ -375,10 +380,14 @@ export function VendorPage() {
                       {t('library.vendor.settings', 'Settings')}
                     </Button>
                   ) : null}
-                  <VendorInstallMenu
-                    vendor={found}
-                    deviceIds={devices.map((device) => device.id)}
-                  />
+                  {isWaiting(all) ? null : (
+                    <VendorInstallMenu
+                      vendor={found}
+                      deviceIds={
+                        all.data === undefined ? undefined : devices.map((device) => device.id)
+                      }
+                    />
+                  )}
                 </>
               )
             }
@@ -401,7 +410,7 @@ export function VendorPage() {
                           {
                             id: 'found' as const,
                             label: t('library.vendor.found', 'Found'),
-                            count: isWaiting(discovered) ? undefined : foundDevices.length,
+                            count: discovered.data === undefined ? undefined : foundDevices.length,
                           },
                         ]
                       : []),

@@ -1,14 +1,15 @@
 /**
  * Pieces the newer brokers' pages share: the bars a signal in dBm fills, the pulse strip an
  * infrared code is drawn as, the mono table head, a section's View all, a broker's small empty
- * state, a dialog's failed requests, and the line an empty list says.
+ * state, a tab over several lists, a dialog's failed requests, and the line an empty list says.
  */
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, cn, GroupLabel, Note } from '@nebulahome/ui';
+import { AppIcon, Button, cn, FormMessage, GroupLabel, Loading, Note } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
+import { isWaiting, type Waitable } from '@/lib/is-waiting';
 
 /**
  * How many of four bars a signal fills: -60 dBm or better is all four.
@@ -117,6 +118,50 @@ export function BrokerEmpty(props: {
         {props.children}
       </span>
       {props.action === undefined ? null : <span className="mt-1">{props.action}</span>}
+    </div>
+  );
+}
+
+/**
+ * Why some of what a view reads could not be read, each reason once: several reads refused for the
+ * same permission say the same.
+ *
+ * @param queries - What it reads.
+ * @returns The reasons; none for a read that has an answer, however its last one went.
+ */
+export function failuresOf(...queries: readonly Waitable[]): string[] {
+  return [
+    ...new Set(
+      queries.flatMap((query) =>
+        query.data === undefined && query.error !== null ? [toMessage(query.error)] : [],
+      ),
+    ),
+  ];
+}
+
+/**
+ * A tab drawn from several lists: one mark until each has answered, then the tab, under why for
+ * those that could not be read. What the tab says of these is its own to leave out.
+ *
+ * @param props - What it reads, and what it draws.
+ * @param props.queries - The lists; not those that are slow, or read only elsewhere.
+ * @param props.children - The tab's content.
+ * @returns The wait, or the tab.
+ */
+export function TabReads(props: {
+  readonly queries: readonly Waitable[];
+  readonly children: ReactNode;
+}) {
+  const { queries, children } = props;
+
+  return isWaiting(...queries) ? (
+    <Loading />
+  ) : (
+    <div className="flex flex-col gap-5">
+      {failuresOf(...queries).map((failure) => (
+        <FormMessage key={failure}>{failure}</FormMessage>
+      ))}
+      {children}
     </div>
   );
 }

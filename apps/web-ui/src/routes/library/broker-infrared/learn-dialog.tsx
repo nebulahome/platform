@@ -29,6 +29,7 @@ import {
   Note,
   ProgressBar,
   Segmented,
+  Spinner,
 } from '@nebulahome/ui';
 
 import {
@@ -618,7 +619,7 @@ function RadioSteps(props: { readonly job: InfraredLearnJob | undefined }) {
 }
 
 /**
- * A step's ring: turning while it runs, ticked once done, empty to come.
+ * A step's glyph: a turning arrow while it runs, a tick once done, an empty ring to come.
  *
  * @param props - The step's state.
  * @param props.state - It.
@@ -627,14 +628,9 @@ function RadioSteps(props: { readonly job: InfraredLearnJob | undefined }) {
 function StepRing(props: { readonly state: 'pending' | 'running' | 'done' }) {
   return props.state === 'done' ? (
     <AppIcon id="circle-check" size={20} className="mt-px shrink-0 text-success" />
+  ) : props.state === 'running' ? (
+    <Spinner size={20} className="mt-px text-primary" />
   ) : (
-    <span
-      className={cn(
-        'mt-px block size-5 shrink-0 rounded-full border-2',
-        props.state === 'running'
-          ? 'border-primary/25 border-t-primary motion-safe:animate-spin'
-          : 'border-border-strong',
-      )}
-    />
+    <span className="mt-px block size-5 shrink-0 rounded-full border-2 border-border-strong" />
   );
 }

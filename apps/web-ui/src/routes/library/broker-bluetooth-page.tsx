@@ -15,7 +15,9 @@ import type { BluetoothScanMode, BluetoothScanner } from '@nebulahome/contracts'
 import { AppIcon, Button, HeroFact, Loading, TabPanel, toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
+import { Loaded } from '@/components/loaded';
 import { toastFailure } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { loadable } from '@/lib/loadable';
 import { signalled } from '@/lib/signalled';
 import { useTab } from '@/lib/use-tab';
@@ -47,6 +49,7 @@ import {
   BluetoothScanners,
 } from '@/routes/library/broker-bluetooth/bluetooth-tabs';
 import { BrokerFailedNote, BrokerPage, BrokerSettingsButton } from '@/routes/library/broker-page';
+import { failuresOf, TabReads } from '@/routes/library/broker-parts';
 import { useVendorsById } from '@/routes/library/transport-marks';
 import { useAreas } from '@/routes/library/use-areas';
 
@@ -212,8 +215,6 @@ export function BluetoothBrokerPage(props: BluetoothBrokerPageProps) {
   });
 
   const current = status.data;
-  const deviceList = devices.data ?? [];
-  const scannerList = scanners.data ?? [];
   const vendorNames = new Map([...vendors].map(([id, vendor]) => [id, vendor.name]));
 
   const openAddProxy = canConfigure
@@ -279,18 +280,18 @@ export function BluetoothBrokerPage(props: BluetoothBrokerPageProps) {
           {
             id: 'devices',
             label: t('brokers.bluetooth.devices', 'Devices'),
-            count: deviceList.length,
+            count: devices.data?.length,
           },
           { id: 'map', label: t('brokers.bluetooth.map.tab', 'Map') },
           {
             id: 'nearby',
             label: t('brokers.bluetooth.nearby.tab', 'Nearby'),
-            count: current?.heard.devices ?? 0,
+            count: current?.heard.devices,
           },
           {
             id: 'scanners',
             label: t('brokers.bluetooth.scanners', 'Scanners'),
-            count: scannerList.length,
+            count: scanners.data?.length,
           },
         ],
       }}
@@ -308,39 +309,45 @@ export function BluetoothBrokerPage(props: BluetoothBrokerPageProps) {
 
           {tab === 'overview' ? (
             <TabPanel idPrefix="bluetooth" id="overview">
-              <BluetoothOverview
-                status={current}
-                devices={deviceList}
-                found={found.data?.items ?? []}
-                ignored={found.data?.ignored ?? []}
-                vendorNames={vendorNames}
-                roomOf={roomOf}
-                scanners={scannerList}
-                onScanners={() => {
-                  setTab('scanners');
-                }}
-                onAddProxy={openAddProxy}
-                onAdd={
-                  canWrite
-                    ? (each) => {
-                        setAdding(each.address);
-                      }
-                    : undefined
-                }
-                onIgnore={
-                  canWrite
-                    ? (address, isIgnored) => {
-                        ignore.mutate({ address, isIgnored });
-                      }
-                    : undefined
-                }
-              />
+              <TabReads queries={[devices, found, scanners]}>
+                <BluetoothOverview
+                  status={current}
+                  devices={devices.data ?? []}
+                  found={found.data?.items ?? []}
+                  ignored={found.data?.ignored ?? []}
+                  vendorNames={vendorNames}
+                  roomOf={roomOf}
+                  scanners={scanners.data}
+                  onScanners={() => {
+                    setTab('scanners');
+                  }}
+                  onAddProxy={openAddProxy}
+                  onAdd={
+                    canWrite
+                      ? (each) => {
+                          setAdding(each.address);
+                        }
+                      : undefined
+                  }
+                  onIgnore={
+                    canWrite
+                      ? (address, isIgnored) => {
+                          ignore.mutate({ address, isIgnored });
+                        }
+                      : undefined
+                  }
+                />
+              </TabReads>
             </TabPanel>
           ) : null}
 
           {tab === 'devices' ? (
             <TabPanel idPrefix="bluetooth" id="devices">
-              <BluetoothDevices devices={deviceList} vendorNames={vendorNames} roomOf={roomOf} />
+              <Loaded query={devices}>
+                {(list) => (
+                  <BluetoothDevices devices={list} vendorNames={vendorNames} roomOf={roomOf} />
+                )}
+              </Loaded>
             </TabPanel>
           ) : null}
 
@@ -348,8 +355,10 @@ export function BluetoothBrokerPage(props: BluetoothBrokerPageProps) {
             <TabPanel idPrefix="bluetooth" id="map">
               <BluetoothMapView
                 map={map.data}
-                devices={deviceList}
+                devices={devices.data ?? []}
                 roomOf={roomOf}
+                isWaiting={isWaiting(map, devices)}
+                problem={failuresOf(map, devices)[0]}
                 onAddProxy={openAddProxy}
               />
             </TabPanel>
@@ -358,8 +367,8 @@ export function BluetoothBrokerPage(props: BluetoothBrokerPageProps) {
           {tab === 'nearby' ? (
             <TabPanel idPrefix="bluetooth" id="nearby">
               <BluetoothNearbyView
-                items={nearby.data ?? []}
-                scanners={scannerList}
+                nearby={nearby}
+                scanners={scanners.data ?? []}
                 isForwardingAll={current.isForwardingAll}
                 hasLease={props.hasLease ?? true}
                 {...(props.openAddress === undefined ? {} : { openAddress: props.openAddress })}
@@ -383,37 +392,41 @@ export function BluetoothBrokerPage(props: BluetoothBrokerPageProps) {
 
           {tab === 'scanners' ? (
             <TabPanel idPrefix="bluetooth" id="scanners">
-              <BluetoothScanners
-                scanners={scannerList}
-                vendorNames={vendorNames}
-                roomOf={roomOf}
-                onMode={
-                  canConfigure
-                    ? (next) => {
-                        mode.mutate(next);
-                      }
-                    : undefined
-                }
-                onAdapter={
-                  canConfigure
-                    ? (isOn) => {
-                        if (isOn) {
-                          adapter.mutate(true);
-                        } else {
-                          setTurningOff(true);
-                        }
-                      }
-                    : undefined
-                }
-                onUpdate={
-                  canConfigure
-                    ? (scanner) => {
-                        update.mutate(scanner);
-                      }
-                    : undefined
-                }
-                onStop={canConfigure ? setStopping : undefined}
-              />
+              <Loaded query={scanners}>
+                {(list) => (
+                  <BluetoothScanners
+                    scanners={list}
+                    vendorNames={vendorNames}
+                    roomOf={roomOf}
+                    onMode={
+                      canConfigure
+                        ? (next) => {
+                            mode.mutate(next);
+                          }
+                        : undefined
+                    }
+                    onAdapter={
+                      canConfigure
+                        ? (isOn) => {
+                            if (isOn) {
+                              adapter.mutate(true);
+                            } else {
+                              setTurningOff(true);
+                            }
+                          }
+                        : undefined
+                    }
+                    onUpdate={
+                      canConfigure
+                        ? (scanner) => {
+                            update.mutate(scanner);
+                          }
+                        : undefined
+                    }
+                    onStop={canConfigure ? setStopping : undefined}
+                  />
+                )}
+              </Loaded>
             </TabPanel>
           ) : null}
 

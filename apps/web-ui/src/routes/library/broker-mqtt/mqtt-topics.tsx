@@ -3,13 +3,15 @@
  * most recent first, filtered by what a topic starts with - where to look when a device does not
  * do what it should.
  */
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Badge, Panel, PanelNote, TextField } from '@nebulahome/ui';
+import { Badge, Loading, Panel, PanelNote, TextField } from '@nebulahome/ui';
 
+import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
+import { isWaiting } from '@/lib/is-waiting';
 import { BROKER_QUERY_KEYS, fetchMqttTopics } from '@/library/brokers-api';
 
 /** How often the topics are read again. */
@@ -30,6 +32,9 @@ export function MqttTopics() {
     queryKey: [...BROKER_QUERY_KEYS.mqttTopics, prefix],
     refetchInterval: REFRESH_MS,
 
+    // Every letter of the prefix is another list: the last one stays until it comes.
+    placeholderData: keepPreviousData,
+
     /**
      * Reads the topics under the prefix.
      *
@@ -40,17 +45,19 @@ export function MqttTopics() {
     queryFn: async ({ signal }) => fetchMqttTopics(prefix, LIMIT, signal),
   });
   const items = topics.data?.items ?? [];
-  const total = topics.data?.total ?? 0;
+  const total = topics.data?.total;
 
   return (
     <Panel
       title={
-        total > items.length
-          ? t('brokers.mqtt.topicsSome', 'Topics · {{shown}} of {{total}}', {
-              shown: items.length,
-              total,
-            })
-          : t('brokers.mqtt.topicsAll', 'Topics · {{total}}', { total })
+        total === undefined
+          ? t('brokers.mqtt.topics', 'Topics')
+          : total > items.length
+            ? t('brokers.mqtt.topicsSome', 'Topics · {{shown}} of {{total}}', {
+                shown: items.length,
+                total,
+              })
+            : t('brokers.mqtt.topicsAll', 'Topics · {{total}}', { total })
       }
     >
       <div className="border-b border-border px-4 py-3">
@@ -65,13 +72,15 @@ export function MqttTopics() {
         />
       </div>
 
-      {items.length === 0 ? (
+      {isWaiting(topics) || (items.length === 0 && topics.isPlaceholderData) ? (
+        <Loading />
+      ) : topics.data === undefined ? (
+        <PanelNote>{toMessage(topics.error)}</PanelNote>
+      ) : items.length === 0 ? (
         <PanelNote>
-          {topics.data === undefined
-            ? t('brokers.mqtt.reading', 'Reading…')
-            : prefix === ''
-              ? t('brokers.mqtt.noTopics', 'Nothing published since the broker started.')
-              : t('brokers.mqtt.noTopicsUnder', 'Nothing under {{prefix}}.', { prefix })}
+          {prefix === ''
+            ? t('brokers.mqtt.noTopics', 'Nothing published since the broker started.')
+            : t('brokers.mqtt.noTopicsUnder', 'Nothing under {{prefix}}.', { prefix })}
         </PanelNote>
       ) : (
         <ul className="flex max-h-128 flex-col divide-y divide-border overflow-y-auto">

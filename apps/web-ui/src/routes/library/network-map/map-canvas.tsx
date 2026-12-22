@@ -39,7 +39,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, cn, IconButton } from '@nebulahome/ui';
+import { AppIcon, cn, FormMessage, IconButton, Loading } from '@nebulahome/ui';
 
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 
@@ -54,6 +54,9 @@ const ARRANGE_MS = 500;
 
 /** How the map is fitted to its box. */
 const FIT = { padding: 0.2, maxZoom: 1 } as const;
+
+/** What a map shows while it is read. */
+const NOTHING: readonly never[] = [];
 
 /** Where the links meet a point: its centre, unseen and not to be dragged from. */
 const HANDLE =
@@ -143,6 +146,15 @@ export type MapCanvasProps<TPoint extends CanvasPoint> = {
   /** The line shown over an empty map. */
   readonly emptyText: string;
 
+  /** Whether what it is drawn from is still being read: the mark, in place of that line. */
+  readonly isWaiting?: boolean | undefined;
+
+  /** What is being read, beside the mark. */
+  readonly waitLabel: string;
+
+  /** Why it could not be read, in place of that line too. */
+  readonly problem?: string | undefined;
+
   /** What the map is, to a screen reader. */
   readonly label: string;
 };
@@ -169,7 +181,10 @@ export function MapCanvas<TPoint extends CanvasPoint>(props: MapCanvasProps<TPoi
  */
 function CanvasView<TPoint extends CanvasPoint>(props: MapCanvasProps<TPoint>) {
   const { t } = useTranslation();
-  const { points, links, legend, toolbar, panel, layoutKey, emptyText, onSelect } = props;
+  const { legend, toolbar, panel, layoutKey, problem, onSelect } = props;
+  // Nothing half drawn under the mark, and the first fit is to the whole map.
+  const points = props.isWaiting === true ? NOTHING : props.points;
+  const links = props.isWaiting === true ? NOTHING : props.links;
   const { fitView, zoomIn, zoomOut } = useReactFlow();
 
   /**
@@ -355,9 +370,15 @@ function CanvasView<TPoint extends CanvasPoint>(props: MapCanvasProps<TPoint>) {
           />
         </ReactFlow>
       </MapContext.Provider>
-      {points.length <= 1 ? (
+      {props.isWaiting === true ? (
+        <Loading label={props.waitLabel} className="pointer-events-none absolute inset-x-6 top-6" />
+      ) : problem !== undefined ? (
+        <FormMessage className="pointer-events-none absolute inset-x-6 top-6 text-center">
+          {problem}
+        </FormMessage>
+      ) : points.length <= 1 ? (
         <p className="pointer-events-none absolute inset-x-6 top-6 text-center text-ui text-foreground-subtle">
-          {emptyText}
+          {props.emptyText}
         </p>
       ) : null}
       <ul className="absolute bottom-3.5 left-4 hidden flex-wrap items-center gap-x-4.5 gap-y-1 rounded-field border border-border bg-surface px-3 py-2 sm:flex">

@@ -24,6 +24,7 @@ import { AppIcon, Button, HeroFact, Loading, Note, TabPanel, toast } from '@nebu
 
 import { useSession } from '@/auth/session-store';
 import { toMessage } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { loadable } from '@/lib/loadable';
 import { signalled } from '@/lib/signalled';
 import { useTab } from '@/lib/use-tab';
@@ -44,6 +45,7 @@ import { MatterOverview } from '@/routes/library/broker-matter/matter-overview';
 import { everyRow, rowsOf } from '@/routes/library/broker-matter/matter-rows';
 import { MatterSettingsDialog } from '@/routes/library/broker-matter/matter-settings-dialog';
 import { BrokerFailedNote, BrokerPage, BrokerSettingsButton } from '@/routes/library/broker-page';
+import { failuresOf, TabReads } from '@/routes/library/broker-parts';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { RestartBroker } from '@/routes/library/restart-broker';
 import { useVendorsById } from '@/routes/library/transport-marks';
@@ -203,7 +205,10 @@ export function MatterBrokerPage() {
   const rows = rowsOf(all, devices.data ?? [], t('brokers.matter.bridge', 'bridge'));
   const icons = useCatalogueIcons(everyRow(rows).map((row) => row.view?.icon ?? null));
   const vendorNames = new Map([...vendors].map(([id, vendor]) => [id, vendor.name]));
-  const count = everyRow(rows).filter((row) => !row.device.isRemoved).length;
+  const count =
+    nodes.data === undefined
+      ? undefined
+      : everyRow(rows).filter((row) => !row.device.isRemoved).length;
 
   return (
     <BrokerPage
@@ -288,66 +293,76 @@ export function MatterBrokerPage() {
 
           {tab === 'overview' ? (
             <TabPanel idPrefix="matter" id="overview">
-              <MatterOverview
-                status={found}
-                rows={rows}
-                icons={icons}
-                vendors={vendors}
-                onSeeDevices={() => {
-                  setTab('devices');
-                }}
-              />
+              <TabReads queries={[nodes, devices]}>
+                <MatterOverview
+                  status={found}
+                  rows={nodes.data === undefined ? undefined : rows}
+                  icons={icons}
+                  vendors={vendors}
+                  onSeeDevices={() => {
+                    setTab('devices');
+                  }}
+                />
+              </TabReads>
             </TabPanel>
           ) : null}
 
           {tab === 'devices' ? (
             <TabPanel idPrefix="matter" id="devices">
-              <div className="flex flex-col gap-3.5">
-                <MatterDevices
-                  rows={rows}
-                  icons={icons}
-                  vendorNames={vendorNames}
-                  threadNodes={
-                    new Set(
-                      (network.data?.nodes ?? []).flatMap((point) =>
-                        point.network === 'thread' && point.nodeId !== null ? [point.nodeId] : [],
-                      ),
-                    )
-                  }
-                  isRestoring={restore.isPending}
-                  isLeaving={leave.isPending}
-                  {...(canWrite
-                    ? {
-                        /**
-                         * Adds a device back into the house.
-                         *
-                         * @param identity - The device.
-                         */
-                        onRestore: (identity: MatterIdentity) => {
-                          restore.mutate(identity);
-                        },
-                      }
-                    : {})}
-                  {...(can('device:delete')
-                    ? {
-                        /**
-                         * Takes a node off the fabric.
-                         *
-                         * @param nodeId - The node.
-                         */
-                        onLeave: (nodeId: string) => {
-                          leave.mutate(nodeId);
-                        },
-                      }
-                    : {})}
-                />
-              </div>
+              <TabReads queries={[nodes, devices]}>
+                {nodes.data === undefined ? null : (
+                  <MatterDevices
+                    rows={rows}
+                    icons={icons}
+                    vendorNames={vendorNames}
+                    threadNodes={
+                      new Set(
+                        (network.data?.nodes ?? []).flatMap((point) =>
+                          point.network === 'thread' && point.nodeId !== null ? [point.nodeId] : [],
+                        ),
+                      )
+                    }
+                    isRestoring={restore.isPending}
+                    isLeaving={leave.isPending}
+                    {...(canWrite
+                      ? {
+                          /**
+                           * Adds a device back into the house.
+                           *
+                           * @param identity - The device.
+                           */
+                          onRestore: (identity: MatterIdentity) => {
+                            restore.mutate(identity);
+                          },
+                        }
+                      : {})}
+                    {...(can('device:delete')
+                      ? {
+                          /**
+                           * Takes a node off the fabric.
+                           *
+                           * @param nodeId - The node.
+                           */
+                          onLeave: (nodeId: string) => {
+                            leave.mutate(nodeId);
+                          },
+                        }
+                      : {})}
+                  />
+                )}
+              </TabReads>
             </TabPanel>
           ) : null}
 
           {tab === 'network' ? (
             <TabPanel idPrefix="matter" id="network">
-              <NetworkGraph network={network.data} rows={rows} icons={icons} />
+              <NetworkGraph
+                network={network.data}
+                rows={rows}
+                icons={icons}
+                isWaiting={isWaiting(network, nodes, devices)}
+                problem={failuresOf(network, nodes, devices)[0]}
+              />
             </TabPanel>
           ) : null}
 

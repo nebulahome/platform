@@ -180,8 +180,8 @@ export function useDevicePage(deviceId: string): DevicePageData {
     ...[parent, ...parts].map((each) => each?.icon ?? null),
   ]);
 
-  // What its health is worked out from comes with its entities: said of none, it would be untrue.
-  if (device === undefined || isWaiting(entities)) {
+  // Its health is worked out from its entities and its vendor: said of none, it would be untrue.
+  if (device === undefined || isWaiting(entities, vendors)) {
     return {
       view: undefined,
       name: device?.name,

@@ -28,6 +28,7 @@ import {
   type UiIconId,
 } from '@nebulahome/ui';
 
+import { Loaded } from '@/components/loaded';
 import { ContinueButton, StepFooter, StepHead } from '@/components/wizard-parts';
 import { signalled } from '@/lib/signalled';
 import { updateDevice } from '@/library/api';
@@ -238,53 +239,59 @@ export function InfraredFlow(props: BrokerFlowProps) {
       />
 
       {phase === 'blaster' ? (
-        blasterList.length === 0 ? (
-          <EmptyLine>{t('brokers.infrared.addBlasterFirst', 'Add an IR blaster first')}</EmptyLine>
-        ) : (
-          <ChoiceCards label={t('brokers.infrared.add.blaster', 'Blaster')}>
-            {blasterList.map((each) => (
-              <ChoiceCard
-                key={each.deviceId}
-                isChosen={each.deviceId === blasterId}
-                isDisabled={!each.isOnline}
-                onSelect={() => {
-                  setPicked(each.deviceId);
-                }}
-                trailing={
-                  each.isOnline ? (
-                    <span className="flex items-center gap-1.5 text-success">
-                      <StatusDot
-                        isBare
-                        tone="success"
-                        title={t('brokers.infrared.online', 'Online')}
-                      />
-                      {t('brokers.infrared.online', 'Online')}
+        <Loaded query={blasters}>
+          {() =>
+            blasterList.length === 0 ? (
+              <EmptyLine>
+                {t('brokers.infrared.addBlasterFirst', 'Add an IR blaster first')}
+              </EmptyLine>
+            ) : (
+              <ChoiceCards label={t('brokers.infrared.add.blaster', 'Blaster')}>
+                {blasterList.map((each) => (
+                  <ChoiceCard
+                    key={each.deviceId}
+                    isChosen={each.deviceId === blasterId}
+                    isDisabled={!each.isOnline}
+                    onSelect={() => {
+                      setPicked(each.deviceId);
+                    }}
+                    trailing={
+                      each.isOnline ? (
+                        <span className="flex items-center gap-1.5 text-success">
+                          <StatusDot
+                            isBare
+                            tone="success"
+                            title={t('brokers.infrared.online', 'Online')}
+                          />
+                          {t('brokers.infrared.online', 'Online')}
+                        </span>
+                      ) : (
+                        t('brokers.infrared.offline', 'Offline')
+                      )
+                    }
+                  >
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="text-ui font-medium text-foreground">{each.name}</span>
+                        <DeviceTag name={each.vendorName} />
+                      </span>
+                      <span className="text-ui-sm text-foreground-muted">
+                        {[
+                          roomOf(each.areaId),
+                          each.signals.includes('rf')
+                            ? t('brokers.infrared.irAndRf', 'IR and RF 433')
+                            : t('brokers.infrared.irOnly', 'IR'),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
                     </span>
-                  ) : (
-                    t('brokers.infrared.offline', 'Offline')
-                  )
-                }
-              >
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span className="text-ui font-medium text-foreground">{each.name}</span>
-                    <DeviceTag name={each.vendorName} />
-                  </span>
-                  <span className="text-ui-sm text-foreground-muted">
-                    {[
-                      roomOf(each.areaId),
-                      each.signals.includes('rf')
-                        ? t('brokers.infrared.irAndRf', 'IR and RF 433')
-                        : t('brokers.infrared.irOnly', 'IR'),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                </span>
-              </ChoiceCard>
-            ))}
-          </ChoiceCards>
-        )
+                  </ChoiceCard>
+                ))}
+              </ChoiceCards>
+            )
+          }
+        </Loaded>
       ) : null}
 
       {phase === 'type' ? (

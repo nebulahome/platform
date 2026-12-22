@@ -13,6 +13,7 @@ import { Link } from 'react-router';
 import { AppIcon, Button, Modal, ModalActions, TextField } from '@nebulahome/ui';
 
 import { ThreadLogo } from '@/components/brand-logos';
+import { Loaded } from '@/components/loaded';
 import { signalled } from '@/lib/signalled';
 import { BROKER_QUERY_KEYS, fetchMatterNetworks, saveMatterNetworks } from '@/library/brokers-api';
 import { BrokerMark } from '@/routes/library/broker-mark';
@@ -37,7 +38,6 @@ export function MatterSettingsDialog(props: MatterSettingsDialogProps) {
     queryFn: signalled(fetchMatterNetworks),
   });
   const wifi = networks.data?.wifi;
-  const thread = networks.data?.thread ?? null;
   const [isEditing, setEditing] = useState(false);
   const [ssid, setSsid] = useState('');
   const [password, setPassword] = useState('');
@@ -87,7 +87,7 @@ export function MatterSettingsDialog(props: MatterSettingsDialogProps) {
           <Button variant="bare" onClick={props.onClose}>
             {t('common.close', 'Close')}
           </Button>
-          {isOpen ? (
+          {wifi !== undefined && isOpen ? (
             <Button
               disabled={ssid.trim() === '' && !isSaved}
               isBusy={save.isPending}
@@ -108,93 +108,99 @@ export function MatterSettingsDialog(props: MatterSettingsDialogProps) {
             'A new device paired over this server’s Bluetooth joins one of these. A device already in another app keeps its own.',
           )}
         </p>
-        <div className="flex flex-col gap-3 rounded-card border border-border px-4 py-4">
-          <span className="flex items-center gap-2 text-ui font-medium text-foreground">
-            <AppIcon id="wifi" size={15} className="text-cyan" />
-            {t('brokers.matter.settings.wifi', 'Wi-Fi')}
-          </span>
-          {isOpen ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <TextField
-                label={t('brokers.matter.new.ssid', 'Network name')}
-                value={ssid}
-                placeholder={wifi?.ssid ?? ''}
-                autoComplete="off"
-                onChange={(event) => {
-                  setSsid(event.target.value);
-                }}
-              />
-              <TextField
-                label={t('brokers.matter.new.password', 'Password')}
-                type="password"
-                value={password}
-                autoComplete="new-password"
-                hint={
-                  wifi?.hasPassword === true
-                    ? t('brokers.matter.settings.keep', 'Left empty, the saved one stays.')
-                    : undefined
-                }
-                onChange={(event) => {
-                  setPassword(event.target.value);
-                }}
-              />
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="grow text-ui text-foreground">{wifi.ssid}</span>
-              <span className="font-mono text-mono-ui tracking-wider text-foreground-muted">
-                {wifi.hasPassword ? '••••••••••' : ''}
-              </span>
-              <Button
-                variant="ghost"
-                size="compact"
-                onClick={() => {
-                  setSsid(wifi.ssid ?? '');
-                  setEditing(true);
-                }}
-              >
-                {t('brokers.matter.settings.change', 'Change')}
-              </Button>
-              <Button
-                variant="bare"
-                size="compact"
-                isBusy={save.isPending && save.variables}
-                onClick={() => {
-                  save.mutate(true);
-                }}
-              >
-                {t('brokers.matter.settings.forget', 'Forget')}
-              </Button>
-            </div>
+        <Loaded query={networks}>
+          {({ wifi: saved, thread }) => (
+            <>
+              <div className="flex flex-col gap-3 rounded-card border border-border px-4 py-4">
+                <span className="flex items-center gap-2 text-ui font-medium text-foreground">
+                  <AppIcon id="wifi" size={15} className="text-cyan" />
+                  {t('brokers.matter.settings.wifi', 'Wi-Fi')}
+                </span>
+                {isEditing || saved.ssid === null ? (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <TextField
+                      label={t('brokers.matter.new.ssid', 'Network name')}
+                      value={ssid}
+                      placeholder={saved.ssid ?? ''}
+                      autoComplete="off"
+                      onChange={(event) => {
+                        setSsid(event.target.value);
+                      }}
+                    />
+                    <TextField
+                      label={t('brokers.matter.new.password', 'Password')}
+                      type="password"
+                      value={password}
+                      autoComplete="new-password"
+                      hint={
+                        saved.hasPassword
+                          ? t('brokers.matter.settings.keep', 'Left empty, the saved one stays.')
+                          : undefined
+                      }
+                      onChange={(event) => {
+                        setPassword(event.target.value);
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="grow text-ui text-foreground">{saved.ssid}</span>
+                    <span className="font-mono text-mono-ui tracking-wider text-foreground-muted">
+                      {saved.hasPassword ? '••••••••••' : ''}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="compact"
+                      onClick={() => {
+                        setSsid(saved.ssid ?? '');
+                        setEditing(true);
+                      }}
+                    >
+                      {t('brokers.matter.settings.change', 'Change')}
+                    </Button>
+                    <Button
+                      variant="bare"
+                      size="compact"
+                      isBusy={save.isPending && save.variables}
+                      onClick={() => {
+                        save.mutate(true);
+                      }}
+                    >
+                      {t('brokers.matter.settings.forget', 'Forget')}
+                    </Button>
+                  </div>
+                )}
+              </div>
+              <div className="flex flex-col gap-2 rounded-card border border-border px-4 py-4">
+                <span className="flex items-center gap-2 text-ui font-medium text-foreground">
+                  <ThreadLogo width={15} height={15} />
+                  {t('brokers.matter.settings.thread', 'Thread')}
+                </span>
+                <span className="flex flex-wrap items-center gap-3 text-ui-sm">
+                  <span className="grow text-foreground-muted">
+                    {thread === null
+                      ? t(
+                          'brokers.matter.settings.noThread',
+                          'Not set up, or not handed to Matter: devices that need Thread cannot be added yet.',
+                        )
+                      : t('brokers.matter.settings.threadOn', '{{name}} · channel {{channel}}', {
+                          name: thread.networkName,
+                          channel: thread.channel,
+                        })}
+                  </span>
+                  <Link
+                    to="/brokers/thread"
+                    className="inline-flex items-center gap-1 font-medium text-primary hover:text-primary-hover"
+                  >
+                    {t('brokers.matter.settings.openThread', 'Open Thread')}
+                    <AppIcon id="chevron-right" size={13} />
+                  </Link>
+                </span>
+              </div>
+            </>
           )}
-        </div>
-        <div className="flex flex-col gap-2 rounded-card border border-border px-4 py-4">
-          <span className="flex items-center gap-2 text-ui font-medium text-foreground">
-            <ThreadLogo width={15} height={15} />
-            {t('brokers.matter.settings.thread', 'Thread')}
-          </span>
-          <span className="flex flex-wrap items-center gap-3 text-ui-sm">
-            <span className="grow text-foreground-muted">
-              {thread === null
-                ? t(
-                    'brokers.matter.settings.noThread',
-                    'Not set up, or not handed to Matter: devices that need Thread cannot be added yet.',
-                  )
-                : t('brokers.matter.settings.threadOn', '{{name}} · channel {{channel}}', {
-                    name: thread.networkName,
-                    channel: thread.channel,
-                  })}
-            </span>
-            <Link
-              to="/brokers/thread"
-              className="inline-flex items-center gap-1 font-medium text-primary hover:text-primary-hover"
-            >
-              {t('brokers.matter.settings.openThread', 'Open Thread')}
-              <AppIcon id="chevron-right" size={13} />
-            </Link>
-          </span>
-        </div>
-        <MutationErrors errors={[networks.error, save.error]} />
+        </Loaded>
+        <MutationErrors errors={[save.error]} />
       </div>
     </Modal>
   );

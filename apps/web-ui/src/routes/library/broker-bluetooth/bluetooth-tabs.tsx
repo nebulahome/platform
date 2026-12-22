@@ -115,8 +115,11 @@ export type BluetoothOverviewProps = {
   /** Opens Scanners. */
   readonly onScanners: () => void;
 
-  /** The scanners: the proxies that connect count when the server has no adapter. */
-  readonly scanners?: readonly BluetoothScanner[] | undefined;
+  /**
+   * The scanners: the proxies that connect count when the server has no adapter. Undefined when
+   * they could not be read.
+   */
+  readonly scanners: readonly BluetoothScanner[] | undefined;
 };
 
 /**
@@ -219,18 +222,22 @@ export function BluetoothOverview(props: BluetoothOverviewProps) {
           tone={status.isMatterPairing ? 'info' : 'neutral'}
           value={
             adapter === null
-              ? throughProxies === null
-                ? t('brokers.bluetooth.notPossible', 'Not possible')
-                : t('brokers.bluetooth.connectionsOf', '{{used}} of {{max}}', throughProxies)
+              ? props.scanners === undefined
+                ? '—'
+                : throughProxies === null
+                  ? t('brokers.bluetooth.notPossible', 'Not possible')
+                  : t('brokers.bluetooth.connectionsOf', '{{used}} of {{max}}', throughProxies)
               : status.isMatterPairing
                 ? t('brokers.bluetooth.matterPairing', 'Matter is pairing a device')
                 : t('brokers.bluetooth.connectionsOf', '{{used}} of {{max}}', adapter.connections)
           }
           detail={
             adapter === null
-              ? throughProxies === null
-                ? t('brokers.bluetooth.needsAdapter', 'Needs this server’s adapter')
-                : t('brokers.bluetooth.throughProxies', 'Through the proxies that connect')
+              ? props.scanners === undefined
+                ? undefined
+                : throughProxies === null
+                  ? t('brokers.bluetooth.needsAdapter', 'Needs this server’s adapter')
+                  : t('brokers.bluetooth.throughProxies', 'Through the proxies that connect')
               : t('brokers.bluetooth.localOnly', 'This server’s adapter; a proxy’s under Scanners')
           }
         />

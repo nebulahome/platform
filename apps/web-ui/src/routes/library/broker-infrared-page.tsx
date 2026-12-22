@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { AppIcon, Button, HeroFact, TabPanel } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
+import { Loaded } from '@/components/loaded';
 import { signalled } from '@/lib/signalled';
 import { useTab } from '@/lib/use-tab';
 import { BROKER_FALLBACK_MS } from '@/library/brokers-api';
@@ -30,6 +31,7 @@ import {
   InfraredRemotes,
 } from '@/routes/library/broker-infrared/infrared-tabs';
 import { BrokerFailedNote, BrokerPage } from '@/routes/library/broker-page';
+import { TabReads } from '@/routes/library/broker-parts';
 import { useAreas } from '@/routes/library/use-areas';
 
 /** The tabs of the page; the first is the page itself. */
@@ -68,10 +70,8 @@ export function InfraredBrokerPage() {
   const { roomOf } = useAreas();
 
   const current = status.data;
-  const remoteList = remotes.data ?? [];
-  const blasterList = blasters.data ?? [];
-
-  const hasBlaster = blasterList.some((blaster) => blaster.isOnline);
+  // Counted by the status, which is there before the list of them.
+  const hasBlaster = current !== undefined && current.blasters.online > 0;
 
   return (
     <BrokerPage
@@ -123,12 +123,12 @@ export function InfraredBrokerPage() {
           {
             id: 'remotes',
             label: t('brokers.infrared.remotes', 'Remotes'),
-            count: remoteList.length,
+            count: remotes.data?.length,
           },
           {
             id: 'blasters',
             label: t('brokers.infrared.blasters', 'Blasters'),
-            count: blasterList.length,
+            count: blasters.data?.length,
           },
         ],
       }}
@@ -146,25 +146,33 @@ export function InfraredBrokerPage() {
 
           {tab === 'overview' ? (
             <TabPanel idPrefix="infrared" id="overview">
-              <InfraredOverview
-                status={current}
-                remotes={remoteList}
-                blasters={blasterList}
-                roomOf={roomOf}
-                onTab={setTab}
-              />
+              <TabReads queries={[remotes, blasters]}>
+                <InfraredOverview
+                  status={current}
+                  remotes={remotes.data}
+                  blasters={blasters.data ?? []}
+                  roomOf={roomOf}
+                  onTab={setTab}
+                />
+              </TabReads>
             </TabPanel>
           ) : null}
 
           {tab === 'remotes' ? (
             <TabPanel idPrefix="infrared" id="remotes">
-              <InfraredRemotes remotes={remoteList} blasters={blasterList} roomOf={roomOf} />
+              <Loaded query={remotes}>
+                {(list) => (
+                  <InfraredRemotes remotes={list} blasters={blasters.data ?? []} roomOf={roomOf} />
+                )}
+              </Loaded>
             </TabPanel>
           ) : null}
 
           {tab === 'blasters' ? (
             <TabPanel idPrefix="infrared" id="blasters">
-              <InfraredBlasters blasters={blasterList} roomOf={roomOf} />
+              <Loaded query={blasters}>
+                {(list) => <InfraredBlasters blasters={list} roomOf={roomOf} />}
+              </Loaded>
             </TabPanel>
           ) : null}
 

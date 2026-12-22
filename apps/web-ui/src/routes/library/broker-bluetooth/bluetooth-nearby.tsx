@@ -44,6 +44,7 @@ import {
   type ActiveFilter,
 } from '@nebulahome/ui';
 
+import { Loaded, type LoadedProps } from '@/components/loaded';
 import { foldForSearch } from '@/lib/search-text';
 import { leaseBluetoothNearby } from '@/library/bluetooth-api';
 import { EmptyLine, rssiBars } from '@/routes/library/broker-parts';
@@ -148,9 +149,13 @@ export function useNearbyLease(isHeld: boolean): void {
   }, [isHeld]);
 }
 
+/** None heard, or not known yet. */
+const NO_ITEMS: readonly BluetoothNearby[] = [];
+
 /** What the tab needs. */
 export type BluetoothNearbyViewProps = {
-  readonly items: readonly BluetoothNearby[];
+  /** What is heard, as it is read: the lease is held, and the filters stand, before it is. */
+  readonly nearby: LoadedProps<readonly BluetoothNearby[]>['query'];
   readonly scanners: readonly BluetoothScanner[];
 
   /** Whether proxies forward everything, which the lease asks for. */
@@ -177,7 +182,8 @@ export type BluetoothNearbyViewProps = {
  */
 export function BluetoothNearbyView(props: BluetoothNearbyViewProps) {
   const { t } = useTranslation();
-  const { items, scanners } = props;
+  const { nearby, scanners } = props;
+  const items = nearby.data ?? NO_ITEMS;
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<NearbyFilter>(NO_FILTER);
   const [open, setOpen] = useState<string | null>(props.openAddress ?? null);
@@ -211,10 +217,10 @@ export function BluetoothNearbyView(props: BluetoothNearbyViewProps) {
    * How many rows a facet's value would keep, the others as they are.
    *
    * @param test - Whether a row has that value.
-   * @returns The count.
+   * @returns The count; undefined until they are read.
    */
-  const countOf = (test: (item: BluetoothNearby) => boolean): number =>
-    items.filter((item) => test(item) && (filter.isPrivateShown || !item.isPrivate)).length;
+  const countOf = (test: (item: BluetoothNearby) => boolean): number | undefined =>
+    nearby.data?.filter((item) => test(item) && (filter.isPrivateShown || !item.isPrivate)).length;
 
   /**
    * A set with a value added or taken out.
@@ -312,10 +318,7 @@ export function BluetoothNearbyView(props: BluetoothNearbyViewProps) {
     Number(filter.isNamedOnly) +
     Number(filter.isRecentOnly) +
     Number(filter.isPrivateShown);
-  const summary = t('brokers.bluetooth.nearby.shown', '{{kept}} of {{total}}', {
-    kept: kept.length,
-    total: items.length,
-  });
+  const isRead = nearby.data !== undefined;
 
   return (
     <div className="flex flex-col gap-4">
@@ -337,10 +340,14 @@ export function BluetoothNearbyView(props: BluetoothNearbyViewProps) {
         <FilterSheet
           label={t('brokers.bluetooth.nearby.narrow', 'Narrow what is heard')}
           count={count}
-          summary={t('brokers.bluetooth.nearby.shownFoot', '{{kept}} of {{total}} shown', {
-            kept: kept.length,
-            total: items.length,
-          })}
+          summary={
+            isRead
+              ? t('brokers.bluetooth.nearby.shownFoot', '{{kept}} of {{total}} shown', {
+                  kept: kept.length,
+                  total: items.length,
+                })
+              : undefined
+          }
           onClear={() => {
             setFilter({ ...NO_FILTER, sortBy: filter.sortBy });
           }}
@@ -472,35 +479,48 @@ export function BluetoothNearbyView(props: BluetoothNearbyViewProps) {
       </div>
       <FilterChips
         filters={active}
-        summary={<span className="ml-auto">{summary}</span>}
+        summary={
+          isRead ? (
+            <span className="ml-auto">
+              {t('brokers.bluetooth.nearby.shown', '{{kept}} of {{total}}', {
+                kept: kept.length,
+                total: items.length,
+              })}
+            </span>
+          ) : undefined
+        }
         onClearAll={() => {
           setFilter({ ...NO_FILTER, sortBy: filter.sortBy });
         }}
       />
-      {kept.length === 0 ? (
-        <EmptyLine>
-          {items.length === 0
-            ? t('brokers.bluetooth.nearby.nothing', 'Nothing heard yet.')
-            : t('brokers.bluetooth.nearby.noneKept', 'Nothing heard matches. Clear a filter.')}
-        </EmptyLine>
-      ) : (
-        <RowList>
-          <ul className="flex flex-col">
-            {kept.map((item) => (
-              <NearbyRow
-                key={item.address}
-                item={item}
-                isOpen={open === item.address}
-                onToggle={() => {
-                  setOpen(open === item.address ? null : item.address);
-                }}
-                onAdd={props.onAdd}
-                onIgnore={props.onIgnore}
-              />
-            ))}
-          </ul>
-        </RowList>
-      )}
+      <Loaded query={nearby}>
+        {(heard) =>
+          kept.length === 0 ? (
+            <EmptyLine>
+              {heard.length === 0
+                ? t('brokers.bluetooth.nearby.nothing', 'Nothing heard yet.')
+                : t('brokers.bluetooth.nearby.noneKept', 'Nothing heard matches. Clear a filter.')}
+            </EmptyLine>
+          ) : (
+            <RowList>
+              <ul className="flex flex-col">
+                {kept.map((item) => (
+                  <NearbyRow
+                    key={item.address}
+                    item={item}
+                    isOpen={open === item.address}
+                    onToggle={() => {
+                      setOpen(open === item.address ? null : item.address);
+                    }}
+                    onAdd={props.onAdd}
+                    onIgnore={props.onIgnore}
+                  />
+                ))}
+              </ul>
+            </RowList>
+          )
+        }
+      </Loaded>
     </div>
   );
 }

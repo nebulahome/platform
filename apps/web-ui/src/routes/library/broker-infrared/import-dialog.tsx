@@ -187,9 +187,13 @@ export function ImportDialog(props: ImportDialogProps) {
               ? null
               : {
                   name: fileName,
-                  detail: t('brokers.infrared.import.fileCodes', '{{count}} codes', {
-                    count: items.length,
-                  }),
+                  // Counted once the hub has read this file, not the text before it.
+                  detail:
+                    parsed.data === undefined || parsed.isPlaceholderData || settled !== text
+                      ? ''
+                      : t('brokers.infrared.import.fileCodes', '{{count}} codes', {
+                          count: items.length,
+                        }),
                 }
           }
           onFile={read}

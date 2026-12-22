@@ -38,6 +38,7 @@ import {
   WizardSteps,
 } from '@nebulahome/ui';
 
+import { Loaded } from '@/components/loaded';
 import { translate } from '@/i18n/messages';
 import {
   addBluetoothProxy,
@@ -282,84 +283,90 @@ export function AddProxyDialog(props: AddProxyDialogProps) {
               value={search}
               onChange={setSearch}
             />
-            <ChoiceCards
-              label={t('brokers.bluetooth.proxy.pick', 'Pick a device')}
-              className="flex flex-col gap-2.5"
+            <Loaded
+              query={candidates}
+              label={t('brokers.bluetooth.proxy.reading', 'Asking the integrations…')}
             >
-              {shown.length === 0 ? (
-                <p className="text-ui-sm text-foreground-subtle">
-                  {candidates.isPending
-                    ? t('brokers.bluetooth.proxy.reading', 'Asking the integrations…')
-                    : t(
+              {() => (
+                <ChoiceCards
+                  label={t('brokers.bluetooth.proxy.pick', 'Pick a device')}
+                  className="flex flex-col gap-2.5"
+                >
+                  {shown.length === 0 ? (
+                    <p className="text-ui-sm text-foreground-subtle">
+                      {t(
                         'brokers.bluetooth.proxy.none',
                         'No device of an integration that makes Bluetooth proxies.',
                       )}
-                </p>
-              ) : (
-                shown.map((each) => {
-                  const reason = reasonOf(each);
-                  const canUpdate = each.proxy?.eligible === false && each.proxy.update === true;
+                    </p>
+                  ) : (
+                    shown.map((each) => {
+                      const reason = reasonOf(each);
+                      const canUpdate =
+                        each.proxy?.eligible === false && each.proxy.update === true;
 
-                  return (
-                    <ChoiceCard
-                      key={each.deviceId}
-                      isChosen={each.deviceId === picked}
-                      isDisabled={reason !== null}
-                      onSelect={() => {
-                        setPicked(each.deviceId);
-                      }}
-                      trailing={
-                        reason === null ? (
-                          <>
-                            <span className="flex items-center gap-1.5 text-success">
-                              <StatusDot
-                                isBare
-                                tone="success"
-                                title={t('brokers.bluetooth.proxy.online', 'Online')}
-                              />
-                              {t('brokers.bluetooth.proxy.online', 'Online')}
+                      return (
+                        <ChoiceCard
+                          key={each.deviceId}
+                          isChosen={each.deviceId === picked}
+                          isDisabled={reason !== null}
+                          onSelect={() => {
+                            setPicked(each.deviceId);
+                          }}
+                          trailing={
+                            reason === null ? (
+                              <>
+                                <span className="flex items-center gap-1.5 text-success">
+                                  <StatusDot
+                                    isBare
+                                    tone="success"
+                                    title={t('brokers.bluetooth.proxy.online', 'Online')}
+                                  />
+                                  {t('brokers.bluetooth.proxy.online', 'Online')}
+                                </span>
+                                {each.wifiRssi === null ? null : (
+                                  <span className="flex items-center gap-1 font-mono text-mono-caption">
+                                    <AppIcon id="wifi" size={13} />
+                                    {t('brokers.bluetooth.dbm', '{{rssi}} dBm', {
+                                      rssi: each.wifiRssi,
+                                    })}
+                                  </span>
+                                )}
+                              </>
+                            ) : (
+                              <>
+                                {reason}
+                                {canUpdate ? (
+                                  <Link
+                                    to={devicePath(each.deviceId)}
+                                    className="inline-flex items-center gap-1 font-medium text-foreground hover:text-primary"
+                                  >
+                                    {t('brokers.bluetooth.proxy.update', 'Update')}
+                                    <AppIcon id="chevron-right" size={13} />
+                                  </Link>
+                                ) : null}
+                              </>
+                            )
+                          }
+                        >
+                          <span className="flex size-7 shrink-0 items-center justify-center rounded-chip bg-surface-raised font-mono text-mono-caption text-bluetooth">
+                            {each.vendorId.slice(0, 1).toUpperCase()}
+                          </span>
+                          <span className="flex min-w-0 flex-col">
+                            <span className="truncate text-ui font-medium text-foreground">
+                              {each.name}
                             </span>
-                            {each.wifiRssi === null ? null : (
-                              <span className="flex items-center gap-1 font-mono text-mono-caption">
-                                <AppIcon id="wifi" size={13} />
-                                {t('brokers.bluetooth.dbm', '{{rssi}} dBm', {
-                                  rssi: each.wifiRssi,
-                                })}
-                              </span>
-                            )}
-                          </>
-                        ) : (
-                          <>
-                            {reason}
-                            {canUpdate ? (
-                              <Link
-                                to={devicePath(each.deviceId)}
-                                className="inline-flex items-center gap-1 font-medium text-foreground hover:text-primary"
-                              >
-                                {t('brokers.bluetooth.proxy.update', 'Update')}
-                                <AppIcon id="chevron-right" size={13} />
-                              </Link>
-                            ) : null}
-                          </>
-                        )
-                      }
-                    >
-                      <span className="flex size-7 shrink-0 items-center justify-center rounded-chip bg-surface-raised font-mono text-mono-caption text-bluetooth">
-                        {each.vendorId.slice(0, 1).toUpperCase()}
-                      </span>
-                      <span className="flex min-w-0 flex-col">
-                        <span className="truncate text-ui font-medium text-foreground">
-                          {each.name}
-                        </span>
-                        <span className="text-ui-sm text-foreground-muted">
-                          {roomOf(each.areaId) ?? t('brokers.bluetooth.noRoom', 'No room')}
-                        </span>
-                      </span>
-                    </ChoiceCard>
-                  );
-                })
+                            <span className="text-ui-sm text-foreground-muted">
+                              {roomOf(each.areaId) ?? t('brokers.bluetooth.noRoom', 'No room')}
+                            </span>
+                          </span>
+                        </ChoiceCard>
+                      );
+                    })
+                  )}
+                </ChoiceCards>
               )}
-            </ChoiceCards>
+            </Loaded>
           </>
         ) : null}
 

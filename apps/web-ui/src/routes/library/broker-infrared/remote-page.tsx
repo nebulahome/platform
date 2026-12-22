@@ -52,6 +52,7 @@ import {
 import { useSession } from '@/auth/session-store';
 import { toastFailure } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { fetchAreas, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { BROKER_FALLBACK_MS } from '@/library/brokers-api';
@@ -71,11 +72,7 @@ import { MutationErrors, PulseStrip } from '@/routes/library/broker-parts';
 import { BackLink, DetailFrame } from '@/routes/library/detail-page';
 import { devicePath } from '@/routes/library/device/device-path';
 import { useCatalogueIcons, type DeviceIcons } from '@/routes/library/device-icon';
-import {
-  RemovalBlockers,
-  RemovalSummary,
-  useRemovalPreview,
-} from '@/routes/library/device-removal';
+import { RemovalBody, useRemovalPreview } from '@/routes/library/device-removal';
 import { NameIconField } from '@/routes/library/name-icon-field';
 import { RoomPicker } from '@/routes/library/room-picker';
 
@@ -324,7 +321,7 @@ export function InfraredRemotePage() {
                 <HeroFact icon={KIND_ICONS[current.kind]}>{kindName(current.kind)}</HeroFact>
                 <BlasterPicker
                   remote={current}
-                  blasters={blasters.data ?? []}
+                  blasters={blasters.data}
                   onPick={
                     canWrite
                       ? (blasterId) => {
@@ -554,7 +551,7 @@ export function InfraredRemotePage() {
                 <Button
                   variant="danger"
                   isBusy={remove.isPending}
-                  disabled={isBlocked || preview.isLoading}
+                  disabled={isBlocked || isWaiting(preview)}
                   onClick={() => {
                     remove.mutate();
                   }}
@@ -564,11 +561,7 @@ export function InfraredRemotePage() {
               </>
             }
           >
-            {removal === undefined || asked === null ? null : isBlocked ? (
-              <RemovalBlockers removal={removal} asked={asked} />
-            ) : (
-              <RemovalSummary removal={removal} asked={asked} />
-            )}
+            <RemovalBody removal={removal} preview={preview} asked={asked ?? []} />
           </Modal>
         </>
       )}
@@ -598,13 +591,13 @@ function Fact(props: { readonly label: string; readonly children: React.ReactNod
  *
  * @param props - The remote, the blasters, and how one is picked.
  * @param props.remote - The remote.
- * @param props.blasters - Every blaster.
+ * @param props.blasters - Every blaster; undefined until they are read, with none to pick from.
  * @param props.onPick - Moves the remote to one; absent when the person may not.
  * @returns The picker.
  */
 function BlasterPicker(props: {
   readonly remote: InfraredRemoteDetail;
-  readonly blasters: readonly InfraredBlaster[];
+  readonly blasters: readonly InfraredBlaster[] | undefined;
   readonly onPick?: ((blasterId: string) => void) | undefined;
 }) {
   const { t } = useTranslation();
@@ -619,7 +612,7 @@ function BlasterPicker(props: {
       ) : (
         <DeviceTag
           name={remote.blasterName}
-          vendorName={blasters.find((each) => each.deviceId === remote.blasterId)?.vendorName}
+          vendorName={blasters?.find((each) => each.deviceId === remote.blasterId)?.vendorName}
           className="h-auto border-0 bg-transparent px-0 font-medium"
         />
       )}
@@ -628,7 +621,7 @@ function BlasterPicker(props: {
   const chipClass =
     'inline-flex h-6 items-center gap-1.5 rounded-pill border border-border-strong bg-surface-raised pr-2 pl-2.5 text-caption text-foreground-muted';
 
-  if (onPick === undefined) {
+  if (onPick === undefined || blasters === undefined) {
     return <span className={chipClass}>{chip}</span>;
   }
 

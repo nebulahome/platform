@@ -26,6 +26,7 @@ import {
 import { AppIcon, Button, DetailHero, Note, Segmented, toast } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { saveJsonFile } from '@/library/library-file';
 import {
@@ -163,6 +164,7 @@ export function ModbusTemplatePage() {
       savedId={isNew ? undefined : templateId}
       params={params}
       choices={choices}
+      isFinding={isWaiting(devices, found)}
     />
   );
 }
@@ -176,6 +178,9 @@ type TemplateEditorProps = {
   /** The page's query: what the add dialog knew of the device. */
   readonly params: URLSearchParams;
   readonly choices: readonly TestChoice[];
+
+  /** Whether the devices to choose from are still being read. */
+  readonly isFinding: boolean;
 };
 
 /**
@@ -547,6 +552,7 @@ function TemplateEditor(props: TemplateEditorProps) {
             isLocked={fileError !== null}
             onChange={change}
             choices={choices}
+            isFinding={props.isFinding}
             target={target}
             onTarget={setTarget}
             readAt={readAt}

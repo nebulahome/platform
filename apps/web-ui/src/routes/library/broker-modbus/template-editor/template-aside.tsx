@@ -22,6 +22,7 @@ import {
   CheckGlyph,
   cn,
   GroupLabel,
+  Loading,
   Popover,
   Segmented,
   SelectField,
@@ -92,6 +93,9 @@ export type TemplateAsideProps = {
   readonly isLocked: boolean;
   readonly onChange: (draft: TemplateDraft) => void;
   readonly choices: readonly TestChoice[];
+
+  /** Whether they are still being read: the first that uses the template is then the one. */
+  readonly isFinding: boolean;
   readonly target: ModbusTarget | null;
   readonly onTarget: (target: ModbusTarget) => void;
 
@@ -249,46 +253,50 @@ function TestDeviceCard(props: TemplateAsideProps) {
 
   return (
     <AsideCard title={t('brokers.modbus.testDevice', 'Test device')}>
-      <button
-        ref={anchor}
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={isOpen}
-        className="flex w-full items-center gap-2.5 rounded-field border border-border-strong bg-surface-raised px-3 py-2 text-left hover:border-primary"
-        onClick={() => {
-          setOpen(!isOpen);
-        }}
-      >
-        <StatusDot
-          tone={
-            picked?.isOnline === true
-              ? 'success'
-              : picked?.isOnline === false
-                ? 'danger'
-                : 'neutral'
-          }
-          title={
-            picked?.isOnline === true
-              ? t('brokers.modbus.online', 'Online')
-              : picked?.isOnline === false
-                ? t('brokers.modbus.noAnswer', 'No answer')
-                : t('brokers.modbus.notKnown', 'Not known yet')
-          }
-        />
-        <span className="flex min-w-0 grow flex-col">
-          <span className="truncate text-ui font-medium text-foreground">
-            {target === null
-              ? t('brokers.modbus.pickTestDevice', 'Pick a device')
-              : (picked?.name ?? t('brokers.modbus.anotherAddress', 'Another address'))}
-          </span>
-          {target === null ? null : (
-            <span className="truncate font-mono text-mono-caption text-foreground-muted">
-              {target.host} · {t('brokers.modbus.unit', 'unit {{unit}}', { unit: target.unitId })}
+      {target === null && props.isFinding ? (
+        <Loading size="line" />
+      ) : (
+        <button
+          ref={anchor}
+          type="button"
+          aria-haspopup="listbox"
+          aria-expanded={isOpen}
+          className="flex w-full items-center gap-2.5 rounded-field border border-border-strong bg-surface-raised px-3 py-2 text-left hover:border-primary"
+          onClick={() => {
+            setOpen(!isOpen);
+          }}
+        >
+          <StatusDot
+            tone={
+              picked?.isOnline === true
+                ? 'success'
+                : picked?.isOnline === false
+                  ? 'danger'
+                  : 'neutral'
+            }
+            title={
+              picked?.isOnline === true
+                ? t('brokers.modbus.online', 'Online')
+                : picked?.isOnline === false
+                  ? t('brokers.modbus.noAnswer', 'No answer')
+                  : t('brokers.modbus.notKnown', 'Not known yet')
+            }
+          />
+          <span className="flex min-w-0 grow flex-col">
+            <span className="truncate text-ui font-medium text-foreground">
+              {target === null
+                ? t('brokers.modbus.pickTestDevice', 'Pick a device')
+                : (picked?.name ?? t('brokers.modbus.anotherAddress', 'Another address'))}
             </span>
-          )}
-        </span>
-        <AppIcon id="chevron-down" size={15} className="text-foreground-subtle" />
-      </button>
+            {target === null ? null : (
+              <span className="truncate font-mono text-mono-caption text-foreground-muted">
+                {target.host} · {t('brokers.modbus.unit', 'unit {{unit}}', { unit: target.unitId })}
+              </span>
+            )}
+          </span>
+          <AppIcon id="chevron-down" size={15} className="text-foreground-subtle" />
+        </button>
+      )}
       <Popover
         anchor={anchor}
         isOpen={isOpen}

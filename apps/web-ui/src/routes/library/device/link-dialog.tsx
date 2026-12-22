@@ -14,10 +14,11 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { LinkPreview, LinkSide, LinkUse } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, Modal, Note, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, Button, cn, Loading, Modal, Note, type UiIconId } from '@nebulahome/ui';
 
 import { dateTimeFormat, listFormat } from '@/i18n/formatters';
 import { toMessage } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { entityKindOf } from '@/library/entity-kind';
 import { link, LINK_QUERY_KEYS, unlink, type LinkTarget } from '@/library/links-api';
 import type { EntityLine } from '@/routes/library/entity-row';
@@ -752,10 +753,8 @@ export function LinkDialog(props: LinkDialogProps) {
       {preview.error === null || found !== undefined ? null : (
         <Note tone="danger">{toMessage(preview.error)}</Note>
       )}
-      {found === undefined && preview.error === null ? (
-        <p className="text-ui text-foreground-subtle">
-          {t('device.link.reading', 'Reading what it does…')}
-        </p>
+      {isWaiting(preview) ? (
+        <Loading label={t('device.link.reading', 'Reading what it does…')} />
       ) : null}
       {cards === null ? null : (
         <div className="flex items-center">

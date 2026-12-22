@@ -40,7 +40,9 @@ import {
 /** What the tab needs. */
 export type ModbusOverviewProps = {
   readonly status: ModbusStatus;
-  readonly devices: readonly ModbusDevice[];
+
+  /** The devices; undefined when they could not be read. */
+  readonly devices: readonly ModbusDevice[] | undefined;
   readonly found: readonly ModbusFound[];
 
   /** Each device's room, by the device it is in the house. */
@@ -64,7 +66,7 @@ export function ModbusOverview(props: ModbusOverviewProps) {
   const { t } = useTranslation();
   const { status, devices, found, onAdd, onIgnore } = props;
   const state = brokerStateOf(status.state);
-  const silent = devices.filter((device) => device.state === 'offline');
+  const silent = devices?.filter((device) => device.state === 'offline') ?? [];
   const [first] = silent;
 
   return (
@@ -90,7 +92,13 @@ export function ModbusOverview(props: ModbusOverviewProps) {
         />
         <HealthCard
           label={t('brokers.modbus.devices', 'Devices')}
-          tone={devices.length === 0 ? 'neutral' : silent.length > 0 ? 'warning' : 'success'}
+          tone={
+            devices === undefined || devices.length === 0
+              ? 'neutral'
+              : silent.length > 0
+                ? 'warning'
+                : 'success'
+          }
           value={t('brokers.modbus.onlineOf', '{{online}} of {{total}} online', {
             online: status.devices.online,
             total: status.devices.total,
@@ -109,7 +117,7 @@ export function ModbusOverview(props: ModbusOverviewProps) {
         <HealthCard
           label={t('brokers.modbus.gateways', 'Gateways')}
           tone="neutral"
-          value={String(gatewaysOf(devices).length)}
+          value={devices === undefined ? '—' : String(gatewaysOf(devices).length)}
           detail={t('brokers.modbus.oneAtATime', 'One request at a time on each')}
         />
         <HealthCard
@@ -126,27 +134,29 @@ export function ModbusOverview(props: ModbusOverviewProps) {
         />
       </HealthStrip>
 
-      <Section title={t('brokers.modbus.gatewaysTitle', 'Gateways')}>
-        {devices.length === 0 ? (
-          <EmptyLine>
-            {t(
-              'brokers.modbus.noDevices',
-              'No Modbus device yet. Add one by its address, or turn the network search on.',
-            )}
-          </EmptyLine>
-        ) : (
-          <div className="flex flex-col gap-3.5">
-            {gatewaysOf(devices).map((gateway) => (
-              <GatewayCard
-                key={gateway.key}
-                gateway={gateway}
-                areaOf={props.areaOf}
-                vendorNames={props.vendorNames}
-              />
-            ))}
-          </div>
-        )}
-      </Section>
+      {devices === undefined ? null : (
+        <Section title={t('brokers.modbus.gatewaysTitle', 'Gateways')}>
+          {devices.length === 0 ? (
+            <EmptyLine>
+              {t(
+                'brokers.modbus.noDevices',
+                'No Modbus device yet. Add one by its address, or turn the network search on.',
+              )}
+            </EmptyLine>
+          ) : (
+            <div className="flex flex-col gap-3.5">
+              {gatewaysOf(devices).map((gateway) => (
+                <GatewayCard
+                  key={gateway.key}
+                  gateway={gateway}
+                  areaOf={props.areaOf}
+                  vendorNames={props.vendorNames}
+                />
+              ))}
+            </div>
+          )}
+        </Section>
+      )}
 
       {found.length === 0 ? null : (
         <Section title={t('brokers.modbus.foundTitle', 'Found on the network')}>

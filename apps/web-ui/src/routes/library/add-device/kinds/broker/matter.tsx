@@ -35,6 +35,7 @@ import {
 
 import exampleQr from '@/assets/matter/example-qr.svg';
 import { MatterLogo } from '@/components/brand-logos';
+import { Loaded } from '@/components/loaded';
 import { PasswordField } from '@/components/password-field';
 import { ContinueButton, StepFooter, StepHead } from '@/components/wizard-parts';
 import { translate } from '@/i18n/messages';
@@ -217,137 +218,145 @@ export function MatterFlow(props: BrokerFlowProps) {
           steps={steps}
           current={at}
           title={t('library.addDevice.broker.pairingCode', 'Pairing code')}
-          description={
-            mode === 'new'
-              ? t('brokers.matter.new.line', 'Its setup code, from the device or its box')
-              : t(
-                  'brokers.matter.add.sharedLine',
-                  'In another home app: share a pairing code from there.',
-                )
-          }
+          {...(status.data === undefined
+            ? {}
+            : {
+                description:
+                  mode === 'new'
+                    ? t('brokers.matter.new.line', 'Its setup code, from the device or its box')
+                    : t(
+                        'brokers.matter.add.sharedLine',
+                        'In another home app: share a pairing code from there.',
+                      ),
+              })}
         />
-        <fieldset disabled={commission.isPending} className="contents">
-          <ChoiceCards label={t('library.addDevice.broker.pairingCode', 'Pairing code')}>
-            <ChoiceCard
-              isChosen={mode === 'new'}
-              isDisabled={!isBleAvailable}
-              onSelect={() => {
-                setPicked('new');
-              }}
-            >
-              <IconWell tone="bluetooth">
-                <AppIcon id="bluetooth" size={16} />
-              </IconWell>
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-ui font-medium text-foreground">
-                  {t('brokers.matter.add.new', 'New device')}
-                </span>
-                <span className="text-ui-sm leading-normal text-foreground-muted">
-                  {t(
-                    'brokers.matter.add.newLine',
-                    'Never set up, or reset. This server pairs it over Bluetooth, then it joins Wi-Fi or Thread.',
-                  )}
-                </span>
-              </span>
-            </ChoiceCard>
-            {isBleAvailable ? null : (
-              <p className="-mt-1 flex flex-wrap items-center gap-x-2 pl-12 text-caption text-foreground-muted">
-                {bleReasonOf(ble?.reason ?? null)}
-                <Link
-                  to="/brokers/bluetooth"
-                  onClick={props.onDone}
-                  className="font-medium text-primary hover:text-primary-hover"
+        {/* Which of the two can be picked is the server's Bluetooth to say. */}
+        <Loaded query={status}>
+          {() => (
+            <fieldset disabled={commission.isPending} className="contents">
+              <ChoiceCards label={t('library.addDevice.broker.pairingCode', 'Pairing code')}>
+                <ChoiceCard
+                  isChosen={mode === 'new'}
+                  isDisabled={!isBleAvailable}
+                  onSelect={() => {
+                    setPicked('new');
+                  }}
                 >
-                  {t('brokers.matter.add.openBluetooth', 'Open Bluetooth')}
-                </Link>
-              </p>
-            )}
-            <ChoiceCard
-              isChosen={mode === 'shared'}
-              onSelect={() => {
-                setPicked('shared');
-              }}
-            >
-              <IconWell tone="primary">
-                <AppIcon id="qr-code" size={16} />
-              </IconWell>
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-ui font-medium text-foreground">
-                  {t('brokers.matter.add.shared', 'Already in another app')}
-                </span>
-                <span className="text-ui-sm leading-normal text-foreground-muted">
-                  {t(
-                    'brokers.matter.add.sharedLine',
-                    'In another home app: share a pairing code from there.',
-                  )}
-                </span>
-              </span>
-            </ChoiceCard>
-          </ChoiceCards>
-          <PairingCodeField
-            value={code}
-            onChange={setCode}
-            onSubmit={() => {
-              commission.mutate(cleanCode(code));
-            }}
-          />
-          {mode === 'new' ? (
-            <>
-              <ScanQrButton
-                onCode={(scanned) => {
-                  setCode(cleanCode(scanned));
-                }}
-              />
-              <p className="flex items-center gap-2 text-caption text-foreground-subtle">
-                <AppIcon id="info" size={14} />
-                {t(
-                  'brokers.matter.add.keepClose',
-                  'Keep the device within a few metres of the server while it pairs.',
-                )}
-              </p>
-            </>
-          ) : (
-            <div className="flex items-center gap-5 rounded-card border border-border bg-rail p-4">
-              <div
-                aria-hidden="true"
-                className="hidden shrink-0 flex-col items-center gap-2.5 rounded-card border border-border-strong bg-canvas px-4 pt-3.5 pb-3 sm:flex"
-              >
-                <span className="relative size-23">
-                  <span
-                    className="absolute inset-0 bg-foreground opacity-90"
-                    /* eslint-disable-next-line react/forbid-dom-props -- the picture is an asset's. */
-                    style={{
-                      maskImage: `url(${exampleQr})`,
-                      WebkitMaskImage: `url(${exampleQr})`,
-                      maskSize: 'contain',
-                      maskMode: 'luminance',
-                    }}
-                  />
-                  <span className="absolute inset-0 flex items-center justify-center">
-                    {/* A ring of the card's ground round the mark keeps the code's dots off it. */}
-                    <span className="flex rounded-field bg-canvas p-1.5 text-foreground">
-                      <MatterLogo width={24} height={24} />
+                  <IconWell tone="bluetooth">
+                    <AppIcon id="bluetooth" size={16} />
+                  </IconWell>
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="text-ui font-medium text-foreground">
+                      {t('brokers.matter.add.new', 'New device')}
+                    </span>
+                    <span className="text-ui-sm leading-normal text-foreground-muted">
+                      {t(
+                        'brokers.matter.add.newLine',
+                        'Never set up, or reset. This server pairs it over Bluetooth, then it joins Wi-Fi or Thread.',
+                      )}
                     </span>
                   </span>
-                </span>
-                <span className="font-mono text-ui tracking-wider text-foreground">
-                  3497-011-2332
-                </span>
-              </div>
-              <span className="flex flex-col gap-1.5">
-                <span className="text-ui font-medium text-foreground">
-                  {t('brokers.matter.add.where', 'Where to find the code')}
-                </span>
-                <span className="text-ui-sm leading-normal text-foreground-muted">
-                  {t(
-                    'brokers.matter.add.whereLine',
-                    'It is printed under the Matter QR code, on the device or its packaging. If the device is already set up in another app, that app can create a new code for it.',
-                  )}
-                </span>
-              </span>
-            </div>
+                </ChoiceCard>
+                {isBleAvailable ? null : (
+                  <p className="-mt-1 flex flex-wrap items-center gap-x-2 pl-12 text-caption text-foreground-muted">
+                    {bleReasonOf(ble?.reason ?? null)}
+                    <Link
+                      to="/brokers/bluetooth"
+                      onClick={props.onDone}
+                      className="font-medium text-primary hover:text-primary-hover"
+                    >
+                      {t('brokers.matter.add.openBluetooth', 'Open Bluetooth')}
+                    </Link>
+                  </p>
+                )}
+                <ChoiceCard
+                  isChosen={mode === 'shared'}
+                  onSelect={() => {
+                    setPicked('shared');
+                  }}
+                >
+                  <IconWell tone="primary">
+                    <AppIcon id="qr-code" size={16} />
+                  </IconWell>
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="text-ui font-medium text-foreground">
+                      {t('brokers.matter.add.shared', 'Already in another app')}
+                    </span>
+                    <span className="text-ui-sm leading-normal text-foreground-muted">
+                      {t(
+                        'brokers.matter.add.sharedLine',
+                        'In another home app: share a pairing code from there.',
+                      )}
+                    </span>
+                  </span>
+                </ChoiceCard>
+              </ChoiceCards>
+              <PairingCodeField
+                value={code}
+                onChange={setCode}
+                onSubmit={() => {
+                  commission.mutate(cleanCode(code));
+                }}
+              />
+              {mode === 'new' ? (
+                <>
+                  <ScanQrButton
+                    onCode={(scanned) => {
+                      setCode(cleanCode(scanned));
+                    }}
+                  />
+                  <p className="flex items-center gap-2 text-caption text-foreground-subtle">
+                    <AppIcon id="info" size={14} />
+                    {t(
+                      'brokers.matter.add.keepClose',
+                      'Keep the device within a few metres of the server while it pairs.',
+                    )}
+                  </p>
+                </>
+              ) : (
+                <div className="flex items-center gap-5 rounded-card border border-border bg-rail p-4">
+                  <div
+                    aria-hidden="true"
+                    className="hidden shrink-0 flex-col items-center gap-2.5 rounded-card border border-border-strong bg-canvas px-4 pt-3.5 pb-3 sm:flex"
+                  >
+                    <span className="relative size-23">
+                      <span
+                        className="absolute inset-0 bg-foreground opacity-90"
+                        /* eslint-disable-next-line react/forbid-dom-props -- the picture is an asset's. */
+                        style={{
+                          maskImage: `url(${exampleQr})`,
+                          WebkitMaskImage: `url(${exampleQr})`,
+                          maskSize: 'contain',
+                          maskMode: 'luminance',
+                        }}
+                      />
+                      <span className="absolute inset-0 flex items-center justify-center">
+                        {/* A ring of the card's ground round the mark keeps the code's dots off it. */}
+                        <span className="flex rounded-field bg-canvas p-1.5 text-foreground">
+                          <MatterLogo width={24} height={24} />
+                        </span>
+                      </span>
+                    </span>
+                    <span className="font-mono text-ui tracking-wider text-foreground">
+                      3497-011-2332
+                    </span>
+                  </div>
+                  <span className="flex flex-col gap-1.5">
+                    <span className="text-ui font-medium text-foreground">
+                      {t('brokers.matter.add.where', 'Where to find the code')}
+                    </span>
+                    <span className="text-ui-sm leading-normal text-foreground-muted">
+                      {t(
+                        'brokers.matter.add.whereLine',
+                        'It is printed under the Matter QR code, on the device or its packaging. If the device is already set up in another app, that app can create a new code for it.',
+                      )}
+                    </span>
+                  </span>
+                </div>
+              )}
+            </fieldset>
           )}
-        </fieldset>
+        </Loaded>
         <MutationErrors errors={[commission.error]} />
         <StepFooter
           host={footer}

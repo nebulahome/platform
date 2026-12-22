@@ -18,7 +18,7 @@ import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { MatterCommissioning, MatterCommissioningStep } from '@nebulahome/contracts';
-import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, cn, Spinner, type UiIconId } from '@nebulahome/ui';
 
 import { BrokerMark } from '@/routes/library/broker-mark';
 
@@ -246,7 +246,7 @@ export function TickingSteps(props: { readonly steps: readonly TickingStep[] }) 
 }
 
 /**
- * A step's glyph: a check when done, a turning ring while running, an empty ring to come.
+ * A step's glyph: a check when done, a turning arrow while running, an empty ring to come.
  *
  * @param props - The step's state.
  * @param props.state - It.
@@ -267,9 +267,7 @@ function StepGlyph(props: { readonly state: StepState }) {
     }
 
     case 'running': {
-      return (
-        <span className="block size-5 rounded-full border-2 border-primary/25 border-t-primary motion-safe:animate-spin" />
-      );
+      return <Spinner size={20} className="text-primary" />;
     }
 
     case 'pending': {

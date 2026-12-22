@@ -10,9 +10,10 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import type { DeviceRemoval } from '@nebulahome/contracts';
-import { AppIcon, Button, IconWell, Modal, ModalActions, ModalMark } from '@nebulahome/ui';
+import { AppIcon, Button, IconWell, Loading, Modal, ModalActions, ModalMark } from '@nebulahome/ui';
 
 import { listFormat } from '@/i18n/formatters';
+import { isWaiting, type Waitable } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { fetchDevices, LIBRARY_QUERY_KEYS, previewDeviceRemoval } from '@/library/api';
 import { UsedByRows, usedByCount } from '@/routes/library/aliases/used-by-rows';
@@ -215,22 +216,45 @@ export function RemovalBlockers(props: {
 }
 
 /**
+ * That what a removal takes with it is not known: it could not be read.
+ *
+ * @returns The line.
+ */
+export function RemovalUnread() {
+  const { t } = useTranslation();
+
+  return (
+    <p className="text-ui-sm text-foreground-muted">
+      {t('library.deviceRemoval.notRead', 'What it takes with it could not be read.')}
+    </p>
+  );
+}
+
+/**
  * The body of a removal's confirmation: the aliases that block it, or else what goes with it and
- * what stops working; nothing while the preview is read.
+ * what stops working. Until that is known, the mark; and when it cannot be, that it was not read.
  *
  * @param props - What the removal would do, and what was asked.
  * @param props.removal - What the removal would do; undefined while it is read.
+ * @param props.preview - The reading of it, from {@link useRemovalPreview}; without it nothing is
+ * said until the removal is known.
  * @param props.asked - The devices the owner asked to remove.
  * @returns The body.
  */
 export function RemovalBody(props: {
   readonly removal: DeviceRemoval | undefined;
+  readonly preview?: Waitable;
   readonly asked: readonly string[];
 }) {
-  const { removal, asked } = props;
+  const { removal, preview, asked } = props;
 
   if (removal === undefined) {
-    return null;
+    // Nothing is asked of a removal that takes no device: that is neither.
+    return preview === undefined ? null : isWaiting(preview) ? (
+      <Loading />
+    ) : preview.error === null ? null : (
+      <RemovalUnread />
+    );
   }
 
   return removal.blockedBy.aliases.length > 0 ? (
@@ -284,6 +308,7 @@ export type DeviceRemovalDialogProps = {
 /**
  * Removes a device, saying first what goes with it and what stops working - or, when an alias
  * reads one of its entities or one of its parts', that it cannot go yet and which alias to open.
+ * It cannot be removed until that is known; when it could not be read, it says so, and it can.
  *
  * @param props - See {@link DeviceRemovalDialogProps}.
  * @returns The dialog.
@@ -346,20 +371,23 @@ export function DeviceRemovalDialog(props: DeviceRemovalDialogProps) {
       lead={<RemovalMark />}
       title={t('library.deviceRemoval.removeName', 'Remove {{name}}?', { name: device?.name })}
       description={
-        parts.length > 0
-          ? t('library.deviceRemoval.childrenGo', {
-              count: parts.length,
-              defaultValue_one: 'Its child goes with it · history included · no undo',
-              defaultValue_other: 'Its {{count}} children go with it · history included · no undo',
-            })
-          : entities === 0
-            ? t('library.deviceRemoval.noEntities', 'It has no entities yet · no undo')
-            : t('library.deviceRemoval.entitiesGo', {
-                count: entities,
-                defaultValue_one: 'Its entity goes with it · history included · no undo',
+        removal === undefined
+          ? undefined
+          : parts.length > 0
+            ? t('library.deviceRemoval.childrenGo', {
+                count: parts.length,
+                defaultValue_one: 'Its child goes with it · history included · no undo',
                 defaultValue_other:
-                  'Its {{count}} entities go with it · history included · no undo',
+                  'Its {{count}} children go with it · history included · no undo',
               })
+            : entities === 0
+              ? t('library.deviceRemoval.noEntities', 'It has no entities yet · no undo')
+              : t('library.deviceRemoval.entitiesGo', {
+                  count: entities,
+                  defaultValue_one: 'Its entity goes with it · history included · no undo',
+                  defaultValue_other:
+                    'Its {{count}} entities go with it · history included · no undo',
+                })
       }
       onClose={onCancel}
       footer={
@@ -367,7 +395,12 @@ export function DeviceRemovalDialog(props: DeviceRemovalDialogProps) {
           <Button variant="bare" onClick={onCancel}>
             {t('common.cancel', 'Cancel')}
           </Button>
-          <Button variant="danger" isBusy={isBusy} disabled={preview.isPending} onClick={onConfirm}>
+          <Button
+            variant="danger"
+            isBusy={isBusy}
+            disabled={isWaiting(preview)}
+            onClick={onConfirm}
+          >
             <AppIcon id="trash-2" size={15} />
             {parts.length > 0
               ? t('library.deviceRemoval.removeDevices', 'Remove {{count}} devices', {
@@ -378,15 +411,7 @@ export function DeviceRemovalDialog(props: DeviceRemovalDialogProps) {
         </ModalActions>
       }
     >
-      {removal === undefined ? (
-        <p className="text-ui-sm text-foreground-muted">
-          {preview.isError
-            ? t('library.deviceRemoval.notRead', 'What it takes with it could not be read.')
-            : t('library.detail.reading', 'Reading…')}
-        </p>
-      ) : asked === null ? null : (
-        <RemovalSummary removal={removal} asked={asked} />
-      )}
+      <RemovalBody removal={removal} preview={preview} asked={asked ?? []} />
     </Modal>
   );
 }
