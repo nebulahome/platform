@@ -138,6 +138,21 @@ const DEFAULT_WEEKEND_DAYS: number[] = [5, 6];
 /** No holiday hidden. */
 const NO_HIDDEN_HOLIDAYS: string[] = [];
 const NO_COUNTRIES: string[] = [];
+
+/** What `docker logs` can carry: errors, errors and warnings, or every line. */
+export const DOCKER_LOG_LEVELS = ['errors', 'problems', 'everything'] as const;
+
+/** One choice of {@link DOCKER_LOG_LEVELS}. */
+export type DockerLogLevel = (typeof DOCKER_LOG_LEVELS)[number];
+
+/** The kinds of entities whose names can be kept out of `docker logs`. */
+export const HIDDEN_LOG_NAMES = ['lock', 'camera', 'position', 'calendar'] as const;
+
+/** One of {@link HIDDEN_LOG_NAMES}. */
+export type HiddenLogName = (typeof HIDDEN_LOG_NAMES)[number];
+
+/** Every kind hidden, the choice a house starts with. */
+const ALL_HIDDEN_LOG_NAMES: HiddenLogName[] = [...HIDDEN_LOG_NAMES];
 const NO_PROXIES: { address: string; header: string; name: string }[] = [];
 
 /**
@@ -192,8 +207,21 @@ export const SETTINGS = [
   {
     key: 'history.logs.min_level',
     schema: z.int().min(10).max(60),
-    defaultValue: 20,
-    description: 'Records below this pino level are dropped at ingest, not stored',
+    defaultValue: 30,
+    description:
+      'Lines below this pino level are not saved, unless a source was asked for every step',
+  },
+  {
+    key: 'logs.docker.level',
+    schema: z.enum(DOCKER_LOG_LEVELS),
+    defaultValue: 'problems',
+    description: 'What goes out to docker logs',
+  },
+  {
+    key: 'logs.docker.hidden',
+    schema: z.array(z.enum(HIDDEN_LOG_NAMES)).max(HIDDEN_LOG_NAMES.length),
+    defaultValue: ALL_HIDDEN_LOG_NAMES,
+    description: 'The kinds of entities whose names docker logs does not show',
   },
   {
     key: 'system.audit_log.retention_days',

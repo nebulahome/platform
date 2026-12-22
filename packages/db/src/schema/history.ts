@@ -1,10 +1,11 @@
 /**
  * The `history` schema: everything that accumulates over time.
  *
- * All five tables are TimescaleDB hypertables and none has a `uuid` primary key, which is the
+ * The tables are TimescaleDB hypertables and none has a `uuid` primary key, which is the
  * deliberate deviation from RULES.md 13 documented in DATABASE.md 16: a surrogate key on a table
  * written thousands of times a minute costs 16 bytes and an index per row to identify something
- * nothing ever looks up by id.
+ * nothing ever looks up by id. The log lines are the exception: their id is what keeps a line read
+ * twice from being stored twice.
  *
  * There are also no foreign keys to `registry.entities`. A hypertable is many chunks, and a
  * foreign key would mean a constraint check per insert plus a lock relationship that makes
@@ -25,6 +26,7 @@ import {
   smallint,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -201,7 +203,7 @@ export const webhookCalls = historySchema.table(
 );
 
 /**
- * Application logs.
+ * Every service's lines, written by `logger`.
  *
  * `level` is the numeric pino level rather than a string: one byte instead of five, and
  * `WHERE level >= 40` is the query the interface actually runs - "show me warnings and worse" -
@@ -212,23 +214,41 @@ export const logs = historySchema.table(
   {
     time: timestamp('time', { withTimezone: true }).notNull(),
 
+    /** Made from the file and the offset the line was read at: read twice, it is stored once. */
+    id: uuid('id').notNull(),
+
     /** A pino level, 10 through 60. */
     level: smallint('level').notNull(),
 
-    service: text('service').notNull(),
-    packageId: text('package_id'),
+    /** `service`, `integration`, `package` or `browser`. */
+    sourceKind: text('source_kind').notNull(),
+
+    /** The service's name, the vendor's id or the package's id. */
+    sourceId: text('source_id').notNull(),
+
+    /** The slug of the device it is about, when it is about one. */
+    instanceId: text('instance_id'),
     message: text('message').notNull(),
     traceId: text('trace_id'),
+
+    /** The same for two lines that are the same problem; null under level 40. */
+    fingerprint: text('fingerprint'),
     context: jsonb('context')
       .notNull()
       .default(sql`'{}'::jsonb`),
   },
   (table) => [
-    index('logs_time_idx').on(table.time.desc()),
-    index('logs_service_time_idx').on(table.service, table.time.desc()),
+    uniqueIndex('logs_time_id_idx').on(table.time.desc(), table.id.desc()),
+    index('logs_source_time_idx').on(table.sourceKind, table.sourceId, table.time.desc()),
+    index('logs_instance_time_idx')
+      .on(table.instanceId, table.time.desc())
+      .where(sql`instance_id IS NOT NULL`),
     index('logs_level_time_idx')
       .on(table.level, table.time.desc())
       .where(sql`level >= 40`),
+    index('logs_fingerprint_time_idx')
+      .on(table.fingerprint, table.time.desc())
+      .where(sql`fingerprint IS NOT NULL`),
     index('logs_trace_id_idx')
       .on(table.traceId, table.time.desc())
       .where(sql`trace_id IS NOT NULL`),
