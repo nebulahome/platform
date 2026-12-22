@@ -136,13 +136,17 @@ export function missingPrivileges(sources: string, role: DatabaseRole): string[]
     const code = readFileSync(`${sources}/${file}`, 'utf8')
       .replaceAll(/\/\*[\s\S]*?\*\//g, '')
       .replaceAll(/^\s*\/\/.*$/gm, '');
-    // `const { icons } = schema.registry`, and from there on `icons` alone.
-    const short = new Map(
-      [...code.matchAll(/const \{([^}]*)\} = schema\.(\w+);/g)].flatMap(
+    // `const { icons } = schema.registry` or `const rules = schema.system.firewallRules`, and from
+    // there on the short name alone.
+    const short = new Map([
+      ...[...code.matchAll(/const \{([^}]*)\} = schema\.(\w+);/g)].flatMap(
         ([, names = '', namespace = '']) =>
           names.split(',').map((name) => [name.trim(), `${namespace}.${name.trim()}`] as const),
       ),
-    );
+      ...[...code.matchAll(/const (\w+) = schema\.(\w+\.\w+);/g)].map(
+        ([, name = '', table = '']) => [name, table] as const,
+      ),
+    ]);
     // What is written is taken out as it is found: a table only ever inserted into is not read.
     let reads = code;
 

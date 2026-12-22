@@ -37,11 +37,15 @@ describe('missingPrivileges', () => {
         await db.select().from(schema.registry.infraredButtons);
         await db.update(schema.system.settings).set({ value });
         await db.delete(users);
+        const rules = schema.system.firewallRules;
+        await db.insert(rules).values(rule);
       `),
     ).toEqual([
       'DELETE auth.users',
+      'INSERT system.firewall_rules',
       'SELECT auth.users',
       'SELECT registry.infrared_buttons',
+      'SELECT system.firewall_rules',
       'UPDATE system.settings',
     ]);
   });
