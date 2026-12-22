@@ -23,7 +23,8 @@ export default {
       { selector: 'Literal[value=/^(Loading|Reading)…$/]', message: WORDS },
       { selector: 'JSXText[value=/^\\s*(Loading|Reading)…\\s*$/]', message: WORDS },
       {
-        selector: "ImportDeclaration[source.value='react'] > ImportSpecifier[imported.name='lazy']",
+        selector:
+          "ImportDeclaration[source.value='react'] > ImportSpecifier[imported.name='lazy'], MemberExpression[object.name='React'][property.name='lazy']",
         message:
           'Code read apart is `loadable` (RULES.md 15.8): a lazy component leaves the old page on screen with nothing to say so, and its fallback stays for 300 ms.',
       },

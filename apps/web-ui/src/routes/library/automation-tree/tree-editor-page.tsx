@@ -235,7 +235,7 @@ function EditorLoader(props: {
       >
         {store === null ? (
           <div className="flex size-full items-center justify-center">
-            {existing.isError ? (
+            {existing.isError && existing.fetchStatus === 'idle' ? (
               <Refusal>{toMessage(existing.error)}</Refusal>
             ) : (
               <Loading size="page" />

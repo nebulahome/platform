@@ -8,7 +8,7 @@
  * Activity. The filters live in the URL and narrow every part.
  */
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useCallback, useMemo, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
@@ -26,6 +26,7 @@ import {
   writeFilters,
   type FirewallFilters,
 } from '@/firewall/page-filters';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 
 import { ActivityCard } from './activity-card';
@@ -48,7 +49,8 @@ const PERIODS: readonly FirewallPeriod[] = ['1h', '24h', '7d', '30d'];
  * @param props - What to show.
  * @param props.overview - The firewall's state, once read.
  * @param props.summary - The period narrowed by the filters, once read.
- * @param props.wait - What stands in the content's place until then: the wait, or why it failed.
+ * @param props.isWaiting - Whether either is on its way for the first time.
+ * @param props.wait - What stands in their place until then: the wait, or why it failed.
  * @param props.all - The whole period: the facets' counts and "of M".
  * @param props.filters - What narrows the page.
  * @param props.onFilters - Changes it.
@@ -60,6 +62,7 @@ const PERIODS: readonly FirewallPeriod[] = ['1h', '24h', '7d', '30d'];
 export function FirewallView(props: {
   readonly overview: FirewallOverview | undefined;
   readonly summary: FirewallSummary | undefined;
+  readonly isWaiting?: boolean;
   readonly wait?: ReactNode;
   readonly all: FirewallSummary | undefined;
   readonly filters: FirewallFilters;
@@ -119,36 +122,43 @@ export function FirewallView(props: {
         <FirewallFilterChips filters={filters} onFilters={onFilters} summary={summary} all={all} />
       )}
 
-      {overview === undefined || summary === undefined ? (
+      {overview === undefined || props.isWaiting === true ? (
         props.wait
       ) : (
         <>
           <FirewallNotices overview={overview} />
-          <FirewallTiles
-            summary={summary}
-            selected={filters.kind}
-            onSelect={(kind) => {
-              onFilters({ kind });
-            }}
-          />
-          <FirewallMap
-            summary={summary}
-            overview={overview}
-            picked={filters.country}
-            onPick={(country) => {
-              onFilters({ country });
-            }}
-          />
-          <TrafficChart
-            summary={summary}
-            hasBytes={overview.netwatch?.hasBytes ?? false}
-            filters={filters}
-            onFilters={onFilters}
-            all={all}
-          />
+          {summary === undefined ? (
+            props.wait
+          ) : (
+            <>
+              <FirewallTiles
+                summary={summary}
+                selected={filters.kind}
+                onSelect={(kind) => {
+                  onFilters({ kind });
+                }}
+              />
+              <FirewallMap
+                summary={summary}
+                overview={overview}
+                picked={filters.country}
+                onPick={(country) => {
+                  onFilters({ country });
+                }}
+              />
+              <TrafficChart
+                summary={summary}
+                hasBytes={overview.netwatch?.hasBytes ?? false}
+                filters={filters}
+                onFilters={onFilters}
+                all={all}
+              />
+            </>
+          )}
+          {/* What happens now is told by the live channel, whatever became of the summary. */}
           <ActivityCard
             filters={filters}
-            whoAddresses={summary.whoAddresses}
+            whoAddresses={summary?.whoAddresses ?? null}
             initial={props.activity}
             now={props.now}
           />
@@ -224,11 +234,19 @@ export function FirewallPage() {
     enabled: isNarrowed,
   });
   const shown = isNarrowed ? narrowed : all;
+  const isReading = isWaiting(status, shown);
+  const [isFirstRead, setFirstRead] = useState(true);
+
+  // Once only: a filter whose summary is still to come does not take away what the rest shows.
+  if (isFirstRead && !isReading) {
+    setFirstRead(false);
+  }
 
   return (
     <FirewallView
       overview={status.data}
       summary={shown.data}
+      isWaiting={isFirstRead && isReading}
       wait={
         <Loaded<unknown> query={status.data === undefined ? status : shown} size="page">
           {() => null}

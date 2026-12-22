@@ -27,7 +27,8 @@ export function keepFailures(client: QueryClient): void {
       return;
     }
 
-    if (event.action.type === 'error') {
+    // One that comes after the page was left is nobody's: opened again, it is a first read.
+    if (event.action.type === 'error' && query.getObserversCount() > 0) {
       failures.set(query, event.action.error as Error);
     }
 

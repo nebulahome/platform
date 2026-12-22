@@ -40,7 +40,8 @@ export function useRemovalPreview(deviceIds: readonly string[] | null) {
     queryFn: async ({ signal }: { signal: AbortSignal }) =>
       previewDeviceRemoval(deviceIds ?? [], signal),
     enabled: deviceIds !== null && deviceIds.length > 0,
-    staleTime: 0,
+    // Asked anew each time: what goes with a device may have changed since the last time.
+    gcTime: 0,
   });
 }
 

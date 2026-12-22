@@ -42,8 +42,8 @@ import {
 } from '@/dashboard/dashboard-layout';
 import { listFormat } from '@/i18n/formatters';
 import { toMessage } from '@/lib/error-message';
-import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
+import { useWasRead } from '@/lib/use-was-read';
 import { AddCardDialog } from '@/routes/dashboard/add-card-dialog';
 import { CardSettings } from '@/routes/dashboard/card-settings';
 import { cardTitle } from '@/routes/dashboard/card-view';
@@ -74,8 +74,11 @@ export function DashboardEditorPage() {
   const dashboard = dashboards.data?.find((candidate) => candidate.id === dashboardId);
   // The same reads the editor makes: begun before them, it would size the cards of unknown entities.
   const house = useDashboardData(dashboard?.layout);
-  const error = dashboards.data === undefined ? dashboards.error : house.error;
-  const isReading = isWaiting(dashboards) || (dashboard !== undefined && house.isPending);
+  // The draft is begun from the layout as the server has it now, not as it was at the last visit.
+  const wasRead = useWasRead(dashboards);
+  const isReading =
+    (!wasRead && dashboards.fetchStatus !== 'idle') || (dashboard !== undefined && house.isPending);
+  const error = wasRead ? house.error : dashboards.error;
 
   if (dashboard === undefined || isReading || error != null) {
     return (

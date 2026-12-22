@@ -87,6 +87,8 @@ export function DeleteCalendarDialog(props: DeleteCalendarDialogProps) {
      * @returns Its automations, links and events.
      */
     queryFn: async ({ signal }: { signal: AbortSignal }) => fetchCalendarUsage(calendar.id, signal),
+    // Asked anew each time: what goes with it may have changed since the last time.
+    gcTime: 0,
   });
   const remove = useMutation({
     /**

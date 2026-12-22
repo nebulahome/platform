@@ -28,6 +28,7 @@ import { AppIcon, Button, DetailHero, Note, Segmented, toast } from '@nebulahome
 import { toMessage } from '@/lib/error-message';
 import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
+import { useWasRead } from '@/lib/use-was-read';
 import { saveJsonFile } from '@/library/library-file';
 import {
   fetchModbusDevices,
@@ -116,6 +117,7 @@ export function ModbusTemplatePage() {
     queryKey: MODBUS_QUERY_KEYS.found,
     queryFn: signalled(fetchModbusFound),
   });
+  const wasRead = useWasRead(templates, !isNew);
   const record = isNew ? undefined : templates.data?.find((each) => each.id === templateId);
   const choices = testChoicesOf(
     isNew ? undefined : templateId,
@@ -124,7 +126,7 @@ export function ModbusTemplatePage() {
     t('brokers.modbus.unknown', 'Unknown device'),
   );
 
-  if (!isNew && templates.isSuccess && record === undefined) {
+  if (!isNew && wasRead && record === undefined) {
     return (
       <DetailFrame isPending={false} error={null} hero={null}>
         <Note tone="danger">
@@ -137,11 +139,11 @@ export function ModbusTemplatePage() {
     );
   }
 
-  if (!isNew && record === undefined) {
+  if (!isNew && (record === undefined || !wasRead)) {
     return (
       <DetailFrame
-        isPending={templates.isPending}
-        error={templates.error}
+        isPending={templates.fetchStatus !== 'idle'}
+        error={templates.fetchStatus === 'idle' ? templates.error : null}
         hero={
           <DetailHero
             back={

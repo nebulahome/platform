@@ -3,10 +3,11 @@
  * turn out untrue (RULES.md 15.8). Each holds back, or refuses, the one answer it used to do
  * without.
  */
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
+import { MODBUS_QUERY_KEYS } from '@/library/modbus-api';
 import { DashboardsManagePage } from '@/routes/dashboard/dashboards-manage-page';
 import { DeleteAliasDialog } from '@/routes/library/aliases/alias-dialogs';
 import { AreasPage } from '@/routes/library/areas-page';
@@ -176,6 +177,23 @@ describe('an editor over a copy the cache still has', () => {
       expect(screen.queryByText('Old copy')).toBeNull();
     },
   );
+});
+
+describe('the template editor over a copy the cache still has', () => {
+  it('waits for the fresh one, which a save may have changed', async () => {
+    const { cache } = renderHeld(<ModbusTemplatePage />, {
+      holds: ['/brokers/modbus/templates'],
+      at: '/brokers/modbus/templates/12',
+      route: '/brokers/modbus/templates/:templateId',
+    });
+
+    act(() => {
+      cache.setQueryData(MODBUS_QUERY_KEYS.templates, [{ id: '12', name: 'Old copy' }]);
+    });
+
+    expect(await screen.findByRole('heading', { name: 'Template' })).toBeTruthy();
+    expect(screen.getByText('Loading…')).toBeTruthy();
+  });
 });
 
 describe('deleting an alias', () => {

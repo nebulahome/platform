@@ -279,8 +279,6 @@ function OpenDashboard(props: OpenDashboardProps) {
         </DetailPlaceholder>
       ) : data.isPending ? (
         <Loading size="page" />
-      ) : data.error != null ? (
-        <DetailPlaceholder isProblem>{toMessage(data.error)}</DetailPlaceholder>
       ) : (
         <DashboardGrid layout={dashboard.layout} data={data} editor={null} />
       )}

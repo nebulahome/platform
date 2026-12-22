@@ -85,6 +85,45 @@ describe('keepFailures', () => {
     expect(await screen.findByText('Here')).toBeTruthy();
   });
 
+  it('forgets a failure that comes after the page was left', async () => {
+    const client = new QueryClient();
+    let refuse: (error: Error) => void = () => undefined;
+
+    keepFailures(client);
+    ask.mockReturnValueOnce(
+      new Promise((resolve, reject) => {
+        refuse = reject;
+      }),
+    );
+    render(
+      <QueryClientProvider client={client}>
+        <Page />
+      </QueryClientProvider>,
+    );
+
+    const button = screen.getByRole('button');
+
+    act(() => {
+      button.click();
+    });
+    await act(async () => {
+      refuse(new Error('Refused'));
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(client.getQueryState(['list'])?.status).toBe('error');
+    });
+
+    ask.mockReturnValue(new Promise(() => undefined));
+    drawn.length = 0;
+    act(() => {
+      button.click();
+    });
+
+    expect(await screen.findByText('waits')).toBeTruthy();
+    expect(drawn).not.toContain('Refused');
+  });
+
   it('waits again on a page that was left', async () => {
     const client = new QueryClient();
 

@@ -139,8 +139,24 @@ describe('loadable', () => {
     render(<Page name="Shelly" />);
 
     expect(reloadForBuild).toHaveBeenCalledOnce();
-    expect(asks).toHaveLength(1);
-    expect(screen.getByRole('status')).toBeTruthy();
+
+    // Whoever chooses to stay is not left waiting.
+    await asks[1]?.arrive();
+    expect(screen.getByText('Page of Shelly')).toBeTruthy();
+  });
+
+  it('reads the app again for its styles though its code came at the second try', async () => {
+    const { Page, asks } = setup();
+
+    // Vite asks for a stylesheet once: the second try has the code, and no word of the styles.
+    void Page.preload();
+    await asks[0]?.fail('Unable to preload CSS for /assets/base-1234.css');
+    void Page.preload();
+    await asks[1]?.arrive();
+    expect(reloadForBuild).not.toHaveBeenCalled();
+
+    render(<Page name="Shelly" />);
+    expect(reloadForBuild).toHaveBeenCalledOnce();
   });
 
   it('throws a failure to open where it is drawn', async () => {

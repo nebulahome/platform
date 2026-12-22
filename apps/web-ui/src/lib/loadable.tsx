@@ -109,8 +109,13 @@ export function loadable<TProps extends object>(
     const [standing, setStanding] = useState<Standing>(() => (Here === null ? 'waiting' : 'here'));
 
     useEffect(() => {
-      // Read ahead without its styles, it would open undressed: the page is read again instead.
-      if (standing !== 'waiting' || (isStyleLost && reloadForBuild())) {
+      // Read ahead without its styles, it would open undressed, its code here or not: the page is
+      // read again for them. The code is read all the same, for whoever chooses to stay.
+      if (isStyleLost) {
+        reloadForBuild();
+      }
+
+      if (standing !== 'waiting') {
         return undefined;
       }
 

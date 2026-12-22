@@ -182,7 +182,7 @@ function SceneLoader(props: { readonly sceneId: string | undefined; readonly edi
       <div className="absolute inset-0 max-sm:[--rail-inset:0px]">
         {store === null ? (
           <div className="flex size-full items-center justify-center">
-            {existing.isError ? (
+            {existing.isError && existing.fetchStatus === 'idle' ? (
               <Refusal>{toMessage(existing.error)}</Refusal>
             ) : (
               <Loading size="page" />

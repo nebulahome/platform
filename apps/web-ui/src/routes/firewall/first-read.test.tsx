@@ -57,6 +57,26 @@ describe('the firewall', () => {
     expect(screen.queryByText('Loading…')).toBeNull();
   });
 
+  it('goes on telling what happens now when the summary could not be read', async () => {
+    renderHeld(<FirewallPage />, { refuses: ['/firewall/summary'], gives: GIVES });
+
+    expect(await screen.findByText(REFUSED)).toBeTruthy();
+
+    const pause = screen.getByRole('button', { name: 'Pause' });
+
+    // The next summary has none before it to stand in, and still takes nothing else away.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Promise<Response>(() => undefined)),
+    );
+    fireEvent.click(screen.getByRole('radio', { name: '7 days' }));
+
+    await waitFor(() => {
+      expect(screen.queryByText(REFUSED)).toBeNull();
+    });
+    expect(screen.getByRole('button', { name: 'Pause' })).toBe(pause);
+  });
+
   it('says that nothing came lately only once the live channel has said so', async () => {
     const follow = vi.spyOn(pageTopics, 'follow');
 

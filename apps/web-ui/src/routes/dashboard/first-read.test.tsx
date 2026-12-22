@@ -2,10 +2,11 @@
  * What a dashboard says before it knows: nothing of what its cards show, above all not that it was
  * removed - and what a guest sees, who may not read the devices at all.
  */
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DASHBOARD_QUERY_KEYS } from '@/dashboard/api';
+import { LIBRARY_QUERY_KEYS } from '@/library/api';
 import { DashboardEditorPage } from '@/routes/dashboard/dashboard-editor-page';
 import { DashboardPage } from '@/routes/dashboard/dashboard-page';
 import { renderHeld, type HeldHouseOptions } from '@/testing/held-house';
@@ -105,6 +106,8 @@ describe('a dashboard before its house is read', () => {
 
     expect(await screen.findByText('You are not allowed to do that')).toBeTruthy();
     expect(screen.queryByText('Entity removed')).toBeNull();
+    // In the place of that card: the one that needs no entity is drawn.
+    expect(screen.getAllByRole('article')).toHaveLength(2);
   });
 
   it('says an entity was removed once it is known', async () => {
@@ -148,5 +151,22 @@ describe('the layout editor', () => {
     expect(await screen.findByRole('heading', { name: 'Layout' })).toBeTruthy();
     expect(screen.getByText('Loading…')).toBeTruthy();
     expect(screen.queryByText('Entity removed')).toBeNull();
+  });
+
+  it('does not begin from the layout of the last visit while the fresh one is read', async () => {
+    const { cache } = renderHeld(<DashboardEditorPage />, {
+      holds: ['/dashboards/manage'],
+      at: `/configuration/dashboards/${DASHBOARD_ID}/edit`,
+      route: '/configuration/dashboards/:dashboardId/edit',
+    });
+
+    act(() => {
+      cache.setQueryData(DASHBOARD_QUERY_KEYS.managed, [DASHBOARD]);
+    });
+    await waitFor(() => {
+      expect(cache.getQueryData(LIBRARY_QUERY_KEYS.entities)).toBeDefined();
+    });
+    expect(screen.getByText('Loading…')).toBeTruthy();
+    expect(screen.queryByRole('article')).toBeNull();
   });
 });
