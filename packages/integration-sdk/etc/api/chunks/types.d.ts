@@ -718,10 +718,37 @@ type EntityView = {
   readonly attributes: JsonObject;
   readonly isAvailable: boolean;
   readonly lastChanged: string;
+  /**
+   * The unit its number is stored in, whatever the unit it is read in: what to compute with.
+   * `useFormatReading` writes it as the house reads it.
+   */
   readonly unitOfMeasurement: string | null;
   readonly deviceClass: string | null;
+  /** The decimals of a number without a class, when its integration says. */
   readonly displayPrecision: number | null;
 };
+/** A reading, written as the interface writes it. */
+type ReadingText = {
+  /** The number, in the viewer's language: "1.5"; a dash for an entity that has said nothing. */
+  readonly figure: string;
+  /** Its unit: "GB"; null when it has none. */
+  readonly unit: string | null;
+  /** Both: "1.5 GB", "62%". */
+  readonly text: string;
+};
+/**
+ * Writes a number of an entity - a numeric sensor's, a thermostat's temperature - as the whole
+ * interface does: in the closest unit of its scale, or in the unit and the decimals its owner
+ * chose, and in the units of the house.
+ *
+ * @param entity - The entity.
+ * @param value - The number, in the entity's own `unitOfMeasurement`; its reading now when left
+ * out.
+ * @param unit - The unit to write it in, to keep the numbers of one chart alike: that of the
+ * largest of them, `format(entity, largest).unit`.
+ * @returns The reading.
+ */
+type FormatReading = (entity: EntityView, value?: number, unit?: string | null) => ReadingText;
 /**
  * One device of the house, live, as a card reads it: what it is, and its entities by their key
  * and index. A device reached more than one way is one device: its entities are those that lead.
@@ -986,6 +1013,7 @@ type UiHooksHost = {
   readonly useEntityPicture: (entityId: EntityId, options?: PictureOptions) => EntityPicture;
   readonly useTranslation: () => Translation;
   readonly useLocale: () => Locale;
+  readonly useFormatReading: () => FormatReading;
   readonly useTheme: () => Theme;
   readonly useThemeColors: () => ThemeColors;
   readonly useViewer: () => Viewer;
@@ -1001,4 +1029,4 @@ type UiHooksHost = {
   readonly useUnsavedGuard: (isDirty: boolean) => void;
 };
 //#endregion
-export { Translation as A, CardSize as B, Telemetry as C, ToastMessage as D, ThemeColors as E, HistorySeries as F, EntityFieldFilter as H, StateHistoryPoint as I, TelemetryPoint as L, UiHooksHost as M, Viewer as N, Toasts as O, ChangeCause as P, TelemetryResolution as R, SendCommand as S, Theme as T, ExtensionSource as U, DeviceFieldFilter as V, EntityId as W, PictureOptions as _, DeviceView as a, PlatformTarget as b, EntityPicture as c, HistoryQuery as d, HistoryWindow as f, OutsideTarget as g, OpenEntityCard as h, AreaView as i, TranslationValues as j, Translate as k, EntityView as l, Locale as m, AreaDraft as n, EntitiesFilter as o, LinkAttributes as p, AreaKind as r, EntityCardView as s, AreaActions as t, History as u, PlatformLinkProps as v, TelemetryQuery as w, PluralEnglish as x, PlatformNavigate as y, CardProps as z };
+export { Toasts as A, TelemetryResolution as B, ReadingText as C, Theme as D, TelemetryQuery as E, Viewer as F, ExtensionSource as G, CardSize as H, ChangeCause as I, EntityId as K, HistorySeries as L, Translation as M, TranslationValues as N, ThemeColors as O, UiHooksHost as P, StateHistoryPoint as R, PluralEnglish as S, Telemetry as T, DeviceFieldFilter as U, CardProps as V, EntityFieldFilter as W, OutsideTarget as _, DeviceView as a, PlatformNavigate as b, EntityPicture as c, History as d, HistoryQuery as f, OpenEntityCard as g, Locale as h, AreaView as i, Translate as j, ToastMessage as k, EntityView as l, LinkAttributes as m, AreaDraft as n, EntitiesFilter as o, HistoryWindow as p, AreaKind as r, EntityCardView as s, AreaActions as t, FormatReading as u, PictureOptions as v, SendCommand as w, PlatformTarget as x, PlatformLinkProps as y, TelemetryPoint as z };

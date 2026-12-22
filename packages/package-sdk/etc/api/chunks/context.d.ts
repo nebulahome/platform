@@ -1,4 +1,4 @@
-import { F as TelemetryPoint, I as TelemetryResolution, L as JsonObject, N as HistorySeries, P as StateHistoryPoint, Y as CapabilityName, Z as CapabilityState, ht as EntityId, mt as EntityDomain, nt as EntityStateClass, ot as ReportedCapabilityState, q as CapabilityCommand, tt as DeclaredCapabilities, z as JsonValue } from "./types.js";
+import { $ as CapabilityState, F as HistorySeries, I as StateHistoryPoint, L as TelemetryPoint, R as TelemetryResolution, V as JsonValue, Y as CapabilityCommand, Z as CapabilityName, _t as EntityId, ct as ReportedCapabilityState, gt as EntityDomain, it as EntityStateClass, rt as DeclaredCapabilities, z as JsonObject } from "./types.js";
 import { c as EntityTypeDefinition, i as ArgsOf, l as ValuesOf, n as SettingsOf, s as CommandsOf, t as SettingsDefinition } from "./settings.js";
 //#region src/schema.d.ts
 /**
@@ -95,7 +95,16 @@ type CapabilityEntityInput = {
   readonly deviceClass?: string;
   /** How its numbers add up; the class's own when not said. */
   readonly stateClass?: EntityStateClass;
+  /** How many decimals a number without a class is shown with. */
   readonly displayPrecision?: number;
+  /**
+   * How its number is shown, where its class's usual unit or decimals would mislead:
+   * `{ unit: 'V', decimals: 3 }` for a battery cell. The owner can still change it.
+   */
+  readonly display?: {
+    readonly unit?: string;
+    readonly decimals?: number;
+  };
 };
 /** One entity of one of the package's own entity types, as `devices.sync` takes it. */
 type CustomEntityInput = {

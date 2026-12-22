@@ -767,10 +767,37 @@ type EntityView = {
   readonly attributes: JsonObject;
   readonly isAvailable: boolean;
   readonly lastChanged: string;
+  /**
+   * The unit its number is stored in, whatever the unit it is read in: what to compute with.
+   * `useFormatReading` writes it as the house reads it.
+   */
   readonly unitOfMeasurement: string | null;
   readonly deviceClass: string | null;
+  /** The decimals of a number without a class, when its integration says. */
   readonly displayPrecision: number | null;
 };
+/** A reading, written as the interface writes it. */
+type ReadingText = {
+  /** The number, in the viewer's language: "1.5"; a dash for an entity that has said nothing. */
+  readonly figure: string;
+  /** Its unit: "GB"; null when it has none. */
+  readonly unit: string | null;
+  /** Both: "1.5 GB", "62%". */
+  readonly text: string;
+};
+/**
+ * Writes a number of an entity - a numeric sensor's, a thermostat's temperature - as the whole
+ * interface does: in the closest unit of its scale, or in the unit and the decimals its owner
+ * chose, and in the units of the house.
+ *
+ * @param entity - The entity.
+ * @param value - The number, in the entity's own `unitOfMeasurement`; its reading now when left
+ * out.
+ * @param unit - The unit to write it in, to keep the numbers of one chart alike: that of the
+ * largest of them, `format(entity, largest).unit`.
+ * @returns The reading.
+ */
+type FormatReading = (entity: EntityView, value?: number, unit?: string | null) => ReadingText;
 /**
  * One device of the house, live, as a card reads it: what it is, and its entities by their key
  * and index. A device reached more than one way is one device: its entities are those that lead.
@@ -1035,6 +1062,7 @@ type UiHooksHost = {
   readonly useEntityPicture: (entityId: EntityId, options?: PictureOptions) => EntityPicture;
   readonly useTranslation: () => Translation;
   readonly useLocale: () => Locale;
+  readonly useFormatReading: () => FormatReading;
   readonly useTheme: () => Theme;
   readonly useThemeColors: () => ThemeColors;
   readonly useViewer: () => Viewer;
@@ -1050,4 +1078,4 @@ type UiHooksHost = {
   readonly useUnsavedGuard: (isDirty: boolean) => void;
 };
 //#endregion
-export { CommandableCapability as $, UiHooksHost as A, CardProps as B, Theme as C, Translate as D, Toasts as E, TelemetryPoint as F, CalendarColor as G, DeviceFieldFilter as H, TelemetryResolution as I, CapabilityCommands as J, CalendarEventSummary as K, JsonObject as L, ChangeCause as M, HistorySeries as N, Translation as O, StateHistoryPoint as P, CapabilityStates as Q, JsonPrimitive as R, TelemetryQuery as S, ToastMessage as T, EntityFieldFilter as U, CardSize as V, ExtensionSource as W, CapabilityParams as X, CapabilityName as Y, CapabilityState as Z, PictureOptions as _, isEntityId as _t, DeviceView as a, PlaybackState as at, SendCommand as b, EntityPicture as c, SelectOption as ct, HistoryQuery as d, VacuumActivity as dt, CustomValue as et, HistoryWindow as f, VacuumRoom as ft, OutsideTarget as g, ParsedEntityId as gt, OpenEntityCard as h, EntityId as ht, AreaView as i, LawnMowerActivity as it, Viewer as j, TranslationValues as k, EntityView as l, ThermostatAction as lt, Locale as m, EntityDomain as mt, AreaDraft as n, EntityStateClass as nt, EntitiesFilter as o, ReportedCapabilityState as ot, LinkAttributes as p, ENTITY_DOMAINS as pt, CapabilityCommand as q, AreaKind as r, ImageContentType as rt, EntityCardView as s, ReportedStates as st, AreaActions as t, DeclaredCapabilities as tt, History as u, ThermostatMode as ut, PlatformTarget as v, parseEntityId as vt, ThemeColors as w, Telemetry as x, PluralEnglish as y, JsonValue as z };
+export { CapabilityState as $, Translation as A, JsonPrimitive as B, Telemetry as C, ToastMessage as D, ThemeColors as E, HistorySeries as F, EntityFieldFilter as G, CardProps as H, StateHistoryPoint as I, CalendarEventSummary as J, ExtensionSource as K, TelemetryPoint as L, UiHooksHost as M, Viewer as N, Toasts as O, ChangeCause as P, CapabilityParams as Q, TelemetryResolution as R, SendCommand as S, Theme as T, CardSize as U, JsonValue as V, DeviceFieldFilter as W, CapabilityCommands as X, CapabilityCommand as Y, CapabilityName as Z, OutsideTarget as _, EntityId as _t, DeviceView as a, ImageContentType as at, PluralEnglish as b, parseEntityId as bt, EntityPicture as c, ReportedCapabilityState as ct, History as d, ThermostatAction as dt, CapabilityStates as et, HistoryQuery as f, ThermostatMode as ft, OpenEntityCard as g, EntityDomain as gt, Locale as h, ENTITY_DOMAINS as ht, AreaView as i, EntityStateClass as it, TranslationValues as j, Translate as k, EntityView as l, ReportedStates as lt, LinkAttributes as m, VacuumRoom as mt, AreaDraft as n, CustomValue as nt, EntitiesFilter as o, LawnMowerActivity as ot, HistoryWindow as p, VacuumActivity as pt, CalendarColor as q, AreaKind as r, DeclaredCapabilities as rt, EntityCardView as s, PlaybackState as st, AreaActions as t, CommandableCapability as tt, FormatReading as u, SelectOption as ut, PictureOptions as v, ParsedEntityId as vt, TelemetryQuery as w, ReadingText as x, PlatformTarget as y, isEntityId as yt, JsonObject as z };

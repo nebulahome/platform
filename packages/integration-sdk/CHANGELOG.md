@@ -3,6 +3,21 @@
 The SDK's version is the version of the integration contract the platform implements: a minor
 version adds to the contract, a major one breaks it, and a patch leaves it as it is.
 
+## 2.2.0
+
+All of it is optional: a bundle built before loads as it is. One that uses it needs a platform that
+has 2.2.0, and says so in its manifest (`"sdk": "^2.2.0"`).
+
+- **`display` on an entity:** `{ unit?, decimals? }` has its number shown that way, where the usual unit
+  or decimals of its class would mislead: `{ unit: 'V', decimals: 3 }` for a battery cell. The unit is
+  any of the class that converts. The owner can still choose another, in the settings of the entity.
+- **`displayPrecision`** counts only for a number without a class: the platform has the decimals of
+  every class, so the same quantity reads the same whoever reports it. Use `display` to insist.
+- **`useFormatReading()`** in `/ui` (interface contract 2.2): writes a reading as the whole interface
+  does - `format(entity).text` is `1.5 GB` - in the closest unit, or what its owner chose, and in the
+  units of the house. `EntityView.unitOfMeasurement` stays the stored unit, to compute with.
+- **Fixed:** `EntityView.displayPrecision` was always null.
+
 ## 2.1.0
 
 All of it is optional: a bundle built before loads as it is. One that uses it needs a platform that

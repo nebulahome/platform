@@ -53,10 +53,46 @@ export type EntityView = {
   readonly attributes: JsonObject;
   readonly isAvailable: boolean;
   readonly lastChanged: string;
+  /**
+   * The unit its number is stored in, whatever the unit it is read in: what to compute with.
+   * `useFormatReading` writes it as the house reads it.
+   */
   readonly unitOfMeasurement: string | null;
   readonly deviceClass: string | null;
+
+  /** The decimals of a number without a class, when its integration says. */
   readonly displayPrecision: number | null;
 };
+
+/** A reading, written as the interface writes it. */
+export type ReadingText = {
+  /** The number, in the viewer's language: "1.5"; a dash for an entity that has said nothing. */
+  readonly figure: string;
+
+  /** Its unit: "GB"; null when it has none. */
+  readonly unit: string | null;
+
+  /** Both: "1.5 GB", "62%". */
+  readonly text: string;
+};
+
+/**
+ * Writes a number of an entity - a numeric sensor's, a thermostat's temperature - as the whole
+ * interface does: in the closest unit of its scale, or in the unit and the decimals its owner
+ * chose, and in the units of the house.
+ *
+ * @param entity - The entity.
+ * @param value - The number, in the entity's own `unitOfMeasurement`; its reading now when left
+ * out.
+ * @param unit - The unit to write it in, to keep the numbers of one chart alike: that of the
+ * largest of them, `format(entity, largest).unit`.
+ * @returns The reading.
+ */
+export type FormatReading = (
+  entity: EntityView,
+  value?: number,
+  unit?: string | null,
+) => ReadingText;
 
 /**
  * One device of the house, live, as a card reads it: what it is, and its entities by their key
@@ -374,6 +410,7 @@ export type UiHooksHost = {
   readonly useEntityPicture: (entityId: EntityId, options?: PictureOptions) => EntityPicture;
   readonly useTranslation: () => Translation;
   readonly useLocale: () => Locale;
+  readonly useFormatReading: () => FormatReading;
   readonly useTheme: () => Theme;
   readonly useThemeColors: () => ThemeColors;
   readonly useViewer: () => Viewer;

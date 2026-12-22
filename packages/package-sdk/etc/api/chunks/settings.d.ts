@@ -1,4 +1,4 @@
-import { H as DeviceFieldFilter, U as EntityFieldFilter } from "./types.js";
+import { G as EntityFieldFilter, W as DeviceFieldFilter } from "./types.js";
 //#region src/fields.d.ts
 /** A condition on an earlier field of the same form: asked only while it holds one of these. */
 type ShownWhen = {

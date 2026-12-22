@@ -46,6 +46,7 @@ import type {
   EntitiesFilter,
   EntityPicture,
   EntityView,
+  FormatReading,
   FloatingProps,
   LiveOptions,
   LiveState,
@@ -105,6 +106,8 @@ import { signalled } from '@/lib/signalled';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { commandEntity, fetchDevices, fetchEntities, LIBRARY_QUERY_KEYS } from '@/library/api';
+import { NO_READING } from '@/library/entity-reading';
+import { formatReading, type ReadingEntity } from '@/library/reading-format';
 import { useLive, type LiveReading } from '@/live/live-store';
 import { newPageId, packageLive } from '@/live/package-live';
 import { usePreferences } from '@/settings/preferences';
@@ -240,7 +243,6 @@ export function viewOf(
   devices?: ReadonlyMap<string, string>,
 ): EntityView {
   const lastChanged = reading?.changedAt ?? entity.lastChanged ?? entity.lastUpdated;
-  const precision = entity.attributes['display_precision'];
 
   return {
     entityId: entity.entityId,
@@ -260,7 +262,7 @@ export function viewOf(
     lastChanged: lastChanged === null ? '' : new Date(lastChanged).toISOString(),
     unitOfMeasurement: entity.unitOfMeasurement,
     deviceClass: entity.deviceClass,
-    displayPrecision: typeof precision === 'number' ? precision : null,
+    displayPrecision: entity.displayPrecision ?? null,
   };
 }
 
@@ -735,6 +737,49 @@ function useLocale(): Locale {
   };
 }
 
+/** A thermostat's numbers, whatever its row says: temperatures, kept in °C. */
+const THERMOSTAT: ReadingEntity = { deviceClass: 'temperature', unitOfMeasurement: '°C' };
+
+/**
+ * Writes the readings of entities as the interface does.
+ *
+ * What an entity's owner chose is looked up here rather than put on the SDK's view of it: an
+ * extension computes with the stored unit, and never has to know how the number is read.
+ *
+ * @returns The writer.
+ */
+function useFormatReading(): FormatReading {
+  const entities = useQuery({
+    queryKey: LIBRARY_QUERY_KEYS.entities,
+    queryFn: signalled(fetchEntities),
+  }).data;
+
+  // Drawn again when the house changes its units: the writer reads them itself.
+  useSession((state) => state.user?.houseUnits);
+
+  return useMemo(() => {
+    const byId = new Map((entities ?? []).map((entity) => [String(entity.entityId), entity]));
+
+    return (entity, value, unit) => {
+      const { sensor_numeric: sensor, thermostat, number: setting } = entity.state;
+      const number =
+        value ?? sensor?.value ?? thermostat?.currentTemperature ?? setting?.value ?? undefined;
+
+      if (number === undefined) {
+        return { figure: NO_READING, unit: null, text: NO_READING };
+      }
+
+      return formatReading(
+        number,
+        entity.capabilities.thermostat === undefined
+          ? (byId.get(entity.entityId) ?? entity)
+          : THERMOSTAT,
+        unit,
+      );
+    };
+  }, [entities]);
+}
+
 /**
  * The package's strings, in the viewer's language: its namespace of the interface's catalogues,
  * which its loader filled from the package's `locales/`.
@@ -1053,6 +1098,7 @@ export const UI_HOOKS_HOST = {
   useEntityPicture,
   useTranslation: useExtensionStrings,
   useLocale,
+  useFormatReading,
   useTheme,
   useThemeColors,
   useViewer,

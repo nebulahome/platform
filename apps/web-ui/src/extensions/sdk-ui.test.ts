@@ -246,3 +246,75 @@ describe('declaredSettingsOf', () => {
     expect(declaredSettingsOf(undefined)).toEqual({});
   });
 });
+
+describe('useFormatReading', () => {
+  it('writes a reading as the interface does, with what its owner chose', async () => {
+    const reading = {
+      capabilities: [{ capability: 'sensor_numeric' as const, params: {} }],
+      deviceClass: 'power',
+      unitOfMeasurement: 'W',
+      state: { sensor_numeric: { value: 1234 } },
+    };
+    const meter = anEntity({ ...reading, entityId: 'sensor.meter', displayPrecision: 0 });
+    const plug = anEntity({
+      ...reading,
+      entityId: 'sensor.plug',
+      displayUnit: 'W',
+      displayDecimals: 1,
+    });
+    const heating = anEntity({
+      entityId: 'climate.hall',
+      capabilities: [{ capability: 'thermostat', params: {} }],
+      state: { thermostat: { currentTemperature: 20, targetTemperature: 21, mode: 'heat' } },
+    });
+    const silent = anEntity({ ...reading, entityId: 'sensor.silent', state: null });
+    const queryClient = new QueryClient();
+
+    vi.mocked(fetchEntities).mockResolvedValue([meter, plug, heating, silent]);
+    vi.mocked(fetchDevices).mockResolvedValue([]);
+    useLive.getState().reset();
+
+    const { result } = renderHook(
+      () => ({
+        entities: [
+          UI_HOOKS_HOST.useEntity(meter.entityId),
+          UI_HOOKS_HOST.useEntity(plug.entityId),
+          UI_HOOKS_HOST.useEntity(heating.entityId),
+          UI_HOOKS_HOST.useEntity(silent.entityId),
+        ].filter((entity) => entity !== undefined),
+        format: UI_HOOKS_HOST.useFormatReading(),
+      }),
+      {
+        wrapper: ({ children }) =>
+          createElement(QueryClientProvider, { client: queryClient }, children),
+      },
+    );
+
+    await waitFor(() => {
+      expect(result.current.entities).toHaveLength(4);
+    });
+
+    const { entities, format } = result.current;
+
+    expect(entities.map((entity) => format(entity).text)).toEqual([
+      '1.2 kW',
+      '1,234.0 W',
+      '20.0 °C',
+      '—',
+    ]);
+
+    // A target, a peak, and the numbers of a chart in the unit of its largest.
+    const [first, , thermostat] = entities;
+
+    if (first === undefined || thermostat === undefined) {
+      throw new Error('The house was not read');
+    }
+
+    expect(format(thermostat, 21).text).toBe('21.0 °C');
+    expect(format(first, 300).text).toBe('300 W');
+    expect(format(first, 300, format(first, 3000).unit).text).toBe('0.3 kW');
+
+    // What an extension computes with stays as it is stored.
+    expect([first.unitOfMeasurement, first.displayPrecision]).toEqual(['W', 0]);
+  });
+});

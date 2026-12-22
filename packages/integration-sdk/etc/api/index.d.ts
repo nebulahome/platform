@@ -934,8 +934,8 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   use: z.ZodOptional<z.ZodEnum<{
     latitude: "latitude";
     longitude: "longitude";
-    username: "username";
     password: "password";
+    username: "username";
     host: "host";
     port: "port";
     token: "token";
@@ -963,8 +963,8 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   use: z.ZodOptional<z.ZodEnum<{
     latitude: "latitude";
     longitude: "longitude";
-    username: "username";
     password: "password";
+    username: "username";
     host: "host";
     port: "port";
     token: "token";
@@ -995,8 +995,8 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   use: z.ZodOptional<z.ZodEnum<{
     latitude: "latitude";
     longitude: "longitude";
-    username: "username";
     password: "password";
+    username: "username";
     host: "host";
     port: "port";
     token: "token";
@@ -1021,8 +1021,8 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   use: z.ZodOptional<z.ZodEnum<{
     latitude: "latitude";
     longitude: "longitude";
-    username: "username";
     password: "password";
+    username: "username";
     host: "host";
     port: "port";
     token: "token";
@@ -1051,8 +1051,8 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   use: z.ZodOptional<z.ZodEnum<{
     latitude: "latitude";
     longitude: "longitude";
-    username: "username";
     password: "password";
+    username: "username";
     host: "host";
     port: "port";
     token: "token";
@@ -1081,8 +1081,8 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   use: z.ZodOptional<z.ZodEnum<{
     latitude: "latitude";
     longitude: "longitude";
-    username: "username";
     password: "password";
+    username: "username";
     host: "host";
     port: "port";
     token: "token";
@@ -1132,8 +1132,8 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   use: z.ZodOptional<z.ZodEnum<{
     latitude: "latitude";
     longitude: "longitude";
-    username: "username";
     password: "password";
+    username: "username";
     host: "host";
     port: "port";
     token: "token";
@@ -1160,8 +1160,8 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   use: z.ZodOptional<z.ZodEnum<{
     latitude: "latitude";
     longitude: "longitude";
-    username: "username";
     password: "password";
+    username: "username";
     host: "host";
     port: "port";
     token: "token";
@@ -1186,8 +1186,8 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   use: z.ZodOptional<z.ZodEnum<{
     latitude: "latitude";
     longitude: "longitude";
-    username: "username";
     password: "password";
+    username: "username";
     host: "host";
     port: "port";
     token: "token";
@@ -1364,6 +1364,18 @@ export declare const BLUETOOTH_GATT_OPS: {
   /** Writes a request and answers what the device notifies back. */
   readonly exchange: "gatt.exchange";
 };
+//#endregion
+//#region ../contracts/dist/sensor-classes.d.ts
+/**
+ * How an integration or a package has its entity's number shown, where the class's own way would
+ * mislead: a battery cell's volts to the thousandth. The owner can still change it.
+ */
+declare const entityDisplaySchema: z.ZodObject<{
+  unit: z.ZodOptional<z.ZodString>;
+  decimals: z.ZodOptional<z.ZodInt>;
+}, z.core.$strict>;
+/** How an integration or a package has its entity's number shown. */
+type EntityDisplay = z.output<typeof entityDisplaySchema>;
 declare namespace infrared_codes_d_exports {
   export { BROADLINK_TICK_US, DEFAULT_IR_CARRIER_HZ, FlipperIrCode, FlipperIrFile, InfraredImportProblem, decodeBroadlink, decodeInfraredProtocol, decodePronto, decodeRawTimings, encodeBroadlink, encodeInfraredProtocol, encodePronto, encodeRawTimings, parseFlipperIr, withInfraredProtocol };
 }
@@ -1715,6 +1727,8 @@ type EntityDescriptor = {
   readonly deviceClass?: string;
   readonly stateClass?: EntityStateClass;
   readonly displayPrecision?: number;
+  /** How its number is shown, where its class's usual unit or decimals would mislead. */
+  readonly display?: EntityDisplay;
   /** What links it to the same reading reached another way. */
   readonly link?: EntityLinkHint;
   /**
