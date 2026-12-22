@@ -11,6 +11,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { vi } from 'vitest';
 
 import { useSession } from '@/auth/session-store';
+import { keepFailures } from '@/lib/keep-failures';
 import { aDevice, aTag, anArea, anEntity, aVendor } from '@/testing/fixtures';
 
 /** The id of the house's one device. */
@@ -48,6 +49,9 @@ export type HeldHouseOptions = {
   /** What is refused, as it is to a role that may not read it. */
   readonly refuses?: readonly string[];
 
+  /** The permissions the person does not have, for what the pages ask themselves. */
+  readonly without?: readonly string[];
+
   /** Whole answers in place of the house's own, or beside them. */
   readonly gives?: Readonly<Record<string, unknown>>;
 
@@ -67,9 +71,11 @@ export function renderHeld(
   page: ReactNode,
   options: HeldHouseOptions = {},
 ): RenderResult & { readonly cache: QueryClient } {
-  const { holds = [], refuses = [], gives = {}, at = '/', route = '*' } = options;
+  const { holds = [], refuses = [], without = [], gives = {}, at = '/', route = '*' } = options;
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const answers = { ...ANSWERS, ...gives };
+
+  keepFailures(cache);
 
   vi.stubGlobal(
     'fetch',
@@ -103,11 +109,12 @@ export function renderHeld(
     accessToken: 'pretend',
 
     /**
-     * Lets everything be tried: what is refused is refused by the house.
+     * Whether the person has a permission.
      *
-     * @returns True.
+     * @param key - Which.
+     * @returns True, but for those the test took away.
      */
-    can: () => true,
+    can: (key) => !without.includes(key),
   });
 
   return {
