@@ -12,6 +12,7 @@
  * pnpm db:migrate
  * ```
  */
+import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 
 import { eq, inArray } from 'drizzle-orm';
@@ -22,9 +23,11 @@ import {
   busSubjects,
   CORE_REMOVE_ALIAS_METHOD,
   CORE_SERVICE,
+  CORE_SET_ALIAS_VALUE_METHOD,
   CORE_SYNC_ALIAS_METHOD,
   parseEntityId,
   removeAliasReplySchema,
+  setAliasValueReplySchema,
   syncAliasReplySchema,
   type EntityId,
 } from '@nebulahome/contracts';
@@ -101,6 +104,7 @@ function silent(): PlatformLogger {
  * @param fields - What it behaves as, its parts, and what it reads.
  * @param fields.behavesAs - Its type.
  * @param fields.parts - Its parts.
+ * @param fields.values - What its Stored parts hold.
  * @param fields.reads - The entity ids it reads.
  * @param fields.capabilities - The capabilities it declares, with their params.
  * @param fields.code - Its code, when a part comes from code.
@@ -112,6 +116,7 @@ async function writeAlias(
   fields: {
     readonly behavesAs: string;
     readonly parts: Record<string, unknown>;
+    readonly values?: Record<string, unknown>;
     readonly reads?: readonly string[];
     readonly capabilities: Record<string, Record<string, unknown>>;
     readonly code?: string;
@@ -133,6 +138,7 @@ async function writeAlias(
       entityId: entity.id,
       behavesAs: fields.behavesAs,
       parts: fields.parts,
+      storedValues: fields.values ?? {},
       ...(fields.code === undefined ? {} : { code: fields.code }),
       ...(fields.memory === undefined ? {} : { memory: fields.memory }),
     })
@@ -245,6 +251,12 @@ beforeAll(async () => {
         finishedAt: now,
       });
     },
+    /**
+     * Says every condition holds.
+     *
+     * @returns That they do.
+     */
+    checkConditions: () => ({ value: true, steps: [] }),
   });
 
   caller = new BusClient({
@@ -285,7 +297,8 @@ describe('taking in an alias the API wrote', () => {
   it('routes to a stored switch and gives it its stored state, with no restart', async () => {
     await writeAlias(helper, {
       behavesAs: 'switch',
-      parts: { on: { from: 'stored', value: false } },
+      parts: { on: { from: 'stored' } },
+      values: { on: false },
       capabilities: { on_off: { isAssumed: false } },
     });
 
@@ -317,6 +330,54 @@ describe('taking in an alias the API wrote', () => {
 
     expect(await sync(doubled)).toBe(true);
     expect(registry.get(doubled)?.state).toEqual({ sensor_numeric: { value: 1 } });
+  });
+
+  it('keeps what a command and a person put in it, each beside the other, and reads it back', async () => {
+    const dial = parseEntityId(`alias.dial_${suffix}`);
+
+    await writeAlias(dial, {
+      behavesAs: 'thermostat',
+      parts: {
+        target_temperature: { from: 'stored', min: 5, max: 30 },
+        mode: { from: 'stored' },
+        action: { from: 'stored' },
+      },
+      values: { target_temperature: 19, mode: 'heat' },
+      capabilities: {
+        thermostat: { supportedModes: ['off', 'heat'], minTemperature: 5, maxTemperature: 30 },
+      },
+    });
+    expect(await sync(dial)).toBe(true);
+
+    // One a command sets, one that no command does.
+    await engine.applyCommand(
+      dial,
+      'thermostat',
+      { command: 'set_target', temperature: 22 },
+      { type: 'user' },
+      () => Promise.reject(new Error('Nothing is forwarded')),
+    );
+    await caller.request(
+      busSubjects.service(CORE_SERVICE, CORE_SET_ALIAS_VALUE_METHOD),
+      { entityId: dial, part: 'action', value: 'heating', userId: randomUUID() },
+      setAliasValueReplySchema,
+    );
+
+    // Read back at once: what was still being written is waited for.
+    expect(await sync(dial)).toBe(true);
+    expect(registry.get(dial)?.state.thermostat).toMatchObject({
+      targetTemperature: 22,
+      mode: 'heat',
+      action: 'heating',
+    });
+
+    const [row] = await database.db
+      .select({ values: schema.registry.aliases.storedValues })
+      .from(schema.registry.aliases)
+      .where(eq(schema.registry.aliases.id, catalog.getByEntity(dial)?.id ?? ''));
+
+    expect(row?.values).toEqual({ target_temperature: 22, mode: 'heat', action: 'heating' });
+    expect(await remove(dial)).toBe(dial);
   });
 
   it('says so, and holds nothing, when the rows are already gone', async () => {

@@ -375,6 +375,14 @@ export class CoreService {
       runActions: async (request) => this.#automationEngine?.runActions(request),
 
       /**
+       * Checks the conditions of an alias's action, looked up late for the same reason.
+       *
+       * @param nodes - The conditions.
+       * @returns What they came to, or undefined before the automation engine is there.
+       */
+      checkConditions: (nodes) => this.#automationEngine?.checkConditions(nodes),
+
+      /**
        * The fields of a package entity type, for a custom alias.
        *
        * @param packageId - The package.

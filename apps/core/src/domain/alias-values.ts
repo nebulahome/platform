@@ -11,14 +11,18 @@ import {
   aliasValueProblem,
   CAPABILITY_DEFINITIONS,
   ValidationError,
+  type AliasBinding,
   type AliasPartConfig,
   type AliasPartDef,
   type AliasParts,
   type AliasRule,
   type CapabilityName,
   type CapabilityState,
+  type EntityId,
   type JsonObject,
 } from '@nebulahome/contracts';
+
+import type { EntityRegistry } from './entity-registry.js';
 
 /** A part's value while it is worked out. */
 export type PartValue =
@@ -61,6 +65,34 @@ export function stateField(state: CapabilityState | undefined, field: string): u
   }
 
   return undefined;
+}
+
+/**
+ * The value a formula name binds to: an entity's reading, or one of its fields.
+ *
+ * @param registry - The live states.
+ * @param name - An entity id (`sensor.x`), or an entity id and a field (`climate.x.mode`).
+ * @param keepsLast - Whether an entity that does not answer gives the last thing it said.
+ * @returns The scalar, or null when there is none now.
+ */
+export function bindReading(
+  registry: Pick<EntityRegistry, 'get'>,
+  name: string,
+  keepsLast = false,
+): AliasBinding {
+  const [domain, object, field] = name.split('.');
+  const source = registry.get(`${domain ?? ''}.${object ?? ''}` as EntityId);
+
+  if (source === undefined || (!source.isAvailable && !keepsLast)) {
+    return null;
+  }
+
+  const value =
+    field === undefined ? aliasScalarFromState(source.state) : stateField(source.state, field);
+
+  return typeof value === 'number' || typeof value === 'boolean' || typeof value === 'string'
+    ? value
+    : null;
 }
 
 /**

@@ -11,11 +11,15 @@ import {
   busSubjects,
   CORE_REMOVE_ALIAS_METHOD,
   CORE_SERVICE,
+  CORE_SET_ALIAS_VALUE_METHOD,
   CORE_SYNC_ALIAS_METHOD,
   removeAliasRequestSchema,
+  setAliasValueRequestSchema,
   syncAliasRequestSchema,
   type RemoveAliasReply,
   type RemoveAliasRequest,
+  type SetAliasValueReply,
+  type SetAliasValueRequest,
   type SyncAliasReply,
   type SyncAliasRequest,
 } from '@nebulahome/contracts';
@@ -35,7 +39,7 @@ export type AliasServiceOptions = {
 };
 
 /**
- * Serves the subjects the API syncs and removes aliases on.
+ * Serves the subjects the API syncs, sets and removes aliases on.
  *
  * @param options - The bus client, the engine and the logger.
  * @returns The subscriptions, to unsubscribe on shutdown.
@@ -58,6 +62,25 @@ export function startAliasService(options: AliasServiceOptions): BusSubscription
         options.logger.info({ entityId: request.entityId, isLoaded }, 'Synced an alias');
 
         return { isLoaded };
+      },
+    ),
+    options.client.serve(
+      busSubjects.service(CORE_SERVICE, CORE_SET_ALIAS_VALUE_METHOD),
+      setAliasValueRequestSchema,
+
+      /**
+       * Puts a value in one Stored part.
+       *
+       * @param request - The alias, the part, its value and who asked.
+       * @returns The value it holds now.
+       */
+      async (request: SetAliasValueRequest): Promise<SetAliasValueReply> => {
+        await options.engine.setValue(request.entityId, request.part, request.value, {
+          type: 'user',
+          id: request.userId,
+        });
+
+        return { value: request.value };
       },
     ),
     options.client.serve(

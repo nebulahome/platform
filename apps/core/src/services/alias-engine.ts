@@ -4,11 +4,14 @@
  * An alias is made of parts; each part takes its value from a source - stored here, read from an
  * entity, combined from several, a formula, or a function of the alias's code. The engine works
  * every part out, puts the capability states together, and writes them through ingest like any
- * other entity's (ARCHITECTURE.md §6.3). A command to an alias goes to the parts it touches: a
- * stored part takes the new value here, an entity part has the command forwarded to its entity,
- * and a formula or code part refuses it, since nothing can set what is worked out - unless the part
- * has an action for that command: then only the action runs (a stored part still keeps the value).
- * A part's actions also run when its value changes ({@link AliasActions}).
+ * other entity's (ARCHITECTURE.md §6.3).
+ *
+ * **A command goes to every part it touches.** A stored part keeps the new value here, an entity
+ * part has the command sent on to its entities, and the actions the part has for that command run
+ * as well ({@link AliasActions}). One of those actions may stand in the command's place: it is then
+ * kept from the entities. A formula or code part has nothing to set, so it takes a command only
+ * through an action. The command is refused when no part it touches can take it. The parts' actions
+ * also run when their values change.
  *
  * **An alias changes while `core` runs.** The API writes an alias's rows and then asks the
  * engine to take them in ({@link AliasEngine.sync}); removing one goes through the engine
@@ -23,7 +26,7 @@ import { eq } from 'drizzle-orm';
 import {
   aliasCapabilities,
   aliasExpressionNames,
-  aliasScalarFromState,
+  aliasValueProblem,
   busSubjects,
   evaluateAliasExpression,
   ValidationError,
@@ -48,26 +51,27 @@ import { aliasDescendants } from '../domain/alias-graph.js';
 import {
   applyCapabilityCommand,
   assembleState,
+  bindReading,
   combine,
   fitPart,
   partsTouchedBy,
   readPart,
-  stateField,
   type PartValue,
 } from '../domain/alias-values.js';
 import { validateCommand } from '../domain/command-validation.js';
 import type { EntityDirectory, EntityRecord } from '../domain/entity-directory.js';
 import type { EntityRegistry } from '../domain/entity-registry.js';
+import { sendToMembers } from '../domain/fan-out.js';
 import {
   eraseAlias,
   loadAlias,
   loadAliases,
-  storePartValues,
+  storeValues,
   type CustomFieldsLookup,
 } from '../persistence/alias-loader.js';
 import { loadEntityRecord } from '../persistence/registry-loader.js';
 
-import { AliasActions, type RunActions } from './alias-actions.js';
+import { AliasActions, type CheckConditions, type RunActions } from './alias-actions.js';
 import { ingestReport, type StateIngestOptions } from './state-ingest.js';
 
 /** What runs an alias's code parts (`alias-code-runtime.ts`). */
@@ -123,6 +127,9 @@ export type AliasEngineOptions = {
 
   /** Runs the steps of a part's actions; without it the actions do nothing. */
   readonly runActions?: RunActions;
+
+  /** Checks the conditions of those actions. */
+  readonly checkConditions?: CheckConditions;
 };
 
 /** Sends a command on to another entity, as the dispatcher does. */
@@ -165,7 +172,12 @@ export class AliasEngine {
   readonly #options: AliasEngineOptions;
   readonly #timers = new Map<EntityId, ReturnType<typeof setTimeout>>();
   readonly #running = new Map<EntityId, Promise<void>>();
-  readonly #again = new Set<EntityId>();
+
+  /** The aliases to work out again once their run ends, each with what last asked for it. */
+  readonly #again = new Map<EntityId, ChangeContext | undefined>();
+
+  /** The writes of each alias's stored values still going, by alias id, one after the other. */
+  readonly #writes = new Map<string, Promise<void>>();
 
   /** Each failing alias's failure, by alias id; absent while it works. */
   readonly #failing = new Map<string, FailingSince & { writtenAt: number }>();
@@ -193,13 +205,14 @@ export class AliasEngine {
       db: options.db,
       logger: options.logger,
       run: options.runActions,
+      check: options.checkConditions,
       /**
        * An entity's reading, for a name an action's formula reads.
        *
        * @param name - The name.
        * @returns The reading, or null when there is none now.
        */
-      bind: (name) => this.#binding(name, 'ignore_missing'),
+      bind: (name) => bindReading(options.registry, name),
       /**
        * Says something on the bus.
        *
@@ -264,6 +277,9 @@ export class AliasEngine {
    * alias has been forgotten instead.
    */
   public async sync(entityId: EntityId): Promise<boolean> {
+    // What a command has just changed is read back with the rest, so it has to be there.
+    await this.#writes.get(this.#options.catalog.getByEntity(entityId)?.id ?? '');
+
     const [alias, record] = await Promise.all([
       loadAlias(this.#options.db, entityId, this.#customFields()),
       loadEntityRecord(this.#options.db, entityId),
@@ -325,110 +341,94 @@ export class AliasEngine {
   }
 
   /**
-   * Applies a command to an alias: stored parts take it here, entity parts have it forwarded, and
-   * a part with an action for it runs that action instead of forwarding or refusing it.
+   * Applies a command to an alias: stored parts take it here, entity parts have it sent on, and the
+   * actions they have for it run once it is taken.
    *
    * @param entityId - The alias entity.
    * @param capability - The capability named in the command.
-   * @param command - The command body.
+   * @param asked - The command body.
    * @param context - What caused it: the change it makes carries it.
    * @param forward - Sends the command on to an entity a part comes from.
    * @throws {ValidationError} When the alias is unknown or disabled, the command is not one it
-   * takes, or a part it touches is worked out (a formula, code) and so cannot be set.
+   * takes, no part it touches can take it, or the action that stands in its place may not start.
    */
   public async applyCommand(
     entityId: EntityId,
     capability: CapabilityName,
-    command: JsonObject,
+    asked: JsonObject,
     context: ChangeContext | undefined,
     forward: AliasForward,
   ): Promise<void> {
-    const alias = this.#options.catalog.getByEntity(entityId);
-
-    if (alias === undefined) {
-      throw new ValidationError(`Entity ${entityId} is derived and has no adapter to command`, {
-        details: { entityId, source: 'derived' },
-      });
-    }
-
-    if (!alias.isEnabled) {
-      throw new ValidationError(`Entity ${entityId} is disabled`, { details: { entityId } });
-    }
-
+    const alias = this.#enabled(entityId);
     const record = this.#options.directory.require(entityId);
     const previous = this.#options.registry.get(entityId)?.state ?? {};
+    const command = resolveToggle(capability, asked, previous);
     const name = typeof command['command'] === 'string' ? command['command'] : '';
-    let next: CapabilityState;
 
     // A reading (a sensor, a text, a tracker) has no command of its own; a stored one takes
     // `set_value`, which only an alias accepts - a real sensor never sees it.
-    if (name === 'set_value' && READINGS.has(capability)) {
-      const def = alias.defs.find((candidate) => candidate.capability === capability);
+    const isReading = name === 'set_value' && READINGS.has(capability);
+    const touched = partsTouchedBy(alias.defs, alias.parts, capability, name);
 
-      if (def === undefined) {
-        throw new ValidationError(`${entityId} has no ${capability} to set`);
-      }
-
-      const reading: Record<string, unknown> = {
-        ...(previous as Record<string, object | undefined>)[capability],
-        [def.fields[0] ?? 'value']: command['value'],
-      };
-
-      next = { ...previous, [capability]: reading };
-    } else {
-      const validated = validateCommand(record, capability, command);
-      next = applyCapabilityCommand(previous, capability, validated);
+    if (touched.length === 0) {
+      throw new ValidationError(`${entityId} has nothing ${name} sets`, {
+        details: { entityId, capability, command: name },
+      });
     }
 
-    const touched = partsTouchedBy(alias.defs, alias.parts, capability, name);
-    const acting = this.#actions.forCommand(alias, touched, command, context);
-    const readOnly = touched.find((def) => {
-      const from = alias.parts[def.key]?.from;
-      return !acting.has(def.key) && (from === 'formula' || from === 'code');
+    const next = isReading
+      ? withReading(previous, capability, touched[0], command['value'])
+      : applyCapabilityCommand(previous, capability, validateCommand(record, capability, command));
+    const actions = this.#actions.forCommand({
+      alias,
+      touched,
+      command,
+      context,
+      /**
+       * What the command makes of a part.
+       *
+       * @param def - The part.
+       * @returns What it is set to, and what it was.
+       */
+      valuesOf: (def) => ({ value: readPart(def, next), previous: readPart(def, previous) }),
     });
 
-    if (readOnly !== undefined) {
-      throw new ValidationError(
-        `${readOnly.label} is worked out by ${alias.parts[readOnly.key]?.from === 'code' ? 'code' : 'a formula'}: it cannot be set`,
-        { details: { entityId, part: readOnly.key } },
-      );
+    if (actions.refusal !== null) {
+      throw new ValidationError(actions.refusal, { details: { entityId, command: name } });
     }
 
-    // Forward first: when an entity refuses, nothing stored has changed.
     const targets = new Set<EntityId>();
+    const stored: Record<string, JsonValue> = {};
+    let isTaken = actions.parts.size > 0;
 
     for (const def of touched) {
       const config = alias.parts[def.key];
 
-      if (acting.has(def.key)) {
-        // Its action does what the command does: sending it on is the action's, if it wants.
-        continue;
-      }
+      if (config?.from === 'stored') {
+        const value = readPart(def, next);
 
-      if (config?.from === 'entity') {
-        targets.add(config.entity);
-      } else if (config?.from === 'entities') {
-        config.entities.forEach((target) => targets.add(target));
+        isTaken = true;
+
+        if (def.kind !== 'press' && value !== undefined) {
+          stored[def.key] = value as JsonValue;
+        }
+      } else if ((config?.from === 'entity' || config?.from === 'entities') && !isReading) {
+        isTaken = true;
+        (config.from === 'entity' ? [config.entity] : config.entities).forEach((target) =>
+          targets.add(target),
+        );
       }
     }
 
-    // eslint-disable-next-line no-await-in-loop -- each entity in turn, the first refusal stops it
-    for (const target of targets) await forward(target, capability, command);
+    if (!isTaken) {
+      throw new ValidationError(cannotSet(touched, alias), {
+        details: { entityId, part: touched[0]?.key ?? null },
+      });
+    }
 
-    const stored = new Map<string, JsonValue>();
-
-    for (const def of touched) {
-      const config = alias.parts[def.key];
-
-      if (config?.from !== 'stored' || def.kind === 'press') {
-        continue;
-      }
-
-      const value = readPart(def, next);
-
-      if (value !== undefined) {
-        stored.set(def.key, value as JsonValue);
-      }
+    // Sent on first: when every entity refuses, nothing stored has changed and no action runs.
+    if (!actions.isInstead) {
+      await this.#sendOn([...targets], capability, command, forward);
     }
 
     if (capability === 'color_hs' && name === 'set_color') {
@@ -437,26 +437,13 @@ export class AliasEngine {
       this.#active.set(entityId, 'color_temp');
     }
 
-    if (stored.size > 0) {
-      const parts = { ...alias.parts };
-
-      for (const [key, value] of stored) {
-        const config = parts[key];
-
-        if (config?.from === 'stored') {
-          parts[key] = { ...config, value: value as AliasPartValue };
-        }
-      }
-
-      this.#options.catalog.upsert({ ...alias, parts });
-
-      void storePartValues(this.#options.db, alias.id, stored).catch((cause: unknown) => {
-        this.#options.logger.warn({ err: cause, entityId }, 'Could not keep the stored value');
-      });
-
-      await this.recompute(this.#options.catalog.getByEntity(entityId) ?? alias, context);
-    } else if (targets.size === 0 && touched.some((def) => def.kind === 'press')) {
-      // A stored press: nothing to hold, but the press is a change automations hear.
+    if (Object.keys(stored).length > 0) {
+      await this.#keep(alias, stored, context);
+    } else if (
+      (targets.size === 0 || actions.isInstead) &&
+      touched.some((def) => def.kind === 'press')
+    ) {
+      // A press no entity reports: nothing to hold, but a change automations hear.
       ingestReport(
         this.#options.ingest,
         record,
@@ -471,7 +458,190 @@ export class AliasEngine {
       );
     }
 
-    this.#actions.startForCommand(alias, acting, command, context);
+    this.#actions.start(actions);
+  }
+
+  /**
+   * Puts a value in a Stored part, as a person asked: the way in for a part no command sets.
+   *
+   * @param entityId - The alias entity.
+   * @param part - The part's key.
+   * @param value - Its new value.
+   * @param context - Who asked: the change carries it.
+   * @throws {ValidationError} When the alias is unknown or disabled, the part is not Stored, or the
+   * value is not one it takes.
+   */
+  public async setValue(
+    entityId: EntityId,
+    part: string,
+    value: AliasPartValue,
+    context: ChangeContext,
+  ): Promise<void> {
+    const alias = this.#enabled(entityId);
+    const def = alias.defs.find((candidate) => candidate.key === part);
+    const config = alias.parts[part];
+
+    if (def === undefined || config?.from !== 'stored' || def.kind === 'press') {
+      throw new ValidationError(`${def?.label ?? part} is not stored here`, {
+        details: { entityId, part },
+      });
+    }
+
+    const problem = aliasValueProblem(def, config, value);
+
+    if (problem !== null) {
+      throw new ValidationError(problem, { details: { entityId, part } });
+    }
+
+    await this.#keep(alias, { [part]: value as JsonValue }, context);
+  }
+
+  /**
+   * The alias an entity is, when it can be set.
+   *
+   * @param entityId - The alias entity.
+   * @returns Its definition.
+   * @throws {ValidationError} When it is no alias, or a disabled one.
+   */
+  #enabled(entityId: EntityId): AliasDefinition {
+    const alias = this.#options.catalog.getByEntity(entityId);
+
+    if (alias === undefined) {
+      throw new ValidationError(`Entity ${entityId} is derived and has no adapter to command`, {
+        details: { entityId, source: 'derived' },
+      });
+    }
+
+    if (!alias.isEnabled) {
+      throw new ValidationError(`Entity ${entityId} is disabled`, { details: { entityId } });
+    }
+
+    return alias;
+  }
+
+  /**
+   * Sends a command on to the entities an alias comes from. Several get it a few at a time, and the
+   * ones that do not take it do not stop the others: five lamps with a dead one are still a light.
+   *
+   * @param targets - The entities.
+   * @param capability - The capability commanded.
+   * @param command - The command.
+   * @param forward - Sends it to one of them.
+   * @throws {Error} The first refusal, when there is an entity to command and none took it.
+   */
+  async #sendOn(
+    targets: readonly EntityId[],
+    capability: CapabilityName,
+    command: JsonObject,
+    forward: AliasForward,
+  ): Promise<void> {
+    const [only] = targets;
+
+    if (targets.length <= 1) {
+      if (only !== undefined) {
+        await forward(only, capability, command);
+      }
+
+      return;
+    }
+
+    const refusals: unknown[] = [];
+    const outcomes = await sendToMembers(
+      targets.map((entityId) => ({ entityId, commands: [{ capability, params: command }] })),
+      'partial',
+      {
+        /**
+         * What an entity can do, so one that cannot take the command is left out.
+         *
+         * @param entityId - The entity.
+         * @returns Its capabilities, or undefined when it is not in the house.
+         */
+        capabilitiesOf: (entityId) => {
+          const target = this.#options.directory.get(entityId as EntityId);
+
+          return target === undefined ? undefined : new Set(target.capabilities.keys());
+        },
+        /**
+         * Nothing is put back, so no limit is needed.
+         *
+         * @returns Nothing.
+         */
+        paramsOf: () => undefined,
+        /**
+         * Nothing is put back, so no state is read.
+         *
+         * @returns Nothing.
+         */
+        snapshot: () => undefined,
+        /**
+         * Sends it to one entity, keeping what it threw.
+         *
+         * @param entityId - The entity.
+         */
+        send: async (entityId) => {
+          try {
+            await forward(entityId as EntityId, capability, command);
+          } catch (error: unknown) {
+            refusals.push(error);
+            throw error;
+          }
+        },
+      },
+    );
+    const refused = outcomes.filter((outcome) => outcome.result !== 'ok');
+
+    if (refused.length === targets.length) {
+      throw refusals[0] instanceof Error
+        ? refusals[0]
+        : new ValidationError(`${String(only)}: ${refused[0]?.detail ?? refused[0]?.error ?? ''}`);
+    }
+
+    for (const { entityId, error, detail } of refused) {
+      this.#options.logger.warn(
+        { entityId, reason: error ?? detail },
+        'An entity of an alias did not take its command',
+      );
+    }
+  }
+
+  /**
+   * Keeps new values of an alias's Stored parts: in memory at once, in its row behind it, and works
+   * the alias out with them.
+   *
+   * @param alias - The alias.
+   * @param values - The new values, by part key.
+   * @param context - What changed them.
+   */
+  async #keep(
+    alias: AliasDefinition,
+    values: Readonly<Record<string, JsonValue>>,
+    context: ChangeContext | undefined,
+  ): Promise<void> {
+    // Another command may have been kept while this one was sent on: its values stay.
+    const current = this.#options.catalog.getByEntity(alias.entityId) ?? alias;
+    const changed: AliasDefinition = {
+      ...current,
+      values: { ...current.values, ...(values as AliasDefinition['values']) },
+    };
+
+    this.#options.catalog.upsert(changed);
+
+    const write = (this.#writes.get(alias.id) ?? Promise.resolve())
+      .then(() => storeValues(this.#options.db, alias.id, values))
+      .catch((cause: unknown) => {
+        this.#options.logger.warn(
+          { err: cause, entityId: alias.entityId },
+          'Could not keep the stored value',
+        );
+      })
+      .finally(() => {
+        if (this.#writes.get(alias.id) === write) {
+          this.#writes.delete(alias.id);
+        }
+      });
+
+    this.#writes.set(alias.id, write);
+    await this.recompute(changed, context);
   }
 
   /**
@@ -485,19 +655,24 @@ export class AliasEngine {
     const running = this.#running.get(alias.entityId);
 
     if (running !== undefined) {
-      this.#again.add(alias.entityId);
+      // One run after it takes in everything asked meanwhile, and this waits for that one.
+      this.#again.set(alias.entityId, context ?? this.#again.get(alias.entityId));
       await running;
+      await this.#running.get(alias.entityId);
       return;
     }
 
     const run = this.#run(alias, context).finally(() => {
       this.#running.delete(alias.entityId);
 
-      if (this.#again.delete(alias.entityId)) {
+      if (this.#again.has(alias.entityId)) {
+        const cause = this.#again.get(alias.entityId);
         const current = this.#options.catalog.getByEntity(alias.entityId);
 
+        this.#again.delete(alias.entityId);
+
         if (current?.isEnabled === true) {
-          void this.recompute(current).catch((cause: unknown) => {
+          void this.recompute(current, cause).catch((cause: unknown) => {
             this.#options.logger.warn({ err: cause, entityId: alias.entityId }, 'Alias run failed');
           });
         }
@@ -637,10 +812,8 @@ export class AliasEngine {
     const kept = readPart(def, previous);
 
     switch (config.from) {
-      case 'stored': {
-        // What a command left in the state wins over the setup's value, which it also updates.
-        return config.value ?? kept ?? (def.initial as PartValue);
-      }
+      case 'stored':
+        return def.kind === 'press' ? null : alias.values[def.key];
       case 'entity': {
         const source = this.#options.registry.get(config.entity);
 
@@ -692,7 +865,7 @@ export class AliasEngine {
         const bindings = new Map<string, AliasBinding>();
 
         for (const name of aliasExpressionNames(config.formula)) {
-          bindings.set(name, this.#binding(name, policy));
+          bindings.set(name, bindReading(this.#options.registry, name, policy === 'last_known'));
         }
 
         const result = evaluateAliasExpression(config.formula, bindings);
@@ -741,30 +914,6 @@ export class AliasEngine {
         }
       }
     }
-  }
-
-  /**
-   * The value a formula name binds to: an entity's reading, or one of its fields.
-   *
-   * @param name - An entity id (`sensor.x`), or an entity id and a field (`climate.x.mode`).
-   * @param policy - What a silent entity gives.
-   * @returns The scalar, or null when there is none now.
-   */
-  #binding(name: string, policy: AliasDefinition['fallbackPolicy']): AliasBinding {
-    const [domain, object, field] = name.split('.');
-    const entityId = `${domain ?? ''}.${object ?? ''}` as EntityId;
-    const source = this.#options.registry.get(entityId);
-
-    if (source === undefined || (!source.isAvailable && policy !== 'last_known')) {
-      return null;
-    }
-
-    const value =
-      field === undefined ? aliasScalarFromState(source.state) : stateField(source.state, field);
-
-    return typeof value === 'number' || typeof value === 'boolean' || typeof value === 'string'
-      ? value
-      : null;
   }
 
   /**
@@ -970,6 +1119,68 @@ const READINGS: ReadonlySet<CapabilityName> = new Set([
   'sensor_text',
   'location',
 ]);
+
+/**
+ * A toggle as the on or off it amounts to, so everything it reaches - several entities, stored
+ * values, actions - ends the same way.
+ *
+ * @param capability - The capability commanded.
+ * @param command - The command.
+ * @param state - The alias's state now.
+ * @returns The command, a toggle resolved.
+ */
+function resolveToggle(
+  capability: CapabilityName,
+  command: JsonObject,
+  state: CapabilityState,
+): JsonObject {
+  return capability === 'on_off' && command['command'] === 'toggle'
+    ? { ...command, command: state.on_off?.isOn === true ? 'turn_off' : 'turn_on' }
+    : command;
+}
+
+/**
+ * A state with one reading set.
+ *
+ * @param state - The state now.
+ * @param capability - The reading's capability.
+ * @param def - The part that holds it.
+ * @param value - Its new value.
+ * @returns The state after it.
+ */
+function withReading(
+  state: CapabilityState,
+  capability: CapabilityName,
+  def: AliasPartDef | undefined,
+  value: JsonValue | undefined,
+): CapabilityState {
+  const reading: Record<string, unknown> = {
+    ...(state as Record<string, object | undefined>)[capability],
+    [def?.fields[0] ?? 'value']: value,
+  };
+
+  return { ...state, [capability]: reading };
+}
+
+/**
+ * Why nothing a command touches can take it.
+ *
+ * @param touched - The parts it touches, none of which can.
+ * @param alias - The alias.
+ * @returns The sentence.
+ */
+function cannotSet(touched: readonly AliasPartDef[], alias: AliasDefinition): string {
+  const def = touched[0];
+  const from = def === undefined ? undefined : alias.parts[def.key]?.from;
+  const why =
+    from === 'code'
+      ? 'is worked out by code'
+      : from === 'formula'
+        ? 'is worked out by a formula'
+        : 'only follows what it reads';
+
+  return `${def?.label ?? 'It'} ${why}: it cannot be set`;
+}
 
 /**
  * The values a formula read, for the failure's replay.

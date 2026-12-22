@@ -96,9 +96,9 @@ describe('fitting a worked-out value', () => {
 describe('putting the state together', () => {
   it('assembles each capability and checks it whole', () => {
     const parts = aliasPartsSchema.parse({
-      target_temperature: { from: 'stored', value: 21 },
-      mode: { from: 'stored', value: 'heat' },
-      action: { from: 'stored', value: 'idle' },
+      target_temperature: { from: 'stored' },
+      mode: { from: 'stored' },
+      action: { from: 'stored' },
     });
     const values = new Map<string, PartValue>([
       ['target_temperature', 21],
@@ -118,9 +118,9 @@ describe('putting the state together', () => {
 
   it('says which of a colour and a temperature a lamp shows', () => {
     const parts = aliasPartsSchema.parse({
-      on: { from: 'stored', value: true },
-      color_temp: { from: 'stored', value: 370 },
-      color: { from: 'stored', value: { hue: 10, saturation: 50 } },
+      on: { from: 'stored' },
+      color_temp: { from: 'stored' },
+      color: { from: 'stored' },
     });
     const values = new Map<string, PartValue>([
       ['on', true],
@@ -142,11 +142,11 @@ describe('putting the state together', () => {
 
 describe('commands', () => {
   const parts = aliasPartsSchema.parse({
-    target_temperature: { from: 'stored', value: 21 },
+    target_temperature: { from: 'stored' },
     mode: { from: 'entity', entity: 'climate.hall' },
     action: { from: 'code', function: 'action' },
-    target_temperature_low: { from: 'stored', value: 18 },
-    target_temperature_high: { from: 'stored', value: 24 },
+    target_temperature_low: { from: 'stored' },
+    target_temperature_high: { from: 'stored' },
   });
 
   it('touches the parts that hold what the command sets', () => {
