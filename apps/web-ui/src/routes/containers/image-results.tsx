@@ -4,11 +4,12 @@
  */
 import { useTranslation } from 'react-i18next';
 
-import type { ImageSearchResult } from '@nebulahome/contracts';
+import type { HubNotice, ImageSearchResult } from '@nebulahome/contracts';
 import { Button, FormMessage, NoMatches, Segmented } from '@nebulahome/ui';
 
 import { CATALOGUE_ROWS, CatalogueGroup } from '@/components/catalogue/catalogue-results';
 import { CatalogueCount, CatalogueRow, Stars } from '@/components/catalogue/catalogue-row';
+import { SourceNotice } from '@/components/catalogue/source-notice';
 import type { TypedImage } from '@/containers/typed-image';
 import { ContainerMark, tintOf } from '@/routes/containers/container-parts';
 
@@ -107,8 +108,15 @@ export type ImageResultsProps = {
   /** What Docker Hub found; undefined until it answers. */
   readonly found: readonly ImageSearchResult[] | undefined;
 
-  /** Why it could not be asked, in a sentence. */
+  /** Why Docker Hub could not be searched; null when it was. */
+  readonly notice: HubNotice | null;
+
+  /** Why Nebula Home could not ask it, in a sentence. */
   readonly error: string | null;
+
+  /** Whether it is being asked now, and asks it again. */
+  readonly isFetching: boolean;
+  readonly onRetry: () => void;
 
   readonly sort: ImageSort;
   readonly onSort: (sort: ImageSort) => void;
@@ -128,7 +136,8 @@ export type ImageResultsProps = {
  */
 export function ImageResults(props: ImageResultsProps) {
   const { t } = useTranslation();
-  const { typed, found, error, sort, onSort, onSearch, onPick } = props;
+  const { typed, found, notice, error, isFetching, onRetry, sort, onSort, onSearch, onPick } =
+    props;
   const { exact, query, isPinned } = typed;
   const isAsking = query.length >= 2;
 
@@ -201,6 +210,14 @@ export function ImageResults(props: ImageResultsProps) {
 
       {!isAsking ? null : error !== null ? (
         <FormMessage>{error}</FormMessage>
+      ) : notice !== null ? (
+        <SourceNotice
+          source="docker-hub"
+          notice={notice}
+          isOverList={exact !== null}
+          isAsking={isFetching}
+          onRetry={onRetry}
+        />
       ) : found === undefined ? (
         <p role="status" className="py-16 text-center text-ui text-foreground-subtle">
           {t('containers.installContainerDialog.askingDockerHub', 'Asking Docker Hub…')}

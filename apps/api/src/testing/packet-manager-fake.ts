@@ -304,7 +304,7 @@ export function servePacketManagerFake(
       (request) => {
         record(PACKET_MANAGER_METHODS.packageSearch, request);
 
-        return { items: [NVR_LISTING], nextCursor: null, hubError: null };
+        return { items: [NVR_LISTING], nextCursor: null, hubNotice: null };
       },
     ),
     packetManager.serve(
@@ -313,7 +313,7 @@ export function servePacketManagerFake(
       (request) => {
         record(PACKET_MANAGER_METHODS.integrationSearch, request);
 
-        return { items: [ZIGBEE_LISTING], nextCursor: null, hubError: null };
+        return { items: [ZIGBEE_LISTING], nextCursor: null, hubNotice: null };
       },
     ),
     packetManager.serve(

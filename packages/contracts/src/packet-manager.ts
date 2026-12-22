@@ -361,6 +361,33 @@ export const hubSearchRequestSchema = z.strictObject({
 export type HubSearchRequest = z.output<typeof hubSearchRequestSchema>;
 
 /**
+ * What there is to know of the Community Hub while its catalogue is searched. The local folder's
+ * files are listed whatever it is.
+ */
+export const hubNoticeSchema = z.discriminatedUnion('state', [
+  /**
+   * It could not be searched: none is set, nobody answered, or it answered with an error. The
+   * reason is in English, for who looks into it.
+   */
+  z.object({
+    state: z.enum(['unset', 'unreachable', 'failing']),
+    reason: z.string().max(1024),
+  }),
+
+  /** It is read-only for a while: searches and installs go on, nothing new comes in. */
+  z.object({
+    state: z.literal('maintenance'),
+
+    /** What its staff wrote about it. */
+    message: z.string().max(1024).nullable(),
+    plannedEndAt: timestampSchema.nullable(),
+  }),
+]);
+
+/** What there is to know of the Community Hub while it is searched. */
+export type HubNotice = z.output<typeof hubNoticeSchema>;
+
+/**
  * One package a search found: what the Hub says of it - its colour, its logo, how many installed
  * it - and, from the package index, what installing it here would take.
  */
@@ -399,15 +426,15 @@ export const packageListingSchema = availablePackageSchema.extend({
 /** One package a search found. */
 export type PackageListing = z.output<typeof packageListingSchema>;
 
-/** What a search found, and why the Hub could not be asked, when it could not. */
+/** What a search found, and what there is to know of the Hub. */
 export const packageSearchReplySchema = z.object({
   items: z.array(packageListingSchema).max(200),
 
   /** The cursor of the next page; null on the last. */
   nextCursor: z.string().min(1).max(512).nullable(),
 
-  /** Why the Hub could not be asked. The local folder's files are listed still. */
-  hubError: z.string().max(1024).nullable(),
+  /** Null when the Hub answered and nothing is the matter with it. */
+  hubNotice: hubNoticeSchema.nullable(),
 });
 
 /** What a search found. */

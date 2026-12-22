@@ -22,7 +22,7 @@ import {
 } from './integrations.js';
 import { PACKAGE_ID_PATTERN } from './package-id.js';
 import { packageRequiresSchema } from './package-requires.js';
-import { LISTING_ORIGINS, sha256Schema } from './packet-manager.js';
+import { hubNoticeSchema, LISTING_ORIGINS, sha256Schema } from './packet-manager.js';
 import { semverSchema } from './semver.js';
 import { timestampSchema } from './timestamp.js';
 
@@ -102,15 +102,15 @@ export const integrationListingSchema = z.object({
 /** One integration a search found. */
 export type IntegrationListing = z.output<typeof integrationListingSchema>;
 
-/** What a search found, and why the Hub could not be asked, when it could not. */
+/** What a search found, and what there is to know of the Hub. */
 export const integrationSearchReplySchema = z.object({
   items: z.array(integrationListingSchema).max(250),
 
   /** The cursor of the next page; null on the last. */
   nextCursor: z.string().min(1).max(512).nullable(),
 
-  /** Why the Hub could not be asked. The local folder's files are listed still. */
-  hubError: z.string().max(1024).nullable(),
+  /** Null when the Hub answered and nothing is the matter with it. */
+  hubNotice: hubNoticeSchema.nullable(),
 });
 
 /** What a search found. */

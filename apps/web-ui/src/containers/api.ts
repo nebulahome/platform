@@ -26,11 +26,13 @@ import {
   type ContainersView,
   type ContainerSummary,
   type ImageDescription,
+  type HubNotice,
   type ImageSearchReply,
   type ImageTagsReply,
 } from '@nebulahome/contracts';
 
 import { apiRequest } from '@/lib/api-client';
+import { isApiError } from '@/lib/api-error';
 
 /** Where the containers are cached. */
 export const CONTAINER_QUERY_KEYS = {
@@ -200,19 +202,42 @@ export async function removeContainer(name: string, removeVolumes: boolean): Pro
   });
 }
 
+/** What Docker Hub found, or why it could not be searched, told as the Community Hub's is. */
+export type ImageSearch = ImageSearchReply & { readonly notice: HubNotice | null };
+
 /**
- * Looks for images on Docker Hub.
+ * Looks for images on Docker Hub. Docker Hub not answering is an answer here: an image of another
+ * registry can be installed all the same.
  *
  * @param query - What to look for.
  * @param signal - Cancels the request.
  * @returns What Docker Hub found.
+ * @throws {ApiError} When it is Nebula Home that did not answer, or refused.
  */
-export async function searchImages(query: string, signal?: AbortSignal): Promise<ImageSearchReply> {
-  return apiRequest(
-    `/container-images/search?q=${encodeURIComponent(query)}`,
-    imageSearchReplySchema,
-    { signal },
-  );
+export async function searchImages(query: string, signal?: AbortSignal): Promise<ImageSearch> {
+  try {
+    const { results } = await apiRequest(
+      `/container-images/search?q=${encodeURIComponent(query)}`,
+      imageSearchReplySchema,
+      { signal },
+    );
+
+    return { results, notice: null };
+  } catch (error: unknown) {
+    if (!isApiError(error) || error.code !== 'UPSTREAM') {
+      throw error;
+    }
+
+    const { status, reason } = error.details;
+
+    return {
+      results: [],
+      notice: {
+        state: status === undefined ? 'unreachable' : 'failing',
+        reason: typeof reason === 'string' ? `${error.message}: ${reason}` : error.message,
+      },
+    };
+  }
 }
 
 /**

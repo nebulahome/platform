@@ -546,6 +546,7 @@
     animation: none;
   }
 
+  [data-motion='reduced'] .animate-signal,
   [data-motion='reduced'] .animate-orbit,
   [data-motion='reduced'] .animate-orbit-work {
     animation: reduced-pulse 1.8s ease-in-out infinite;
@@ -575,6 +576,7 @@
       animation: none;
     }
 
+    :root:not([data-motion='full']) .animate-signal,
     :root:not([data-motion='full']) .animate-orbit,
     :root:not([data-motion='full']) .animate-orbit-work {
       animation: reduced-pulse 1.8s ease-in-out infinite;

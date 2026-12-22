@@ -134,7 +134,7 @@ beforeEach(() => {
       aListing({ id: 'nanoleaf', name: 'Nanoleaf', installedVersion: '1.0.0', hasUpdate: true }),
     ],
     nextCursor: null,
-    hubError: null,
+    hubNotice: null,
   });
 });
 

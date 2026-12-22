@@ -3,20 +3,22 @@
  * machine, what there is to install, and - small, at the foot - what the house has already. One
  * list for integrations and packages.
  *
- * The Hub out of reach is said above the files of this machine, which are listed still.
+ * The Hub out of reach is said above the files of this machine, which are listed still, or in the
+ * list's place when there are none (`source-notice.tsx`).
  */
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, Callout, FormMessage, GroupLabel, NoMatches } from '@nebulahome/ui';
+import { AppIcon, Button, FormMessage, GroupLabel, NoMatches } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
-import type { useCatalogueSearch } from '@/lib/use-catalogue-search';
+import { isHubSearched, type useCatalogueSearch } from '@/lib/use-catalogue-search';
 
 import { publisherOf, releaseOf, type CatalogueListing } from './catalogue-listing';
 import { CatalogueRow, Installs, Stars } from './catalogue-row';
 import { ListingLogo } from './listing-logo';
+import { SourceNotice } from './source-notice';
 
 /** What a group of results needs. */
 type GroupProps = {
@@ -38,7 +40,10 @@ export function CatalogueGroup(props: GroupProps) {
 
   return (
     <section aria-label={label}>
-      <GroupLabel as="h3" className="flex items-center justify-between px-1 pb-2.5">
+      <GroupLabel
+        as="h3"
+        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-1 pb-2.5"
+      >
         <span>{label}</span>
         <span className="font-sans text-caption tracking-normal normal-case tabular">{aside}</span>
       </GroupLabel>
@@ -161,7 +166,7 @@ export type CatalogueResultsProps<T extends CatalogueListing> = {
 export function CatalogueResults<T extends CatalogueListing>(props: CatalogueResultsProps<T>) {
   const { t } = useTranslation();
   const { results, folderLabel, emptyMessage, onClear, onPick } = props;
-  const { items, query, hubError, error, isPending } = results;
+  const { items, query, hubNotice, error, isPending } = results;
   const official = t('catalogue.official', 'Official');
   // One that is installed is the house's already, wherever its next build comes from.
   const owned = items.filter((listing) => listing.installedVersion !== null);
@@ -198,17 +203,14 @@ export function CatalogueResults<T extends CatalogueListing>(props: CatalogueRes
     <div aria-busy={results.isFetching} className="flex grow flex-col gap-7">
       {error === null ? null : <FormMessage>{toMessage(error)}</FormMessage>}
 
-      {hubError === null ? null : (
-        <Callout
-          tone="warning"
-          icon="triangle-alert"
-          title={t(
-            'catalogue.hubError',
-            "{{hubError}}. The local folder's files are listed still.",
-            {
-              hubError,
-            },
-          )}
+      {/* Nebula Home itself not answering says nothing of the Hub. */}
+      {hubNotice === null || error !== null ? null : (
+        <SourceNotice
+          source="community-hub"
+          notice={hubNotice}
+          isOverList={items.length > 0}
+          isAsking={results.isFetching}
+          onRetry={results.retry}
         />
       )}
 
@@ -218,7 +220,7 @@ export function CatalogueResults<T extends CatalogueListing>(props: CatalogueRes
         </p>
       ) : null}
 
-      {!isPending && items.length === 0 && error === null && hubError === null ? (
+      {!isPending && items.length === 0 && error === null && isHubSearched(hubNotice) ? (
         <NoMatches
           isInPanel
           query={query}
