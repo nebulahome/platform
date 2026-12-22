@@ -2,7 +2,8 @@
  * The sidebar, and the pure functions around it.
  *
  * The render cases check the things that are easy to get wrong and invisible when they are: that
- * one section stands open and follows the page, that each entry sits in the section it belongs to,
+ * at most one section stands open and every one can be folded, that a pinned page leaves its
+ * section and is the only one lit, that each entry sits in the section it belongs to,
  * that a shut card still names every icon, that a narrow window shuts it without forgetting the
  * choice, and that the current row is marked in a way something other than a colour can perceive.
  */
@@ -98,9 +99,19 @@ function aScene(key: string): SceneView {
  *
  * @param pathname - Where the person currently is.
  * @param permissions - What they hold.
+ * @param pins - The pages they pinned.
  */
-function renderAt(pathname: string, permissions: readonly string[] = []): void {
-  usePreferences.setState({ sidebar: 'expanded', theme: 'system', foldedSections: [] });
+function renderAt(
+  pathname: string,
+  permissions: readonly string[] = [],
+  pins: readonly string[] = [],
+): void {
+  usePreferences.setState({
+    sidebar: 'expanded',
+    theme: 'system',
+    foldedSections: [],
+    pinnedPages: pins,
+  });
   useSession.setState({
     status: 'signed-in',
     user: {
@@ -247,13 +258,17 @@ describe('Sidebar', () => {
     }
   });
 
-  it('opens the section of the page you are on', () => {
+  it('leaves the sections as they are on a page of another, showing only its row', () => {
     renderAt('/containers', EVERYTHING);
 
     expect(screen.getByRole('button', { name: 'System' }).getAttribute('aria-expanded')).toBe(
-      'true',
+      'false',
     );
-    expect(screen.queryByRole('link', { name: /Automations/u })).toBeNull();
+    expect(screen.getByRole('link', { name: /Containers/u }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+    expect(screen.queryByRole('link', { name: /Brokers/u })).toBeNull();
+    expect(screen.getByRole('link', { name: /Automations/u })).toBeTruthy();
   });
 
   it('swaps the open section for the one whose heading is pressed, and remembers it', () => {
@@ -269,10 +284,63 @@ describe('Sidebar', () => {
     expect(screen.getByRole('link', { name: /Brokers/u })).toBeTruthy();
     expect(screen.queryByRole('link', { name: /Automations/u })).toBeNull();
 
-    // Pressing the open one keeps it open: one section always stands open.
+    // Pressing the open one folds it: none has to stand open.
     fireEvent.click(system);
 
-    expect(system.getAttribute('aria-expanded')).toBe('true');
+    expect(system.getAttribute('aria-expanded')).toBe('false');
+    expect(usePreferences.getState().foldedSections).toEqual(['automate', 'house', 'system']);
+    expect(screen.queryByRole('link', { name: /Brokers/u })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Automations/u })).toBeNull();
+  });
+
+  it('puts the pinned pages under Dashboards in their order, out of their sections', async () => {
+    vi.mocked(fetchPackages).mockResolvedValueOnce([
+      aPackage({ id: 'recorder', name: 'Recorder', ui: withEntry({}) }),
+      aPackage({ id: 'music', name: 'Music', ui: withEntry({}) }),
+    ]);
+    renderAt('/packages/music/app/albums', EVERYTHING, [
+      '/tags',
+      '/packages/music/app',
+      '/packages/gone/app',
+      '/automations',
+    ]);
+    await screen.findByRole('link', { name: 'Music' });
+
+    const pinned = within(section('Pinned')).getAllByRole('link');
+
+    expect(pinned.map((link) => link.getAttribute('href'))).toEqual([
+      '/tags',
+      '/packages/music/app',
+      '/automations',
+    ]);
+    expect(screen.getAllByRole('link', { name: /Automations/u })).toHaveLength(1);
+
+    // Music's page is under Packages by its address: only the pin is lit.
+    expect(
+      screen
+        .getAllByRole('link')
+        .filter((link) => link.getAttribute('aria-current') === 'page')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/packages/music/app']);
+  });
+
+  it('takes a section away when all its pages are pinned, and the packages’ pages with Packages', async () => {
+    vi.mocked(fetchPackages).mockResolvedValueOnce([
+      aPackage({ id: 'recorder', name: 'Recorder', ui: withEntry({}) }),
+    ]);
+    renderAt('/dashboards', EVERYTHING, ['/automations', '/scenes', '/aliases', '/packages']);
+    await screen.findByRole('link', { name: 'Recorder' });
+
+    expect(screen.queryByRole('group', { name: 'Automate' })).toBeNull();
+    expect(within(section('Pinned')).getByRole('link', { name: 'Recorder' })).toBeTruthy();
+    expect(within(section('Pinned')).getByRole('button', { name: 'Package pages' })).toBeTruthy();
+  });
+
+  it('draws no pin the role may not see, and nothing at all without pins', () => {
+    renderAt('/dashboards', ['scene:read'], ['/automations']);
+
+    expect(screen.queryByRole('group', { name: 'Pinned' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Automations/u })).toBeNull();
   });
 
   it('keeps the page you are on in sight in a folded section', () => {
@@ -317,10 +385,18 @@ describe('Sidebar', () => {
     expect(screen.queryByRole('link', { name: /Brokers/u })).toBeNull();
   });
 
-  it('puts devices, areas and tags together, then the setup of the dashboards', () => {
-    renderAt('/tags', [...EVERYTHING, 'dashboard:manage']);
+  it('puts devices, calendar, areas and tags together, then the setup of the dashboards', () => {
+    renderAt('/tags', [...EVERYTHING, 'calendar:read', 'dashboard:manage']);
+    fireEvent.click(screen.getByRole('button', { name: 'House' }));
 
     const house = within(section('House'));
+    expect(house.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/devices',
+      '/calendar',
+      '/areas',
+      '/tags',
+      '/configuration/dashboards',
+    ]);
     expect(house.getByRole('link', { name: /Devices/u })).toBeTruthy();
     expect(house.getByRole('link', { name: /Areas/u }).getAttribute('href')).toBe('/areas');
     expect(house.getByRole('link', { name: 'Dashboard setup' }).getAttribute('href')).toBe(
@@ -331,6 +407,7 @@ describe('Sidebar', () => {
 
   it('puts brokers, integrations, packages, containers and the firewall under System, in that order', () => {
     renderAt('/containers', EVERYTHING);
+    fireEvent.click(screen.getByRole('button', { name: 'System' }));
 
     const order = within(section('System'))
       .getAllByRole('link')
@@ -351,10 +428,19 @@ describe('Sidebar', () => {
     expect(screen.queryByRole('group', { name: 'System' })).toBeNull();
   });
 
-  it('draws House only for someone who may read the devices', () => {
+  it('keeps areas and tags for someone who may read the devices', () => {
     renderAt('/tags', ['tag:read', 'area:read']);
 
     expect(screen.queryByRole('group', { name: 'House' })).toBeNull();
+  });
+
+  it('keeps the calendar for a guest, who may read it and not the devices', () => {
+    renderAt('/calendar', ['area:read', 'scene:read', 'calendar:read']);
+
+    expect(within(section('House')).getAllByRole('link')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Calendar' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
   });
 
   it('counts each list beside its entry', async () => {
@@ -380,6 +466,7 @@ describe('Sidebar', () => {
       error: null,
     });
     renderAt('/brokers', EVERYTHING);
+    fireEvent.click(screen.getByRole('button', { name: 'System' }));
 
     const integrations = screen.getByRole('link', { name: /Integrations/u });
     expect(await within(integrations).findByText('2 updates')).toBeTruthy();

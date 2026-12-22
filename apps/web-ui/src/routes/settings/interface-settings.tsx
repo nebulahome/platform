@@ -12,20 +12,17 @@
  */
 import { useTranslation } from 'react-i18next';
 
-import { Segmented, SelectField } from '@nebulahome/ui';
+import { Segmented } from '@nebulahome/ui';
 
 import { defineMessage, text, type Message } from '@/i18n/messages';
+import { PinnedPages } from '@/routes/settings/pinned-pages';
 import { SettingsPage, SettingsRow, SettingsSection } from '@/routes/settings/settings-ui';
 import {
   MOTION_CHOICES,
-  SIDEBAR_CHOICES,
-  START_PAGES,
   THEME_CHOICES,
   THEME_LABELS,
   usePreferences,
   type MotionChoice,
-  type SidebarChoice,
-  type StartPage,
 } from '@/settings/preferences';
 
 /** What each motion setting is called on screen. */
@@ -33,23 +30,6 @@ const MOTION_LABELS: Readonly<Record<MotionChoice, Message>> = {
   system: defineMessage('settings.interface.motions.system', 'System'),
   full: defineMessage('settings.interface.motions.full', 'Full'),
   reduced: defineMessage('settings.interface.motions.reduced', 'Reduced'),
-};
-
-/** What each rail width is called. */
-const SIDEBAR_LABELS: Readonly<Record<SidebarChoice, Message>> = {
-  expanded: defineMessage('settings.interface.sidebars.expanded', 'Expanded'),
-  collapsed: defineMessage('settings.interface.sidebars.collapsed', 'Collapsed'),
-};
-
-/** What each start page is called on screen: the rail's names for them. */
-const START_PAGE_LABELS: Readonly<Record<StartPage, Message>> = {
-  '/dashboards': defineMessage('nav.dashboards', 'Dashboards'),
-  '/automations': defineMessage('nav.automations', 'Automations'),
-  '/scenes': defineMessage('nav.scenes', 'Scenes'),
-  '/devices': defineMessage('nav.devices', 'Devices'),
-  '/aliases': defineMessage('nav.aliases', 'Aliases'),
-  '/tags': defineMessage('nav.tags', 'Tags'),
-  '/packages': defineMessage('nav.packages', 'Packages'),
 };
 
 /**
@@ -61,8 +41,6 @@ export function InterfaceSettings() {
   const { t } = useTranslation();
   const theme = usePreferences((state) => state.theme);
   const motion = usePreferences((state) => state.motion);
-  const startPage = usePreferences((state) => state.startPage);
-  const sidebar = usePreferences((state) => state.sidebar);
   const change = usePreferences((state) => state.set);
 
   return (
@@ -111,55 +89,10 @@ export function InterfaceSettings() {
             />
           }
         />
-
-        <SettingsRow
-          searchId="sidebar"
-          title={t('settings.interface.sidebar', 'Sidebar')}
-          note={t(
-            'settings.interface.sidebarNote',
-            'Collapsed keeps one icon per page, for more room. A window narrower than 1100 px starts it collapsed.',
-          )}
-          control={
-            <Segmented
-              label={t('settings.interface.sidebar', 'Sidebar')}
-              value={sidebar}
-              options={SIDEBAR_CHOICES.map((choice) => ({
-                value: choice,
-                label: text(SIDEBAR_LABELS[choice]),
-              }))}
-              onChange={(next) => {
-                change({ sidebar: next });
-              }}
-            />
-          }
-        />
       </SettingsSection>
 
-      <SettingsSection label={t('settings.interface.startup', 'Startup')}>
-        <SettingsRow
-          searchId="open-on"
-          title={t('settings.interface.openOn', 'Open on')}
-          note={t('settings.interface.openOnNote', 'Which page you land on when you sign in.')}
-          control={
-            <SelectField
-              label={t('settings.interface.startPage', 'Start page')}
-              isLabelHidden
-              value={startPage}
-              options={START_PAGES.map((page) => ({
-                value: page,
-                label: text(START_PAGE_LABELS[page]),
-              }))}
-              onChange={(next) => {
-                const chosen = START_PAGES.find((page) => page === next);
-
-                if (chosen !== undefined) {
-                  change({ startPage: chosen });
-                }
-              }}
-              className="w-45"
-            />
-          }
-        />
+      <SettingsSection label={t('settings.interface.sidebar', 'Sidebar')}>
+        <PinnedPages />
       </SettingsSection>
     </SettingsPage>
   );
