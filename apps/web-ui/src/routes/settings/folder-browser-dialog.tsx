@@ -22,6 +22,7 @@ import {
 } from '@nebulahome/ui';
 
 import { browseFolders } from '@/backup/api';
+import { Loaded } from '@/components/loaded';
 import { toMessage } from '@/lib/error-message';
 
 /** What the dialog needs. */
@@ -146,36 +147,38 @@ export function FolderBrowserDialog(props: FolderBrowserDialogProps) {
         </nav>
 
         <Card radius="inner" padding="row" className="max-h-72 overflow-auto">
-          {folder.isPending ? (
-            <FormMessage tone="muted" className="py-3">
-              {t('backup.folders.reading', 'Reading the folder…')}
-            </FormMessage>
-          ) : folder.isError ? (
+          {folder.isError ? (
             <FormMessage className="py-3">{toMessage(folder.error)}</FormMessage>
-          ) : folder.data.directories.length === 0 ? (
-            <FormMessage tone="muted" className="py-3">
-              {t('backup.folders.empty', 'No folders in here.')}
-            </FormMessage>
           ) : (
-            folder.data.directories.map((name) => (
-              <ListRow
-                key={name}
-                icon={<AppIcon id="folder" size={16} />}
-                title={name}
-                hasChevron
-                wrap={(className, parts) => (
-                  <button
-                    type="button"
-                    className={`${className} w-full text-left`}
-                    onClick={() => {
-                      setPath(`${path === '/' ? '' : path}/${name}`);
-                    }}
-                  >
-                    {parts}
-                  </button>
-                )}
-              />
-            ))
+            <Loaded query={folder}>
+              {({ directories }) =>
+                directories.length === 0 ? (
+                  <FormMessage tone="muted" className="py-3">
+                    {t('backup.folders.empty', 'No folders in here.')}
+                  </FormMessage>
+                ) : (
+                  directories.map((name) => (
+                    <ListRow
+                      key={name}
+                      icon={<AppIcon id="folder" size={16} />}
+                      title={name}
+                      hasChevron
+                      wrap={(className, parts) => (
+                        <button
+                          type="button"
+                          className={`${className} w-full text-left`}
+                          onClick={() => {
+                            setPath(`${path === '/' ? '' : path}/${name}`);
+                          }}
+                        >
+                          {parts}
+                        </button>
+                      )}
+                    />
+                  ))
+                )
+              }
+            </Loaded>
           )}
         </Card>
 

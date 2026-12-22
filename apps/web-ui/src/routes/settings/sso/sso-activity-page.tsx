@@ -5,7 +5,13 @@
  * and the 72-slot strip), how many sign-ins went through it on each of the last 7 days, and the
  * log in words, grouped by day, with Everything / Problems / Accounts and Load more.
  */
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,9 +24,21 @@ import {
   type SsoHealthSample,
   type SsoSignInDay,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, buttonFace, Card, cn, Note, Segmented, toast } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  buttonFace,
+  Card,
+  cn,
+  Loading,
+  Note,
+  Segmented,
+  toast,
+} from '@nebulahome/ui';
 
+import { Loaded } from '@/components/loaded';
 import { toMessage } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { SettingsPage, SettingsSection } from '@/routes/settings/settings-ui';
 import { describeActivity } from '@/routes/settings/sso/sso-activity-text';
@@ -312,6 +330,8 @@ export function SsoActivityPage() {
      * @returns Next cursor token, when available.
      */
     getNextPageParam: (lastPage) => lastPage.nextCursor,
+    // The answers and the sign-ins come with the log: narrowing it does not take them away.
+    placeholderData: keepPreviousData,
   });
 
   const syncMutation = useMutation({
@@ -412,103 +432,118 @@ export function SsoActivityPage() {
         </Button>
       }
     >
-      {activityQuery.isError ? <Note tone="danger">{toMessage(activityQuery.error)}</Note> : null}
+      {activityQuery.isError && firstPage !== undefined ? (
+        <Note tone="danger">{toMessage(activityQuery.error)}</Note>
+      ) : null}
 
-      <SettingsSection label={t('settings.sso.activity.answersHeading', 'Last 24 hours')} isBare>
-        <Card edge="lit" className="flex flex-col gap-3.5 p-5">
-          <span className="text-ui font-medium text-foreground">{headline}</span>
-          <UptimeStrip buckets={firstPage?.buckets ?? []} size="full" now={now} label={headline} />
-          <div className="flex items-center justify-between text-caption text-foreground-subtle">
-            <span>{t('settings.sso.activity.axis24', '24h ago')}</span>
-            <span>{t('settings.sso.activity.axis18', '18h')}</span>
-            <span>{t('settings.sso.activity.axis12', '12h')}</span>
-            <span>{t('settings.sso.activity.axis6', '6h')}</span>
-            <span>{t('settings.sso.activity.axisNow', 'now')}</span>
-          </div>
-          <p className="text-caption text-foreground-subtle">
-            {t(
-              'settings.sso.activity.askNote',
-              'Nebula asks once a minute. Only 5 minutes in a row without an answer sign people out.',
-            )}
-          </p>
-        </Card>
-      </SettingsSection>
+      {isWaiting(activityQuery) ? (
+        <Loading size="page" />
+      ) : (
+        <>
+          {firstPage === undefined ? null : (
+            <>
+              <SettingsSection
+                label={t('settings.sso.activity.answersHeading', 'Last 24 hours')}
+                isBare
+              >
+                <Card edge="lit" className="flex flex-col gap-3.5 p-5">
+                  <span className="text-ui font-medium text-foreground">{headline}</span>
+                  <UptimeStrip buckets={firstPage.buckets} size="full" now={now} label={headline} />
+                  <div className="flex items-center justify-between text-caption text-foreground-subtle">
+                    <span>{t('settings.sso.activity.axis24', '24h ago')}</span>
+                    <span>{t('settings.sso.activity.axis18', '18h')}</span>
+                    <span>{t('settings.sso.activity.axis12', '12h')}</span>
+                    <span>{t('settings.sso.activity.axis6', '6h')}</span>
+                    <span>{t('settings.sso.activity.axisNow', 'now')}</span>
+                  </div>
+                  <p className="text-caption text-foreground-subtle">
+                    {t(
+                      'settings.sso.activity.askNote',
+                      'Nebula asks once a minute. Only 5 minutes in a row without an answer sign people out.',
+                    )}
+                  </p>
+                </Card>
+              </SettingsSection>
 
-      <SettingsSection
-        label={t('settings.sso.activity.signInsHeading', 'Sign-ins · last 7 days')}
-        isBare
-      >
-        <Card edge="lit" className="flex flex-col gap-4 p-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
-            <span className="text-ui font-medium text-foreground">{signInsHeadline}</span>
-            <span className="flex items-center gap-3 text-caption whitespace-nowrap text-foreground-subtle">
-              <span className="flex items-center gap-1.5">
-                <span aria-hidden="true" className="size-2 rounded-full bg-success/70" />
-                {t('settings.sso.activity.signIns.through', 'Went through')}
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span aria-hidden="true" className="size-2 rounded-full bg-danger/80" />
-                {t('settings.sso.activity.signIns.refused', 'Refused')}
-              </span>
-            </span>
-          </div>
-          {signIns.length === 0 ? null : (
-            <SignInBars days={signIns} language={i18n.language} label={signInsHeadline} />
+              <SettingsSection
+                label={t('settings.sso.activity.signInsHeading', 'Sign-ins · last 7 days')}
+                isBare
+              >
+                <Card edge="lit" className="flex flex-col gap-4 p-5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
+                    <span className="text-ui font-medium text-foreground">{signInsHeadline}</span>
+                    <span className="flex items-center gap-3 text-caption whitespace-nowrap text-foreground-subtle">
+                      <span className="flex items-center gap-1.5">
+                        <span aria-hidden="true" className="size-2 rounded-full bg-success/70" />
+                        {t('settings.sso.activity.signIns.through', 'Went through')}
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span aria-hidden="true" className="size-2 rounded-full bg-danger/80" />
+                        {t('settings.sso.activity.signIns.refused', 'Refused')}
+                      </span>
+                    </span>
+                  </div>
+                  {signIns.length === 0 ? null : (
+                    <SignInBars days={signIns} language={i18n.language} label={signInsHeadline} />
+                  )}
+                </Card>
+              </SettingsSection>
+            </>
           )}
-        </Card>
-      </SettingsSection>
 
-      <SettingsSection
-        label={t('settings.sso.activity.logHeading', 'Log')}
-        action={
-          <Segmented<SsoActivityFilter>
-            size="compact"
+          <SettingsSection
             label={t('settings.sso.activity.logHeading', 'Log')}
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: 'all', label: t('settings.sso.activity.filterAll', 'Everything') },
-              {
-                value: 'problems',
-                label: t('settings.sso.activity.filterProblems', 'Problems'),
-              },
-              {
-                value: 'accounts',
-                label: t('settings.sso.activity.filterAccounts', 'Accounts'),
-              },
-            ]}
-          />
-        }
-        isBare
-      >
-        {activityQuery.isPending ? (
-          <Card className="p-6 text-center text-ui-sm text-foreground-subtle">
-            {t('common.loading', 'Loading…')}
-          </Card>
-        ) : entries.length === 0 ? (
-          <Card className="p-6 text-center text-ui-sm text-foreground-subtle">
-            {t('settings.sso.activity.empty', 'No activity entries match this filter yet.')}
-          </Card>
-        ) : (
-          <Card edge="lit" padding="row">
-            {entries.map(renderEntry)}
-            {activityQuery.hasNextPage ? (
-              <div className="flex justify-center border-t border-border py-3">
-                <Button
-                  variant="ghost"
-                  size="compact"
-                  isBusy={activityQuery.isFetchingNextPage}
-                  onClick={() => {
-                    void activityQuery.fetchNextPage();
-                  }}
-                >
-                  {t('settings.sso.activity.loadMore', 'Load more')}
-                </Button>
-              </div>
-            ) : null}
-          </Card>
-        )}
-      </SettingsSection>
+            action={
+              <Segmented<SsoActivityFilter>
+                size="compact"
+                label={t('settings.sso.activity.logHeading', 'Log')}
+                value={filter}
+                onChange={setFilter}
+                options={[
+                  { value: 'all', label: t('settings.sso.activity.filterAll', 'Everything') },
+                  {
+                    value: 'problems',
+                    label: t('settings.sso.activity.filterProblems', 'Problems'),
+                  },
+                  {
+                    value: 'accounts',
+                    label: t('settings.sso.activity.filterAccounts', 'Accounts'),
+                  },
+                ]}
+              />
+            }
+            isBare
+          >
+            <Loaded query={activityQuery}>
+              {() =>
+                entries.length === 0 ? (
+                  <Card className="p-6 text-center text-ui-sm text-foreground-subtle">
+                    {t('settings.sso.activity.empty', 'No activity entries match this filter yet.')}
+                  </Card>
+                ) : (
+                  <Card edge="lit" padding="row">
+                    {entries.map(renderEntry)}
+                    {activityQuery.hasNextPage ? (
+                      <div className="flex justify-center border-t border-border py-3">
+                        <Button
+                          variant="ghost"
+                          size="compact"
+                          isBusy={activityQuery.isFetchingNextPage}
+                          onClick={() => {
+                            void activityQuery.fetchNextPage();
+                          }}
+                        >
+                          {t('settings.sso.activity.loadMore', 'Load more')}
+                        </Button>
+                      </div>
+                    ) : null}
+                  </Card>
+                )
+              }
+            </Loaded>
+          </SettingsSection>
+        </>
+      )}
     </SettingsPage>
   );
 }

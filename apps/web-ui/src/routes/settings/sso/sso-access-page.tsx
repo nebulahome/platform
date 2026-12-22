@@ -16,6 +16,7 @@ import {
   FormMessage,
   GroupLabel,
   IconWell,
+  Loading,
   Note,
   SaveBar,
   Switch,
@@ -133,9 +134,7 @@ export function SsoAccessPage() {
           icon: 'sliders-horizontal',
         }}
       >
-        <p className="py-8 text-center text-ui-sm text-foreground-subtle">
-          {t('common.loading', 'Loading…')}
-        </p>
+        <Loading size="page" />
       </SettingsPage>
     );
   }

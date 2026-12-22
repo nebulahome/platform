@@ -20,9 +20,11 @@ import {
   DataTable,
   EmptyNote,
   IconButton,
+  Loading,
   ModalMark,
   OverflowMenu,
   ProgressBar,
+  Spinner,
   toast,
 } from '@nebulahome/ui';
 
@@ -237,15 +239,7 @@ export function ArchiveTable(props: ArchiveTableProps) {
   });
 
   if (archives.isPending) {
-    return (
-      <p
-        role="status"
-        className="flex items-center gap-2 border-t border-border py-3.5 text-ui-sm text-foreground-subtle"
-      >
-        <AppIcon id="loader-circle" size={14} className="animate-spin motion-reduce:animate-none" />
-        {t('backup.reading', 'Reading the backups…')}
-      </p>
-    );
+    return <Loading className="border-t border-border" />;
   }
 
   const lookAgain = (
@@ -381,11 +375,7 @@ export function ArchiveTable(props: ArchiveTableProps) {
                           }}
                         >
                           {download.isPending && download.variables.name === archive.name ? (
-                            <AppIcon
-                              id="loader-circle"
-                              size={16}
-                              className="animate-spin motion-reduce:animate-none"
-                            />
+                            <Spinner size={16} />
                           ) : (
                             <AppIcon id="download" size={16} />
                           )}

@@ -27,7 +27,9 @@ import {
   Chip,
   cn,
   Collapse,
+  FormMessage,
   GroupLabel,
+  Loading,
   ProgressBar,
   toast,
 } from '@nebulahome/ui';
@@ -36,6 +38,7 @@ import { useSession } from '@/auth/session-store';
 import { Avatar, AvatarStack } from '@/components/avatar';
 import { text } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { PERMISSION_COUNT, PERMISSION_GROUPS, permissionLabel } from '@/lib/permission-labels';
 import { roleDescription, roleName } from '@/lib/role-names';
 import { signalled } from '@/lib/signalled';
@@ -69,7 +72,9 @@ function heldKeys(role: RoleView): Set<string> {
 type RoleRowProps = {
   readonly role: RoleView;
   readonly icon: IconView | undefined;
-  readonly people: readonly UserView[];
+
+  /** Who holds it; absent when the people could not be read, which the page says once. */
+  readonly people: readonly UserView[] | undefined;
   readonly isOpen: boolean;
   readonly isFirst: boolean;
   readonly canManage: boolean;
@@ -250,7 +255,9 @@ function RoleRow(props: RoleRowProps) {
         </span>
 
         <span className="flex flex-[0_0_150px] items-center gap-2.5">
-          {people.length === 0 ? (
+          {people === undefined ? (
+            <span className="text-ui-sm text-foreground-subtle">—</span>
+          ) : people.length === 0 ? (
             <span className="text-ui-sm text-foreground-subtle">
               {t('settings.roles.nobody', 'Nobody')}
             </span>
@@ -372,53 +379,55 @@ function RoleRow(props: RoleRowProps) {
           </div>
         ) : null}
 
-        <div className="flex flex-col gap-2">
-          <GroupLabel as="h4" className="pt-1">
-            {t('settings.roles.peopleCount', 'People · {{count}}', { count: people.length })}
-          </GroupLabel>
-          {people.length === 0 ? (
-            <span className="text-ui-sm text-foreground-subtle">
-              {t('settings.roles.nobodyYet', 'Nobody has this role yet.')}
-            </span>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {people.map((person) => {
-                const chipClass =
-                  'inline-flex h-8 items-center gap-2 rounded-pill border border-border-strong bg-surface-raised pr-3 pl-1.25 text-ui-sm font-medium text-foreground transition-colors';
-                const content = (
-                  <>
-                    <Avatar
-                      displayName={person.displayName}
-                      avatarUrl={person.avatarUrl}
-                      size="xs"
-                      tone={role.key === 'owner' ? 'owner' : 'auto'}
-                      toneSeed={person.id}
-                      isDecorative
-                    />
-                    <span className="truncate">{person.displayName}</span>
-                  </>
-                );
+        {people === undefined ? null : (
+          <div className="flex flex-col gap-2">
+            <GroupLabel as="h4" className="pt-1">
+              {t('settings.roles.peopleCount', 'People · {{count}}', { count: people.length })}
+            </GroupLabel>
+            {people.length === 0 ? (
+              <span className="text-ui-sm text-foreground-subtle">
+                {t('settings.roles.nobodyYet', 'Nobody has this role yet.')}
+              </span>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {people.map((person) => {
+                  const chipClass =
+                    'inline-flex h-8 items-center gap-2 rounded-pill border border-border-strong bg-surface-raised pr-3 pl-1.25 text-ui-sm font-medium text-foreground transition-colors';
+                  const content = (
+                    <>
+                      <Avatar
+                        displayName={person.displayName}
+                        avatarUrl={person.avatarUrl}
+                        size="xs"
+                        tone={role.key === 'owner' ? 'owner' : 'auto'}
+                        toneSeed={person.id}
+                        isDecorative
+                      />
+                      <span className="truncate">{person.displayName}</span>
+                    </>
+                  );
 
-                return canEditPeople ? (
-                  <Link
-                    key={person.id}
-                    to={`/settings/people/users/${person.id}`}
-                    className={cn(
-                      chipClass,
-                      'hover:border-primary/40 hover:bg-surface-high focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-                    )}
-                  >
-                    {content}
-                  </Link>
-                ) : (
-                  <span key={person.id} className={chipClass}>
-                    {content}
-                  </span>
-                );
-              })}
-            </div>
-          )}
-        </div>
+                  return canEditPeople ? (
+                    <Link
+                      key={person.id}
+                      to={`/settings/people/users/${person.id}`}
+                      className={cn(
+                        chipClass,
+                        'hover:border-primary/40 hover:bg-surface-high focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+                      )}
+                    >
+                      {content}
+                    </Link>
+                  ) : (
+                    <span key={person.id} className={chipClass}>
+                      {content}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="flex flex-col">
           <GroupLabel as="h4" className="pt-1 pb-2">
@@ -625,9 +634,10 @@ export function RolesPanel() {
     (role) => (role.ssoGroups?.length ?? 0) > 0 || role.isDefaultSsoRole === true,
   );
   const icons = useCatalogueIcons(list.map((role) => role.icon));
-  const people = [...(users.data ?? [])].sort((left, right) =>
-    left.displayName.localeCompare(right.displayName),
-  );
+  const people =
+    users.data === undefined
+      ? undefined
+      : [...users.data].sort((left, right) => left.displayName.localeCompare(right.displayName));
 
   return (
     <SettingsPage
@@ -650,60 +660,58 @@ export function RolesPanel() {
         ) : undefined
       }
     >
-      <Card edge="lit" className="overflow-hidden">
-        <div className="hidden items-center gap-x-5 border-b border-border bg-canvas/25 px-4.5 py-2.5 sm:flex">
-          <GroupLabel className="min-w-0 flex-[1_1_260px]">
-            {t('settings.roles.colRole', 'Role')}
-          </GroupLabel>
-          <GroupLabel className="flex-[0_0_150px]">
-            {t('settings.roles.colPermissions', 'Permissions')}
-          </GroupLabel>
-          <GroupLabel className="flex-[0_0_150px]">
-            {t('settings.roles.colPeople', 'People')}
-          </GroupLabel>
-          <span className="ml-auto w-4 shrink-0" aria-hidden="true" />
-        </div>
+      {roles.isLoadingError ? (
+        <FormMessage>{toMessage(roles.error)}</FormMessage>
+      ) : isWaiting(roles, users) ? (
+        <Loading size="page" />
+      ) : (
+        <>
+          {users.isLoadingError ? <FormMessage>{toMessage(users.error)}</FormMessage> : null}
 
-        {roles.isPending ? (
-          <p className="px-4.5 py-4 text-ui text-foreground-subtle">
-            {t('settings.roles.reading', 'Reading the roles…')}
-          </p>
-        ) : null}
+          <Card edge="lit" className="overflow-hidden">
+            <div className="hidden items-center gap-x-5 border-b border-border bg-canvas/25 px-4.5 py-2.5 sm:flex">
+              <GroupLabel className="min-w-0 flex-[1_1_260px]">
+                {t('settings.roles.colRole', 'Role')}
+              </GroupLabel>
+              <GroupLabel className="flex-[0_0_150px]">
+                {t('settings.roles.colPermissions', 'Permissions')}
+              </GroupLabel>
+              <GroupLabel className="flex-[0_0_150px]">
+                {t('settings.roles.colPeople', 'People')}
+              </GroupLabel>
+              <span className="ml-auto w-4 shrink-0" aria-hidden="true" />
+            </div>
 
-        {roles.isError ? (
-          <p role="alert" className="px-4.5 py-4 text-ui text-danger">
-            {toMessage(roles.error)}
-          </p>
-        ) : null}
-
-        {list.map((role, index) => (
-          <RoleRow
-            key={role.id}
-            role={role}
-            icon={role.icon === null ? undefined : icons.get(role.icon)}
-            people={people.filter((person) => person.role === role.key)}
-            isOpen={openKey === role.key}
-            isFirst={index === 0}
-            canManage={canManage}
-            canEditPeople={canEditPeople}
-            showSsoProtectedNote={ssoActive || hasSsoMappings}
-            showConfigureSsoLink={isOwner && ssoActive}
-            providerLabel={providerLabel}
-            onToggle={() => {
-              setOpenKey(openKey === role.key ? null : role.key);
-            }}
-            onDuplicate={() => {
-              setDialog({ kind: 'new', from: role });
-            }}
-            onEdit={() => {
-              setDialog({ kind: 'edit', role });
-            }}
-            onRemove={() => {
-              setDeleting(role);
-            }}
-          />
-        ))}
-      </Card>
+            {list.map((role, index) => (
+              <RoleRow
+                key={role.id}
+                role={role}
+                icon={role.icon === null ? undefined : icons.get(role.icon)}
+                people={people?.filter((person) => person.role === role.key)}
+                isOpen={openKey === role.key}
+                isFirst={index === 0}
+                canManage={canManage}
+                canEditPeople={canEditPeople}
+                showSsoProtectedNote={ssoActive || hasSsoMappings}
+                showConfigureSsoLink={isOwner && ssoActive}
+                providerLabel={providerLabel}
+                onToggle={() => {
+                  setOpenKey(openKey === role.key ? null : role.key);
+                }}
+                onDuplicate={() => {
+                  setDialog({ kind: 'new', from: role });
+                }}
+                onEdit={() => {
+                  setDialog({ kind: 'edit', role });
+                }}
+                onRemove={() => {
+                  setDeleting(role);
+                }}
+              />
+            ))}
+          </Card>
+        </>
+      )}
 
       <RoleDialog
         mode={dialog}

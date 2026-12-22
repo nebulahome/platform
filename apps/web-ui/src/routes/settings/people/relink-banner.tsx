@@ -17,6 +17,7 @@ import {
   cn,
   FormMessage,
   IconWell,
+  Loading,
   Pill,
   Segmented,
   toast,
@@ -72,7 +73,12 @@ export function RelinkBanner(props: RelinkBannerProps) {
             <AppIcon id="unlink-2" size={19} />
           </IconWell>
         }
-        title={t('people.relink.loading', 'Loading accounts waiting to be relinked…')}
+        title={
+          <Loading
+            size="line"
+            label={t('people.relink.loading', 'Loading accounts waiting to be relinked…')}
+          />
+        }
       />
     );
   }

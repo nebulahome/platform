@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Button, Card, FormMessage, Note, toast } from '@nebulahome/ui';
+import { Button, Card, FormMessage, Loading, Note, toast } from '@nebulahome/ui';
 
 import { Avatar } from '@/components/avatar';
 import { toMessage } from '@/lib/error-message';
@@ -116,9 +116,7 @@ export function DeclinedPage() {
       {error === null ? null : <FormMessage>{error}</FormMessage>}
 
       {declinedQuery.isPending ? (
-        <p className="py-8 text-center text-ui-sm text-foreground-subtle">
-          {t('people.loading', 'Loading…')}
-        </p>
+        <Loading size="page" />
       ) : declinedQuery.isError ? (
         <Note tone="danger">{toMessage(declinedQuery.error)}</Note>
       ) : (

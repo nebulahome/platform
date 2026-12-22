@@ -37,6 +37,7 @@ import {
   Button,
   Disclosure,
   FormMessage,
+  Loading,
   Modal,
   ModalActions,
   ModalMark,
@@ -59,11 +60,13 @@ import {
 } from '@/backup/api';
 import { expectedArchiveBytes } from '@/backup/estimates';
 import { useBackupProgress } from '@/backup/use-backup-progress';
+import { Loaded } from '@/components/loaded';
 import { PasswordField } from '@/components/password-field';
 import { defineMessage, text, translate, type Message } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
 import { formatBytes } from '@/lib/format-bytes';
 import { absoluteTime, durationText, relativeTime } from '@/lib/format-time';
+import { isWaiting } from '@/lib/is-waiting';
 import { saveTextFile } from '@/lib/save-text-file';
 import { signalled } from '@/lib/signalled';
 import { DeleteArchiveDialog } from '@/routes/settings/backup/delete-archive-dialog';
@@ -91,6 +94,7 @@ import {
   SettingsPage,
   SettingsRow,
   SettingsSection,
+  UnreadSection,
 } from '@/routes/settings/settings-ui';
 import { SETTINGS_QUERY_KEYS, fetchServerSettings, updateServerSettings } from '@/settings/api';
 
@@ -102,7 +106,7 @@ const KEYS = {
   frequency: 'backup.frequency',
 } as const;
 
-/** What the page falls back to until the settings are read. */
+/** What a schedule that cannot be understood is taken for. */
 const DEFAULT_SCHEDULE: BackupSchedule = { mode: 'quietest', time: '03:00', timezone: 'UTC' };
 
 /** The optional parts, with a line saying what each is. */
@@ -270,13 +274,14 @@ function scheduleNote(status: BackupStatusView | undefined, isEnabled: boolean):
  * will come on their own, and how big each is likely to be.
  *
  * @param status - The service's state.
- * @param isEnabled - Whether automatic backups are on, draft included.
+ * @param isEnabled - Whether automatic backups are on, draft included; null when the settings
+ *   could not be read.
  * @param archiveBytes - The expected size of an archive, or null before anything is known.
  * @returns The headline and the line under it.
  */
 function statusLine(
   status: BackupStatusView,
-  isEnabled: boolean,
+  isEnabled: boolean | null,
   archiveBytes: number | null,
 ): { readonly title: string; readonly note: string } {
   const last = status.lastBackup;
@@ -290,11 +295,13 @@ function statusLine(
           })
         : translate('backup.status.lastFailed', 'The last backup did not finish');
   const parts = [
-    isEnabled
-      ? next === null
-        ? translate('backup.status.on', 'Automatic backups are on')
-        : translate('backup.status.next', 'Next {{when}}', { when: absoluteTime(next) })
-      : translate('backup.status.off', 'Automatic backups are off'),
+    isEnabled === null
+      ? null
+      : isEnabled
+        ? next === null
+          ? translate('backup.status.on', 'Automatic backups are on')
+          : translate('backup.status.next', 'Next {{when}}', { when: absoluteTime(next) })
+        : translate('backup.status.off', 'Automatic backups are off'),
     archiveBytes === null
       ? null
       : translate('backup.status.each', '≈ {{size}} each, encrypted', {
@@ -389,7 +396,9 @@ export function BackupSettings() {
   const frequency: BackupFrequency = frequencyParsed.success
     ? frequencyParsed.data
     : { mode: 'daily' };
-  const archiveBytes = expectedArchiveBytes(status.data, sections);
+  // Which parts are taken is a setting: without it, the size is not known either.
+  const archiveBytes =
+    settings.data === undefined ? null : expectedArchiveBytes(status.data, sections);
   const isDirty = Object.keys(draft).length > 0;
 
   /**
@@ -460,16 +469,6 @@ export function BackupSettings() {
       await queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEYS.runs });
     },
   });
-  if (status.isPending || settings.isPending) {
-    return (
-      <SettingsPage path="/settings/system/backup">
-        <p className="text-ui text-foreground-subtle">
-          {t('backup.reading', 'Reading the backups…')}
-        </p>
-      </SettingsPage>
-    );
-  }
-
   if (status.isError) {
     return (
       <SettingsPage path="/settings/system/backup">
@@ -482,18 +481,20 @@ export function BackupSettings() {
     );
   }
 
+  if (status.isPending || isWaiting(settings, locations, runs)) {
+    return (
+      <SettingsPage path="/settings/system/backup">
+        <Loading size="page" />
+      </SettingsPage>
+    );
+  }
+
   const data = status.data;
   const quiet = data.quietTime;
   const estimates = data.estimates;
   const active = data.active;
   const keyInfo = data.key;
-  const headline = statusLine(data, isEnabled, archiveBytes);
-
-  // A run the card shows, or one still running, is not in the list yet: it moves there once the
-  // card is gone.
-  const pastRuns = (runs.data ?? []).filter(
-    (run) => run.status !== 'running' && run.id !== progress.shown?.runId,
-  );
+  const headline = statusLine(data, settings.data === undefined ? null : isEnabled, archiveBytes);
 
   return (
     <SettingsPage path="/settings/system/backup">
@@ -560,226 +561,236 @@ export function BackupSettings() {
         </SettingsCard>
       )}
 
-      <SettingsSection label={t('backup.schedule', 'Schedule')}>
-        <SettingsRow
-          searchId="backup.automatic"
-          title={t('backup.automatic', 'Automatic backups')}
-          note={scheduleNote(data, isEnabled)}
-          control={
-            <Switch
-              label={t('backup.automatic', 'Automatic backups')}
-              isOn={isEnabled}
-              disabled={!canWrite}
-              onChange={(isOn) => {
-                edit(KEYS.enabled, isOn);
-              }}
-            />
-          }
-        />
-
-        <SettingsRow
-          searchId="backup.frequency"
-          title={t('backup.frequency', 'How often')}
-          note={
-            frequency.mode === 'daily'
-              ? t('backup.frequencyNotes.daily', 'Every day.')
-              : frequency.mode === 'weekly'
-                ? t('backup.frequencyNotes.weekly', 'Once a week, on the day chosen.')
-                : t('backup.frequencyNotes.custom', 'On the days chosen.')
-          }
-          control={
-            <Segmented
-              label={t('backup.frequency', 'How often')}
-              disabled={!canWrite}
-              value={frequency.mode}
-              options={[
-                { value: 'daily', label: t('backup.frequencies.daily', 'Daily') },
-                { value: 'weekly', label: t('backup.frequencies.weekly', 'Weekly') },
-                { value: 'custom', label: t('backup.frequencies.custom', 'Custom') },
-              ]}
-              onChange={(mode) => {
-                const days: DayOfWeek[] =
-                  frequency.mode === 'custom'
-                    ? frequency.days
-                    : frequency.mode === 'weekly'
-                      ? [frequency.day]
-                      : ['sunday'];
-
-                edit(
-                  KEYS.frequency,
-                  mode === 'daily'
-                    ? { mode }
-                    : mode === 'weekly'
-                      ? { mode, day: days[0] ?? 'sunday' }
-                      : { mode, days },
-                );
-              }}
-            />
-          }
-        >
-          {frequency.mode === 'daily' ? undefined : (
-            <WeekdayPicker
-              label={
-                frequency.mode === 'weekly'
-                  ? t('backup.theDay', 'The day')
-                  : t('backup.theDays', 'The days')
-              }
-              isSingle={frequency.mode === 'weekly'}
-              disabled={!canWrite}
-              value={frequency.mode === 'weekly' ? [frequency.day] : frequency.days}
-              onChange={(days) => {
-                if (frequency.mode === 'weekly') {
-                  edit(KEYS.frequency, { mode: 'weekly', day: days[0] ?? frequency.day });
-                } else if (days.length > 0) {
-                  edit(KEYS.frequency, { mode: 'custom', days });
-                }
-              }}
-            />
-          )}
-        </SettingsRow>
-
-        <SettingsRow
-          searchId="backup.when"
-          title={t('backup.when', 'When')}
-          note={
-            schedule.mode === 'fixed' ? (
-              t('backup.whenFixed', 'At {{time}}, {{zone}} time.', {
-                time: schedule.time,
-                zone: schedule.timezone,
-              })
-            ) : quiet.state === 'ready' ? (
-              <>
-                {t('backup.quietest', 'When the house is quietest:')}{' '}
-                <strong className="font-medium text-foreground">{quiet.time}</strong>
-                {quiet.quietFrom === null || quiet.quietTo === null
-                  ? ''
-                  : t('backup.quietStretch', ', quiet from {{from}} to {{to}}', {
-                      from: quiet.quietFrom,
-                      to: quiet.quietTo,
-                    })}
-                {t('backup.learned', ' - learned from {{days}} days of activity, {{zone}} time.', {
-                  days: quiet.daysOfData,
-                  zone: quiet.timezone ?? schedule.timezone,
-                })}
-              </>
-            ) : quiet.state === 'learning' ? (
-              t(
-                'backup.learning',
-                "Learning the house's activity ({{days}} of {{needed}} days): at {{time}} until then.",
-                { days: quiet.daysOfData, needed: quiet.daysNeeded, time: schedule.time },
-              )
-            ) : (
-              t('backup.cannotLearn', '{{reason}}: at {{time}} instead.', {
-                reason:
-                  quiet.reason ?? t('backup.loadUnlearnable', 'The activity cannot be learned'),
-                time: schedule.time,
-              })
-            )
-          }
-          control={
-            <div className="flex items-center gap-2">
-              {schedule.mode === 'fixed' ? (
-                <TextField
-                  label={t('backup.time', 'Time')}
-                  isLabelHidden
-                  type="time"
+      {settings.data === undefined ? (
+        <UnreadSection label={t('backup.schedule', 'Schedule')} query={settings} />
+      ) : (
+        <>
+          <SettingsSection label={t('backup.schedule', 'Schedule')}>
+            <SettingsRow
+              searchId="backup.automatic"
+              title={t('backup.automatic', 'Automatic backups')}
+              note={scheduleNote(data, isEnabled)}
+              control={
+                <Switch
+                  label={t('backup.automatic', 'Automatic backups')}
+                  isOn={isEnabled}
                   disabled={!canWrite}
-                  value={schedule.time}
-                  className="w-28"
-                  onChange={(event) => {
-                    if (/^\d{2}:\d{2}$/u.test(event.target.value)) {
-                      editSchedule({ time: event.target.value });
+                  onChange={(isOn) => {
+                    edit(KEYS.enabled, isOn);
+                  }}
+                />
+              }
+            />
+
+            <SettingsRow
+              searchId="backup.frequency"
+              title={t('backup.frequency', 'How often')}
+              note={
+                frequency.mode === 'daily'
+                  ? t('backup.frequencyNotes.daily', 'Every day.')
+                  : frequency.mode === 'weekly'
+                    ? t('backup.frequencyNotes.weekly', 'Once a week, on the day chosen.')
+                    : t('backup.frequencyNotes.custom', 'On the days chosen.')
+              }
+              control={
+                <Segmented
+                  label={t('backup.frequency', 'How often')}
+                  disabled={!canWrite}
+                  value={frequency.mode}
+                  options={[
+                    { value: 'daily', label: t('backup.frequencies.daily', 'Daily') },
+                    { value: 'weekly', label: t('backup.frequencies.weekly', 'Weekly') },
+                    { value: 'custom', label: t('backup.frequencies.custom', 'Custom') },
+                  ]}
+                  onChange={(mode) => {
+                    const days: DayOfWeek[] =
+                      frequency.mode === 'custom'
+                        ? frequency.days
+                        : frequency.mode === 'weekly'
+                          ? [frequency.day]
+                          : ['sunday'];
+
+                    edit(
+                      KEYS.frequency,
+                      mode === 'daily'
+                        ? { mode }
+                        : mode === 'weekly'
+                          ? { mode, day: days[0] ?? 'sunday' }
+                          : { mode, days },
+                    );
+                  }}
+                />
+              }
+            >
+              {frequency.mode === 'daily' ? undefined : (
+                <WeekdayPicker
+                  label={
+                    frequency.mode === 'weekly'
+                      ? t('backup.theDay', 'The day')
+                      : t('backup.theDays', 'The days')
+                  }
+                  isSingle={frequency.mode === 'weekly'}
+                  disabled={!canWrite}
+                  value={frequency.mode === 'weekly' ? [frequency.day] : frequency.days}
+                  onChange={(days) => {
+                    if (frequency.mode === 'weekly') {
+                      edit(KEYS.frequency, { mode: 'weekly', day: days[0] ?? frequency.day });
+                    } else if (days.length > 0) {
+                      edit(KEYS.frequency, { mode: 'custom', days });
                     }
                   }}
                 />
-              ) : null}
-              <Segmented
-                label={t('backup.when', 'When')}
-                disabled={!canWrite}
-                value={schedule.mode}
-                options={[
-                  { value: 'fixed', label: t('backup.modes.fixed', 'At a time') },
-                  { value: 'quietest', label: t('backup.modes.quietest', 'Quietest') },
-                ]}
-                onChange={(mode) => {
-                  editSchedule({ mode });
-                }}
-              />
-            </div>
-          }
-        >
-          {schedule.mode === 'quietest' && quiet.profile.length > 0 ? (
-            <QuietProfile profile={quiet.profile} time={quiet.time} />
-          ) : undefined}
-        </SettingsRow>
-
-        {data.problems.length === 0 ? null : (
-          <SettingsNote tone="warning">
-            {data.problems.map((problem) => problem.message).join(' · ')}
-          </SettingsNote>
-        )}
-      </SettingsSection>
-
-      <SettingsSection label={t('backup.contents', 'Contents')}>
-        <SettingsRow
-          title={sectionName('configuration')}
-          note={
-            <>
-              {t(
-                'backup.sectionNotes.configuration',
-                'Users, devices, automations, settings, the installed integrations and the certificate. Always taken.',
               )}
-              {estimates === null ? '' : ` ≈ ${formatBytes(estimates.configuration)}`}
-            </>
-          }
-          control={
-            <span
-              className="text-foreground-subtle"
-              title={t('backup.alwaysIncluded', 'Always included')}
+            </SettingsRow>
+
+            <SettingsRow
+              searchId="backup.when"
+              title={t('backup.when', 'When')}
+              note={
+                schedule.mode === 'fixed' ? (
+                  t('backup.whenFixed', 'At {{time}}, {{zone}} time.', {
+                    time: schedule.time,
+                    zone: schedule.timezone,
+                  })
+                ) : quiet.state === 'ready' ? (
+                  <>
+                    {t('backup.quietest', 'When the house is quietest:')}{' '}
+                    <strong className="font-medium text-foreground">{quiet.time}</strong>
+                    {quiet.quietFrom === null || quiet.quietTo === null
+                      ? ''
+                      : t('backup.quietStretch', ', quiet from {{from}} to {{to}}', {
+                          from: quiet.quietFrom,
+                          to: quiet.quietTo,
+                        })}
+                    {t(
+                      'backup.learned',
+                      ' - learned from {{days}} days of activity, {{zone}} time.',
+                      {
+                        days: quiet.daysOfData,
+                        zone: quiet.timezone ?? schedule.timezone,
+                      },
+                    )}
+                  </>
+                ) : quiet.state === 'learning' ? (
+                  t(
+                    'backup.learning',
+                    "Learning the house's activity ({{days}} of {{needed}} days): at {{time}} until then.",
+                    { days: quiet.daysOfData, needed: quiet.daysNeeded, time: schedule.time },
+                  )
+                ) : (
+                  t('backup.cannotLearn', '{{reason}}: at {{time}} instead.', {
+                    reason:
+                      quiet.reason ?? t('backup.loadUnlearnable', 'The activity cannot be learned'),
+                    time: schedule.time,
+                  })
+                )
+              }
+              control={
+                <div className="flex items-center gap-2">
+                  {schedule.mode === 'fixed' ? (
+                    <TextField
+                      label={t('backup.time', 'Time')}
+                      isLabelHidden
+                      type="time"
+                      disabled={!canWrite}
+                      value={schedule.time}
+                      className="w-28"
+                      onChange={(event) => {
+                        if (/^\d{2}:\d{2}$/u.test(event.target.value)) {
+                          editSchedule({ time: event.target.value });
+                        }
+                      }}
+                    />
+                  ) : null}
+                  <Segmented
+                    label={t('backup.when', 'When')}
+                    disabled={!canWrite}
+                    value={schedule.mode}
+                    options={[
+                      { value: 'fixed', label: t('backup.modes.fixed', 'At a time') },
+                      { value: 'quietest', label: t('backup.modes.quietest', 'Quietest') },
+                    ]}
+                    onChange={(mode) => {
+                      editSchedule({ mode });
+                    }}
+                  />
+                </div>
+              }
             >
-              <AppIcon id="lock" size={16} />
-            </span>
-          }
-        />
-        {OPTIONAL_SECTIONS.map(({ key, note }) => (
-          <SettingsRow
-            key={key}
-            title={sectionName(key)}
-            note={`${text(note)}.${estimates === null ? '' : ` ≈ ${formatBytes(estimates[key])}`}`}
-            control={
-              <Switch
-                label={sectionName(key)}
-                isOn={sections[key]}
-                disabled={!canWrite}
-                onChange={(isOn) => {
-                  edit(KEYS.sections, { ...sections, [key]: isOn });
-                }}
+              {schedule.mode === 'quietest' && quiet.profile.length > 0 ? (
+                <QuietProfile profile={quiet.profile} time={quiet.time} />
+              ) : undefined}
+            </SettingsRow>
+
+            {data.problems.length === 0 ? null : (
+              <SettingsNote tone="warning">
+                {data.problems.map((problem) => problem.message).join(' · ')}
+              </SettingsNote>
+            )}
+          </SettingsSection>
+
+          <SettingsSection label={t('backup.contents', 'Contents')}>
+            <SettingsRow
+              title={sectionName('configuration')}
+              note={
+                <>
+                  {t(
+                    'backup.sectionNotes.configuration',
+                    'Users, devices, automations, settings, the installed integrations and the certificate. Always taken.',
+                  )}
+                  {estimates === null ? '' : ` ≈ ${formatBytes(estimates.configuration)}`}
+                </>
+              }
+              control={
+                <span
+                  className="text-foreground-subtle"
+                  title={t('backup.alwaysIncluded', 'Always included')}
+                >
+                  <AppIcon id="lock" size={16} />
+                </span>
+              }
+            />
+            {OPTIONAL_SECTIONS.map(({ key, note }) => (
+              <SettingsRow
+                key={key}
+                title={sectionName(key)}
+                note={`${text(note)}.${estimates === null ? '' : ` ≈ ${formatBytes(estimates[key])}`}`}
+                control={
+                  <Switch
+                    label={sectionName(key)}
+                    isOn={sections[key]}
+                    disabled={!canWrite}
+                    onChange={(isOn) => {
+                      edit(KEYS.sections, { ...sections, [key]: isOn });
+                    }}
+                  />
+                }
               />
-            }
-          />
-        ))}
-        <SettingsNote>
-          {estimates?.basis === 'last-backup'
-            ? t(
-                'backup.estimateLast',
-                'Sizes are estimated from what is stored now and from the last backup, so an archive may come out larger or smaller.',
-              )
-            : t(
-                'backup.estimate',
-                'Sizes are estimated from what is stored now, so an archive may come out larger or smaller.',
-              )}
-          {archiveBytes === null
-            ? ''
-            : ` ${t(
-                'backup.estimateEach',
-                'With these choices, each backup comes to about {{size}}.',
-                {
-                  size: formatBytes(archiveBytes),
-                },
-              )}`}
-          {` ${t('backup.estimateFull', 'Every backup is a full copy, encrypted with the backup key.')}`}
-        </SettingsNote>
-      </SettingsSection>
+            ))}
+            <SettingsNote>
+              {estimates?.basis === 'last-backup'
+                ? t(
+                    'backup.estimateLast',
+                    'Sizes are estimated from what is stored now and from the last backup, so an archive may come out larger or smaller.',
+                  )
+                : t(
+                    'backup.estimate',
+                    'Sizes are estimated from what is stored now, so an archive may come out larger or smaller.',
+                  )}
+              {archiveBytes === null
+                ? ''
+                : ` ${t(
+                    'backup.estimateEach',
+                    'With these choices, each backup comes to about {{size}}.',
+                    {
+                      size: formatBytes(archiveBytes),
+                    },
+                  )}`}
+              {` ${t('backup.estimateFull', 'Every backup is a full copy, encrypted with the backup key.')}`}
+            </SettingsNote>
+          </SettingsSection>
+        </>
+      )}
 
       <SettingsSection label={t('backup.key.section', 'Encryption key')}>
         <SettingsRow
@@ -840,102 +851,120 @@ export function BackupSettings() {
           ) : undefined
         }
       >
-        <div className="flex flex-col gap-3">
-          {[...(locations.data ?? [])]
-            .sort((a, b) =>
-              a.target.kind === 'system'
-                ? -1
-                : b.target.kind === 'system'
-                  ? 1
-                  : a.name.localeCompare(b.name),
-            )
-            .map((location) => (
-              <LocationCard
-                key={location.id}
-                location={location}
-                status={data}
-                frequency={frequency}
-                each={archiveBytes}
-                canWrite={canWrite}
-                canAct={canRestore}
-                highlighted={highlight?.locationId === location.id ? highlight.name : null}
-                onEdit={() => {
-                  setEditing(location);
-                }}
-                onUpload={(file) => {
-                  setUploading({ location, file });
-                }}
-                onRestore={setRestoring}
-                onDelete={(archive) => {
-                  setDeleting({ archive, locationName: location.name });
-                }}
-                onDownloadKey={() => {
-                  setKeyOpen(true);
-                }}
-              />
-            ))}
-        </div>
+        <Loaded query={locations}>
+          {(all) => (
+            <div className="flex flex-col gap-3">
+              {[...all]
+                .sort((a, b) =>
+                  a.target.kind === 'system'
+                    ? -1
+                    : b.target.kind === 'system'
+                      ? 1
+                      : a.name.localeCompare(b.name),
+                )
+                .map((location) => (
+                  <LocationCard
+                    key={location.id}
+                    location={location}
+                    status={data}
+                    frequency={frequency}
+                    each={archiveBytes}
+                    canWrite={canWrite}
+                    canAct={canRestore}
+                    highlighted={highlight?.locationId === location.id ? highlight.name : null}
+                    onEdit={() => {
+                      setEditing(location);
+                    }}
+                    onUpload={(file) => {
+                      setUploading({ location, file });
+                    }}
+                    onRestore={setRestoring}
+                    onDelete={(archive) => {
+                      setDeleting({ archive, locationName: location.name });
+                    }}
+                    onDownloadKey={() => {
+                      setKeyOpen(true);
+                    }}
+                  />
+                ))}
+            </div>
+          )}
+        </Loaded>
       </SettingsSection>
 
-      <SettingsSection label={t('backup.recentRuns', 'Recent runs')}>
-        {pastRuns.length === 0 ? (
-          <p className="py-4 text-ui text-foreground-subtle">
-            {t('backup.noRuns', 'Nothing has run yet.')}
-          </p>
-        ) : (
-          pastRuns.map((run) => {
-            const outcome = runOutcome(run);
-            const took =
-              run.finishedAt === null ? null : run.finishedAt.getTime() - run.startedAt.getTime();
-            const taken = run.destinations.filter((each) => each.status === 'success').length;
-
-            return (
-              <SettingsRow
-                key={run.id}
-                title={
-                  <span className="flex items-center gap-2">
-                    {run.kind === 'restore'
-                      ? t('backup.restore', 'Restore')
-                      : run.kind === 'upload'
-                        ? t('backup.uploadRun', 'Upload')
-                        : t('backup.backupRun', 'Backup')}
-                    <Badge size="small" tone={outcome.tone}>
-                      {outcome.words}
-                    </Badge>
-                  </span>
-                }
-                note={
-                  <>
-                    <span title={absoluteTime(run.startedAt)}>{relativeTime(run.startedAt)}</span>
-                    {run.kind === 'upload' ? '' : ` · ${triggerName(run.trigger)}`}
-                    {run.requestedBy === null
-                      ? ''
-                      : ` ${t('backup.by', 'by {{name}}', { name: run.requestedBy.username })}`}
-                    {run.archiveBytes === null ? '' : ` · ${formatBytes(run.archiveBytes)}`}
-                    {took === null ? '' : ` · ${durationText(took)}`}
-                    {run.kind === 'upload'
-                      ? run.destinations.map(
-                          (each) =>
-                            ` · ${t('backup.uploadTo', 'to {{name}}', { name: each.name })}`,
-                        )
-                      : null}
-                    {run.kind === 'upload' || run.destinations.length === 0
-                      ? ''
-                      : ` · ${t('backup.locationsTaken', '{{taken}} of {{count}} locations', {
-                          taken,
-                          count: run.destinations.length,
-                        })}`}
-                  </>
-                }
-              >
-                {run.error === null &&
-                run.destinations.every((each) => each.error === null) ? undefined : (
-                  <RunWhy run={run} />
-                )}
-              </SettingsRow>
+      <SettingsSection label={t('backup.recentRuns', 'Recent runs')} isBare={runs.isLoadingError}>
+        <Loaded query={runs}>
+          {(all) => {
+            // A run the card shows, or one still running, is not in the list yet: it moves there
+            // once the card is gone.
+            const pastRuns = all.filter(
+              (run) => run.status !== 'running' && run.id !== progress.shown?.runId,
             );
-          })
-        )}
+
+            return pastRuns.length === 0 ? (
+              <p className="py-4 text-ui text-foreground-subtle">
+                {t('backup.noRuns', 'Nothing has run yet.')}
+              </p>
+            ) : (
+              pastRuns.map((run) => {
+                const outcome = runOutcome(run);
+                const took =
+                  run.finishedAt === null
+                    ? null
+                    : run.finishedAt.getTime() - run.startedAt.getTime();
+                const taken = run.destinations.filter((each) => each.status === 'success').length;
+
+                return (
+                  <SettingsRow
+                    key={run.id}
+                    title={
+                      <span className="flex items-center gap-2">
+                        {run.kind === 'restore'
+                          ? t('backup.restore', 'Restore')
+                          : run.kind === 'upload'
+                            ? t('backup.uploadRun', 'Upload')
+                            : t('backup.backupRun', 'Backup')}
+                        <Badge size="small" tone={outcome.tone}>
+                          {outcome.words}
+                        </Badge>
+                      </span>
+                    }
+                    note={
+                      <>
+                        <span title={absoluteTime(run.startedAt)}>
+                          {relativeTime(run.startedAt)}
+                        </span>
+                        {run.kind === 'upload' ? '' : ` · ${triggerName(run.trigger)}`}
+                        {run.requestedBy === null
+                          ? ''
+                          : ` ${t('backup.by', 'by {{name}}', { name: run.requestedBy.username })}`}
+                        {run.archiveBytes === null ? '' : ` · ${formatBytes(run.archiveBytes)}`}
+                        {took === null ? '' : ` · ${durationText(took)}`}
+                        {run.kind === 'upload'
+                          ? run.destinations.map(
+                              (each) =>
+                                ` · ${t('backup.uploadTo', 'to {{name}}', { name: each.name })}`,
+                            )
+                          : null}
+                        {run.kind === 'upload' || run.destinations.length === 0
+                          ? ''
+                          : ` · ${t('backup.locationsTaken', '{{taken}} of {{count}} locations', {
+                              taken,
+                              count: run.destinations.length,
+                            })}`}
+                      </>
+                    }
+                  >
+                    {run.error === null &&
+                    run.destinations.every((each) => each.error === null) ? undefined : (
+                      <RunWhy run={run} />
+                    )}
+                  </SettingsRow>
+                );
+              })
+            );
+          }}
+        </Loaded>
       </SettingsSection>
 
       {canWrite && isDirty ? (

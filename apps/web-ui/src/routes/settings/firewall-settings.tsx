@@ -7,7 +7,7 @@
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { AppIcon, Button } from '@nebulahome/ui';
+import { AppIcon, Button, Loading } from '@nebulahome/ui';
 
 import {
   FirewallAuto,
@@ -17,8 +17,9 @@ import {
   FirewallTrustedSessions,
 } from './firewall-controls';
 import { FirewallLocationData } from './firewall-location-data';
-import { FirewallRules, useFirewallRules } from './firewall-rules';
+import { FirewallRules } from './firewall-rules';
 import { RowIcon, SettingsPage, SettingsRow, SettingsSection } from './settings-ui';
+import { useFirewallReads } from './use-firewall-reads';
 
 /**
  * Renders the page.
@@ -28,7 +29,7 @@ import { RowIcon, SettingsPage, SettingsRow, SettingsSection } from './settings-
 export function FirewallSettings() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const rules = useFirewallRules();
+  const { isReading, rules } = useFirewallReads();
 
   return (
     <SettingsPage
@@ -44,7 +45,9 @@ export function FirewallSettings() {
         </Button>
       </div>
 
-      <FirewallStatusCard rules={rules.data?.length ?? 0} />
+      {isReading ? <Loading size="page" /> : null}
+
+      <FirewallStatusCard rules={rules.data?.length} />
       <FirewallInternet />
       <FirewallRules />
       <FirewallAuto />
@@ -52,20 +55,22 @@ export function FirewallSettings() {
       <FirewallProxies />
       <FirewallLocationData />
 
-      <SettingsSection label={t('settings.firewall.history', 'History')}>
-        <SettingsRow
-          leading={
-            <RowIcon>
-              <AppIcon id="clock" className="size-4.5" />
-            </RowIcon>
-          }
-          title={t(
-            'settings.firewall.kept',
-            'Requests are kept 7 days, connections 30 days, totals 1 year',
-          )}
-          note={t('settings.firewall.keptNote', 'Then they are deleted on their own.')}
-        />
-      </SettingsSection>
+      {isReading ? null : (
+        <SettingsSection label={t('settings.firewall.history', 'History')}>
+          <SettingsRow
+            leading={
+              <RowIcon>
+                <AppIcon id="clock" className="size-4.5" />
+              </RowIcon>
+            }
+            title={t(
+              'settings.firewall.kept',
+              'Requests are kept 7 days, connections 30 days, totals 1 year',
+            )}
+            note={t('settings.firewall.keptNote', 'Then they are deleted on their own.')}
+          />
+        </SettingsSection>
+      )}
     </SettingsPage>
   );
 }

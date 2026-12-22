@@ -17,6 +17,7 @@ import { Link, useSearchParams } from 'react-router';
 
 import { AppIcon, Card, cn, GroupLabel, IconWell, Pill, type UiIconId } from '@nebulahome/ui';
 
+import { Loaded, type LoadedProps } from '@/components/loaded';
 import { text } from '@/i18n/messages';
 import { settingsPageAt } from '@/routes/settings/settings-tree';
 
@@ -251,6 +252,25 @@ export function SettingsSection(props: SettingsSectionProps) {
       </div>
       {isBare ? children : <SettingsCard className={className}>{children}</SettingsCard>}
     </section>
+  );
+}
+
+/**
+ * A section whose content is not here: why it could not be read, or the wait for it.
+ *
+ * @param props - The section.
+ * @param props.label - Its label, as when it is here.
+ * @param props.query - What it draws.
+ * @returns The section, without its card.
+ */
+export function UnreadSection(props: {
+  readonly label: ReactNode;
+  readonly query: LoadedProps<unknown>['query'];
+}) {
+  return (
+    <SettingsSection label={props.label} isBare>
+      <Loaded query={props.query}>{() => null}</Loaded>
+    </SettingsSection>
   );
 }
 

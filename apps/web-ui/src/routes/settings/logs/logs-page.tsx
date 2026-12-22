@@ -13,6 +13,7 @@ import {
   Card,
   iconButtonFace,
   IconButton,
+  Loading,
   NoMatches,
   Note,
   RowList,
@@ -28,6 +29,7 @@ import { LogViewer } from '@/components/log-viewer';
 import { numberFormat } from '@/i18n/formatters';
 import { text } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { useDebounced } from '@/lib/use-debounced';
 import { useListState } from '@/lib/use-list-state';
 import {
@@ -221,9 +223,6 @@ export function LogsPage() {
       }
     >
       {summary.isError ? <Note tone="danger">{toMessage(summary.error)}</Note> : null}
-      {summary.isPending ? (
-        <p className="text-ui text-foreground-subtle">{t('common.loading', 'Loading…')}</p>
-      ) : null}
       {summary.data === undefined ? null : (
         <LogsSummary summary={summary.data} filter={filter} onChange={change} />
       )}
@@ -318,8 +317,15 @@ export function LogsPage() {
       ) : null}
 
       {filter.view === 'lines' ? (
-        <LogsLines selection={selection} onClear={isNarrowed(filter) ? reset : undefined} />
+        <LogsLines
+          selection={selection}
+          isGraphWaiting={isWaiting(summary)}
+          onClear={isNarrowed(filter) ? reset : undefined}
+        />
       ) : null}
+
+      {/* The live view has a wait of its own, and so have the lines. */}
+      {filter.view === 'problems' && isWaiting(summary) ? <Loading size="page" /> : null}
 
       {filter.view !== 'problems' || summary.data === undefined ? null : summary.data.problems
           .length === 0 ? (

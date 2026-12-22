@@ -21,6 +21,7 @@ import {
   FormMessage,
   IconWell,
   ListRow,
+  Loading,
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
@@ -149,7 +150,7 @@ function ProblemDetail(props: ProblemRowProps) {
   });
 
   if (detail.isPending) {
-    return <p className="pb-4 text-ui text-foreground-subtle">{t('common.loading', 'Loading…')}</p>;
+    return <Loading size="line" className="pb-4" />;
   }
 
   if (detail.isError) {
