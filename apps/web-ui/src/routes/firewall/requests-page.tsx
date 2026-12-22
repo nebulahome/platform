@@ -27,6 +27,7 @@ import {
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
+import { RepeatCount } from '@/components/repeat-count';
 import {
   FIREWALL_QUERY_KEYS,
   downloadFirewallCsv,
@@ -45,7 +46,6 @@ import {
   AddressBars,
   AddressStatusCard,
   FirewallEventLine,
-  RepeatCount,
   RequestMethod,
   StatusCode,
 } from './address-parts';

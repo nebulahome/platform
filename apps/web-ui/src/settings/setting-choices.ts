@@ -11,7 +11,7 @@
  * meaning 30. The floors come from the catalogue, so a level can never be offered a duration its
  * own schema would refuse.
  */
-import { PINO_LEVEL_BY_NAME, type JsonValue } from '@nebulahome/contracts';
+import { type JsonValue } from '@nebulahome/contracts';
 
 import { translate } from '@/i18n/messages';
 
@@ -109,22 +109,6 @@ export function durationLabel(days: number): string {
     defaultValue_one: '{{count}} day',
     defaultValue_other: '{{count}} days',
   });
-}
-
-/**
- * The six log levels, coarsest last.
- *
- * The stored value is pino's number rather than its name, so the label is the name and the value
- * is what the column holds.
- *
- * @returns The choices.
- */
-export function logLevelChoices(): Choice[] {
-  // The level's own name stays English, as it does in every log line (RULES.md 1).
-  return Object.entries(PINO_LEVEL_BY_NAME).map(([name, level]) => ({
-    value: String(level),
-    label: translate('settings.data.levelAndAbove', '{{level}} and above', { level: name }),
-  }));
 }
 
 /**

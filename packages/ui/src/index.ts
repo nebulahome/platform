@@ -111,6 +111,12 @@ export { CheckList, type CheckListItem, type CheckListProps } from './components
 export { ColorSwatches, type ColorSwatchesProps } from './components/color-swatches.js';
 export { EmptyState, type EmptyStateProps } from './components/empty-state.js';
 export {
+  EventBars,
+  type EventBar,
+  type EventBarsProps,
+  type EventBarTone,
+} from './components/event-bars.js';
+export {
   FIELD_LABEL_CLASSES,
   FieldShell,
   type FieldIds,

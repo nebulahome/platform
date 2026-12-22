@@ -243,6 +243,14 @@ const SsoAccessPage = lazy(async () =>
     default: module.SsoAccessPage,
   })),
 );
+const LogsPage = lazy(async () =>
+  import('@/routes/settings/logs/logs-page').then((module) => ({ default: module.LogsPage })),
+);
+const LogSettingsPage = lazy(async () =>
+  import('@/routes/settings/logs/log-settings-page').then((module) => ({
+    default: module.LogSettingsPage,
+  })),
+);
 const AuditPage = lazy(async () =>
   import('@/routes/settings/audit/audit-page').then((module) => ({ default: module.AuditPage })),
 );
@@ -929,6 +937,25 @@ export function SessionRoutes() {
                 section={t('settings.sections.monitor', 'Monitor')}
               >
                 <SystemMonitor />
+              </RequiresPermission>
+            }
+          />
+          <Route
+            path="system/logs"
+            element={
+              <RequiresPermission permission="logs:read" section={t('logs.title', 'Logs')}>
+                <LogsPage />
+              </RequiresPermission>
+            }
+          />
+          <Route
+            path="system/logs/settings"
+            element={
+              <RequiresPermission
+                permission="settings:read"
+                section={t('logs.settings.title', 'Log settings')}
+              >
+                <LogSettingsPage />
               </RequiresPermission>
             }
           />

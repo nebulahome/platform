@@ -289,7 +289,7 @@ export function AuditPage() {
           to="/settings/data/retention"
           className="text-caption text-primary hover:text-primary-hover"
         >
-          {t('audit.retention', 'How long it is kept')}
+          {t('common.howLongKept', 'How long it is kept')}
         </Link>
       </div>
     </SettingsPage>

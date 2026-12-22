@@ -11,7 +11,6 @@ import { describe, expect, it } from 'vitest';
 import { RETENTION_MINIMUM_DAYS } from '@nebulahome/contracts';
 
 import {
-  logLevelChoices,
   asWord,
   decodeNumberChoice,
   durationLabel,
@@ -80,16 +79,5 @@ describe('durationLabel', () => {
     [1825, '5 years'],
   ])('calls %d days %j', (days, expected) => {
     expect(durationLabel(days)).toBe(expected);
-  });
-});
-
-describe('logLevelChoices', () => {
-  it('offers pino numbers as values and names as labels', () => {
-    // The column holds the number; nobody should have to know that to change the setting.
-    expect(logLevelChoices()).toContainEqual({ value: '30', label: 'info and above' });
-  });
-
-  it('offers all six levels', () => {
-    expect(logLevelChoices()).toHaveLength(6);
   });
 });

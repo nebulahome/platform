@@ -3821,7 +3821,8 @@
     "next": "Avanti",
     "continue": "Continua",
     "showEverything": "Mostra tutto",
-    "nothingCalled": "Niente che si chiami “{{query}}”."
+    "nothingCalled": "Niente che si chiami “{{query}}”.",
+    "howLongKept": "Per quanto si conservano"
   },
   "containers": {
     "compose": {
@@ -8502,7 +8503,123 @@
     "truncated": "Le righe più vecchie sono state tralasciate: erano troppe da portare in una volta.",
     "unwrap": "Tieni ogni riga su una sola linea",
     "which": "Quali righe",
-    "wrap": "Manda a capo le righe lunghe"
+    "wrap": "Manda a capo le righe lunghe",
+    "pageLine": "Cosa hanno scritto Nebula, le integrazioni e i pacchetti.",
+    "views": {
+      "problems": "Problemi",
+      "lines": "Tutte le righe",
+      "live": "In diretta"
+    },
+    "periods": {
+      "hour": "1 h",
+      "day": "24 h",
+      "week": "7 giorni",
+      "fortnight": "14 giorni"
+    },
+    "browser": "Browser",
+    "legend": {
+      "errors": "Errori",
+      "warnings": "Avvisi",
+      "info": "Info",
+      "debug": "Ogni passaggio"
+    },
+    "found": {
+      "none": "Nessun problema",
+      "around_one": "{{count}} problema intorno alle {{time}}",
+      "around_many": "{{count}} problemi intorno alle {{time}}",
+      "around_other": "{{count}} problemi intorno alle {{time}}",
+      "on_one": "{{count}} problema il {{time}}",
+      "on_many": "{{count}} problemi il {{time}}",
+      "on_other": "{{count}} problemi il {{time}}",
+      "hour_one": "{{count}} problema nell'ultima ora",
+      "hour_many": "{{count}} problemi nell'ultima ora",
+      "hour_other": "{{count}} problemi nell'ultima ora",
+      "day_one": "{{count}} problema nelle ultime 24 ore",
+      "day_many": "{{count}} problemi nelle ultime 24 ore",
+      "day_other": "{{count}} problemi nelle ultime 24 ore",
+      "week_one": "{{count}} problema negli ultimi 7 giorni",
+      "week_many": "{{count}} problemi negli ultimi 7 giorni",
+      "week_other": "{{count}} problemi negli ultimi 7 giorni",
+      "fortnight_one": "{{count}} problema negli ultimi 14 giorni",
+      "fortnight_many": "{{count}} problemi negli ultimi 14 giorni",
+      "fortnight_other": "{{count}} problemi negli ultimi 14 giorni"
+    },
+    "period": "Quanto indietro",
+    "barLabel": "{{time}}: errori {{errors}}, avvisi {{warnings}}",
+    "now": "Ora",
+    "view": "Cosa mostrare",
+    "searchAll": "Cerca nei log",
+    "sources": "Origini",
+    "findSource": "Cerca un'origine",
+    "allSources": "Tutte le origini",
+    "groups": {
+      "integrations": "Integrazioni",
+      "packages": "Pacchetti"
+    },
+    "ofDevice": "Solo {{name}}",
+    "ofTrace": "Solo cosa ha fatto una singola azione",
+    "noProblems": "Nessun problema con questi filtri.",
+    "noLines": "Nessuna riga con questi filtri.",
+    "older": "Carica righe più vecchie",
+    "downloadFailed": "Impossibile scaricare i log",
+    "downloadAll": "Scarica i log",
+    "why": "Perché",
+    "when": "Quando",
+    "firstAndLast": "Prima volta {{first}}, ultima {{last}}",
+    "device": "Dispositivo",
+    "askedBy": "Chiesto da",
+    "steps": "Cosa è successo, passo per passo",
+    "justBefore": "Subito prima",
+    "around": "Righe vicine",
+    "recording": {
+      "notStarted": "La registrazione non è partita",
+      "notStopped": "La registrazione non si è fermata",
+      "stop": "Ferma",
+      "start": "Avvia",
+      "running": "Registrazione di ogni passaggio di {{name}} fino alle {{time}}",
+      "offer": "Registra ogni passaggio di {{name}}",
+      "why": "Per 30 minuti, per vedere cosa fa subito prima del problema. Poi si ferma da solo."
+    },
+    "settings": {
+      "title": "Impostazioni dei log",
+      "line": "Quanto si scrive, e cosa esce in docker logs.",
+      "saved": "Log salvati",
+      "howMuch": "Quanto scrivere",
+      "written": {
+        "problems": "Problemi",
+        "problemsNote": "Solo errori e avvisi.",
+        "normal": "Normale",
+        "normalNote": "Errori, avvisi e cosa fa ogni servizio.",
+        "everything": "Tutto",
+        "everythingNote": "Ogni passaggio di ogni servizio: molte più righe, e più spazio su disco."
+      },
+      "keptFor": "Conservati per {{span}}",
+      "keptForever": "Conservati per sempre",
+      "keptNote": "Si imposta con il resto della cronologia, in Conservazione.",
+      "openRetention": "Apri Conservazione",
+      "goesOut": {
+        "title": "Cosa esce",
+        "note": "Lo vede chiunque possa leggere l'output di questo container.",
+        "errors": "Errori",
+        "problems": "Problemi",
+        "everything": "Tutto"
+      },
+      "hidden": {
+        "title": "Nascondi i nomi di",
+        "note": "Solo qui. La pagina Log li mostra ancora.",
+        "locks": "Serrature",
+        "cameras": "Telecamere",
+        "positions": "Posizioni",
+        "calendars": "Calendari"
+      },
+      "secrets": "Password, token e chiavi",
+      "secretsNote": "Tolti ovunque vengano riconosciuti, anche nei log salvati.",
+      "alwaysHidden": "Sempre nascosti",
+      "example": "Come appare"
+    },
+    "mostOften_one": "Più spesso: {{what}} ({{count}} volta)",
+    "mostOften_many": "Più spesso: {{what}} ({{count}} volte)",
+    "mostOften_other": "Più spesso: {{what}} ({{count}} volte)"
   },
   "maintenance": {
     "back": "Torna alle impostazioni",
@@ -8907,7 +9024,6 @@
       "houseLanguage": "Lingua della casa",
       "installation": "Questa installazione",
       "ladderProblem": "La conservazione non può diminuire man mano che la risoluzione si fa più grossolana: grezzi <= 1m <= 1h <= 1d, null per ultimo",
-      "levelAndAbove": "{{level}} e superiori",
       "lifetimes": {
         "12h": "12 ore",
         "day": "Un giorno",
@@ -8916,7 +9032,6 @@
         "week": "Una settimana",
         "year": "Un anno"
       },
-      "logLevel": "Livello dei log",
       "reading": "Lettura delle impostazioni…",
       "rows": {
         "audit": "Registro di controllo",
@@ -8952,7 +9067,13 @@
       "now": "adesso",
       "ago": "{{span}} fa",
       "keptFor": "conservate per",
-      "historyAndLogs": "Cronologia e log"
+      "historyAndLogs": "Cronologia e log",
+      "shorten": {
+        "title": "Eliminare i dati più vecchi?",
+        "text": "Quello che era conservato da più tempo viene eliminato entro un giorno, e non si può recuperare.",
+        "confirm": "Salva ed elimina",
+        "line": "{{what}}: più vecchi di {{span}}"
+      }
     },
     "descriptions": {
       "backupEnabled": "Se i backup vengono fatti secondo la loro pianificazione",
@@ -8960,7 +9081,7 @@
       "backupSchedule": "L'ora del giorno in cui parte un backup: fissa, oppure la più tranquilla appresa",
       "backupSections": "Quali parti facoltative include un backup; la configurazione è sempre inclusa",
       "historyAutomationRunsRetentionDays": "Per quanto tempo si tengono le tracce delle esecuzioni delle automazioni",
-      "historyLogsMinLevel": "Le righe sotto questo livello pino vengono scartate all'arrivo, non salvate",
+      "historyLogsMinLevel": "Quali righe si conservano nei log",
       "historyLogsRetentionDays": "Per quanto tempo si tengono i log dell'applicazione",
       "historyStateHistoryRetentionDays": "Per quanto tempo si tengono i cambi di stato delle entità",
       "historyTelemetryRawRetentionDays": "Per quanto tempo le letture grezze restano a piena risoluzione",
@@ -12578,7 +12699,6 @@
     },
     "recordedAs": "Registrato come",
     "refused": "Rifiutato",
-    "retention": "Per quanto si conserva",
     "search": "Cerca nel registro di controllo",
     "special": {
       "entityLock": "{{who}} ha chiuso a chiave {{thing}}",

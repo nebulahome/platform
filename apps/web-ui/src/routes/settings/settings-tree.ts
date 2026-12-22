@@ -165,6 +165,16 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
         permission: 'system:read',
       },
       {
+        path: '/settings/system/logs',
+        label: defineMessage('logs.title', 'Logs'),
+        description: defineMessage(
+          'logs.pageLine',
+          'What Nebula, the integrations and the packages wrote.',
+        ),
+        icon: 'file-text',
+        permission: 'logs:read',
+      },
+      {
         path: '/settings/system/backup',
         label: defineMessage('settings.tree.backup', 'Backup'),
         description: defineMessage(
