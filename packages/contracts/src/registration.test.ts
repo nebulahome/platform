@@ -233,6 +233,37 @@ describe('sensor class registration', () => {
     ).toBe('total_increasing');
   });
 
+  it('takes how a reading is shown, in any unit of its class that converts', () => {
+    /**
+     * Whether a cell's voltage registers, shown a way.
+     *
+     * @param display - How it is shown.
+     * @returns True when it is taken.
+     */
+    const takes = (display: Record<string, unknown>): boolean =>
+      registerDeviceRequestSchema.safeParse({
+        ...request(),
+        entities: [
+          {
+            entityId: 'sensor.lab_cell',
+            key: 'cell',
+            name: 'Cell',
+            capabilities: { sensor_numeric: {} },
+            deviceClass: 'voltage',
+            unitOfMeasurement: 'V',
+            display,
+          },
+        ],
+      }).success;
+
+    expect(takes({ unit: 'V', decimals: 3 })).toBe(true);
+    expect(takes({ unit: 'kV' })).toBe(true);
+    expect(takes({ decimals: 0 })).toBe(true);
+    expect(takes({ unit: 'A' })).toBe(false);
+    expect(takes({ decimals: 7 })).toBe(false);
+    expect(takes({})).toBe(false);
+  });
+
   it('lets binary and classless sensors through without a catalogue unit', () => {
     expect(
       registerDeviceRequestSchema.safeParse({

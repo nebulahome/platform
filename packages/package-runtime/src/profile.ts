@@ -31,6 +31,7 @@ import {
   ENTITY_STATE_CLASSES,
   capabilityNameSchema,
   declaredCapabilitiesSchema,
+  entityDisplaySchema,
   entityIndexSchema,
   entityKeySchema,
   entityLinkHintSchema,
@@ -294,6 +295,12 @@ export const entityProfileSchema = z
     deviceClass: z.string().max(64).optional(),
     stateClass: z.enum(ENTITY_STATE_CLASSES).optional(),
     displayPrecision: z.int().min(0).max(6).optional(),
+
+    /**
+     * How the number is shown, where its class's usual unit or decimals would mislead:
+     * `{ "unit": "V", "decimals": 3 }` for a battery cell. The owner can still change it.
+     */
+    display: entityDisplaySchema.optional(),
 
     /**
      * What links it to the same reading reached another way: its key in the transport's terms

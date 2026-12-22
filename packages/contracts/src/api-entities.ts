@@ -17,6 +17,7 @@ import { integrationIdSchema } from './integrations.js';
 import { jsonObjectSchema } from './json.js';
 import { entityLinkViewSchema } from './links.js';
 import { ENTITY_STATE_CLASSES } from './registration.js';
+import { entityDisplaySchema } from './sensor-classes.js';
 import { TAGS_PER_ROW_MAXIMUM, tagKeySchema } from './tags.js';
 import { timestampSchema } from './timestamp.js';
 
@@ -81,6 +82,9 @@ export const entityViewSchema = z.object({
 
   /** How many decimals a numeric reading is shown with, when the integration says. */
   displayPrecision: z.int().min(0).max(6).nullable().optional(),
+
+  /** How its integration or package has it shown, where it says so; the owner's choice wins. */
+  declaredDisplay: entityDisplaySchema.nullable().optional(),
 
   /** The unit its owner reads it in, one of its class's; null or absent for the closest one. */
   displayUnit: z.string().nullable().optional(),

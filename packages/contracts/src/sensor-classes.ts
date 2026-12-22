@@ -166,6 +166,23 @@ export const sensorClassSchema = z
     }
   });
 
+/**
+ * How an integration or a package has its entity's number shown, where the class's own way would
+ * mislead: a battery cell's volts to the thousandth. The owner can still change it.
+ */
+export const entityDisplaySchema = z
+  .strictObject({
+    /** Any unit of the entity's class that converts. */
+    unit: z.string().min(1).max(32).optional(),
+    decimals: z.int().min(0).max(6).optional(),
+  })
+  .refine((display) => display.unit !== undefined || display.decimals !== undefined, {
+    message: 'Says a unit, decimals or both',
+  });
+
+/** How an integration or a package has its entity's number shown. */
+export type EntityDisplay = z.output<typeof entityDisplaySchema>;
+
 /** One sensor class in the catalogue. */
 export type SensorClass = z.output<typeof sensorClassSchema>;
 

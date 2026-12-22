@@ -90,6 +90,7 @@ beforeAll(async () => {
         name: 'Temperature',
         unitOfMeasurement: '°C',
         deviceClass: 'temperature',
+        config: { display: { decimals: 3 } },
       },
       { ...common, entityId: relayId, key: 'relay', name: 'Relay' },
       {
@@ -166,6 +167,13 @@ describe('how the owner reads a numeric sensor', () => {
 
     expect(status).toBe(200);
     expect(read.displayDecimals).toBe(2);
+  });
+
+  it('serves how the integration has it shown beside the owner’s choice', async () => {
+    const { read } = await change(temperatureId, { displayDecimals: null });
+
+    expect(read).toMatchObject({ declaredDisplay: { decimals: 3 }, displayDecimals: null });
+    expect((await change(powerId, { displayUnit: null })).read.declaredDisplay).toBeNull();
   });
 
   it('refuses both on an entity that reads no number', async () => {

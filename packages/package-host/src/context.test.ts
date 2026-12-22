@@ -30,6 +30,7 @@ import {
   SUPERVISOR_SERVICE,
   syncPackageRequestSchema,
   type SyncPackageRequest,
+  type EntityDisplay,
 } from '@nebulahome/contracts';
 import { createLogger } from '@nebulahome/logging';
 import { defineEntityType, field } from '@nebulahome/package-sdk';
@@ -265,11 +266,16 @@ describe("a package's context", () => {
      * @param fields - Its class and unit.
      * @param fields.deviceClass - Its class.
      * @param fields.unitOfMeasurement - The unit its device speaks.
+     * @param fields.display - How it is shown.
      * @returns The entity.
      */
     const sensor = (
       objectId: string,
-      fields: { readonly deviceClass?: string; readonly unitOfMeasurement?: string },
+      fields: {
+        readonly deviceClass?: string;
+        readonly unitOfMeasurement?: string;
+        readonly display?: EntityDisplay;
+      },
     ) => ({
       domain: 'sensor' as const,
       objectId,
@@ -283,9 +289,17 @@ describe("a package's context", () => {
         externalId: 'meter',
         name: 'Meter',
         entities: [
-          sensor('power', { deviceClass: 'power', unitOfMeasurement: 'kW' }),
+          sensor('power', {
+            deviceClass: 'power',
+            unitOfMeasurement: 'kW',
+            display: { unit: 'kW', decimals: 2 },
+          }),
           sensor('outside', { deviceClass: 'temperature', unitOfMeasurement: '°F' }),
-          sensor('noise', { deviceClass: 'power', unitOfMeasurement: 'furlongs' }),
+          sensor('noise', {
+            deviceClass: 'power',
+            unitOfMeasurement: 'furlongs',
+            display: { unit: 'kW' },
+          }),
           sensor('missing', { deviceClass: 'energy' }),
           sensor('plain', { unitOfMeasurement: 'pulses' }),
         ],
@@ -300,6 +314,7 @@ describe("a package's context", () => {
       deviceClass: 'power',
       unitOfMeasurement: 'W',
       stateClass: 'measurement',
+      display: { unit: 'kW', decimals: 2 },
     });
     expect(registered['sensor.nvr_outside']).toMatchObject({
       deviceClass: 'temperature',
@@ -307,6 +322,7 @@ describe("a package's context", () => {
     });
     expect(registered['sensor.nvr_noise']).toMatchObject({ unitOfMeasurement: 'furlongs' });
     expect(registered['sensor.nvr_noise']).not.toHaveProperty('deviceClass');
+    expect(registered['sensor.nvr_noise']).not.toHaveProperty('display');
     expect(registered['sensor.nvr_missing']).toMatchObject({
       deviceClass: 'energy',
       unitOfMeasurement: 'Wh',

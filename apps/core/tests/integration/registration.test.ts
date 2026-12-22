@@ -234,6 +234,62 @@ describe('completing a device the API created', () => {
     expect(directory.get(relay)?.capabilities.get('on_off')).toEqual({ isAssumed: true });
   });
 
+  it('keeps how the bundle has a reading shown, and never the owner’s own choice', async () => {
+    const cell = parseEntityId(`sensor.reg_${suffix}_cell`);
+    const entity = {
+      entityId: cell,
+      key: 'cell',
+      name: 'Cell',
+      capabilities: { sensor_numeric: {} },
+      deviceClass: 'voltage',
+      unitOfMeasurement: 'V',
+    };
+    const relayOf = (request().entities as unknown[])[0];
+
+    /**
+     * Registers the cell again and reads its row.
+     *
+     * @param display - How the bundle has it shown; undefined when it no longer says.
+     * @returns The bundle's word and the owner's.
+     */
+    const registered = async (display?: Record<string, unknown>) => {
+      await register({ entities: [relayOf, { ...entity, ...(display && { display }) }] });
+
+      const [row] = await database.db
+        .select({
+          config: schema.registry.entities.config,
+          displayUnit: schema.registry.entities.displayUnit,
+          displayDecimals: schema.registry.entities.displayDecimals,
+        })
+        .from(schema.registry.entities)
+        .where(eq(schema.registry.entities.entityId, cell));
+
+      return row;
+    };
+
+    expect(await registered({ unit: 'V', decimals: 3 })).toEqual({
+      config: { display: { unit: 'V', decimals: 3 } },
+      displayUnit: null,
+      displayDecimals: null,
+    });
+
+    await database.db
+      .update(schema.registry.entities)
+      .set({ displayUnit: 'mV', displayDecimals: 1 })
+      .where(eq(schema.registry.entities.entityId, cell));
+
+    const owned = { displayUnit: 'mV', displayDecimals: 1 };
+
+    expect(await registered({ decimals: 2 })).toEqual({
+      config: { display: { decimals: 2 } },
+      ...owned,
+    });
+    expect(await registered()).toEqual({ config: {}, ...owned });
+
+    // The device goes back to its relay alone, as the next tests expect it.
+    await register({ replacesEntities: true });
+  });
+
   it('owns the device by its integration, not by a package', async () => {
     const [row] = await database.db
       .select({

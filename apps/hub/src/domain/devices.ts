@@ -125,6 +125,7 @@ export function describeDevice(
       ...(entity.displayPrecision === undefined
         ? {}
         : { displayPrecision: entity.displayPrecision }),
+      ...(entity.display === undefined ? {} : { display: entity.display }),
       // Only Matter's place: a code driver may still say more, which the registration refuses.
       ...(entity.link?.matter === undefined ? {} : { link: { matter: entity.link.matter } }),
       ...(entity.isEnabledByDefault === undefined

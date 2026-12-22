@@ -548,6 +548,7 @@ export function createDeclarativeIntegration(
           ...(entity.displayPrecision === undefined
             ? {}
             : { displayPrecision: entity.displayPrecision }),
+          ...(entity.display === undefined ? {} : { display: entity.display }),
           ...(entity.link === undefined ? {} : { link: entity.link }),
           ...(entity.isEnabledByDefault === undefined
             ? {}

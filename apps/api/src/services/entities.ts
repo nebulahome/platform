@@ -12,6 +12,7 @@
  * than left to be discovered.
  */
 import { and, asc, eq, gt, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { z } from 'zod';
 
 import type { BusClient } from '@nebulahome/bus';
 import {
@@ -22,6 +23,7 @@ import {
   displayUnitsOf,
   effectiveDomainOf,
   ENTITY_STATE_CLASSES,
+  entityDisplaySchema,
   entityViewSchema,
   isOriginalKind,
   linkSourcesReplySchema,
@@ -33,6 +35,7 @@ import {
   UNIT_SYSTEMS,
   ValidationError,
   type CapabilityName,
+  type EntityDisplay,
   type EntityLinkView,
   type EntityQuery,
   type EntityStateClass,
@@ -427,6 +430,7 @@ function toView(
         : { domain: row.domain ?? row.entityId.split('.')[0], deviceClass: row.deviceClass },
     stateClass: stateClassOf(row.stateClass),
     displayPrecision: row.displayPrecision,
+    declaredDisplay: declaredDisplayOf(row.config),
     displayUnit: row.displayUnit,
     displayDecimals: row.displayDecimals,
     isEnabled: row.isEnabled,
@@ -960,6 +964,18 @@ export async function withSources(
       }),
     },
   };
+}
+
+/**
+ * How an entity's integration or package has it shown, as its registration left it.
+ *
+ * @param config - The entity's `config`.
+ * @returns The unit and decimals, or null when it says neither.
+ */
+function declaredDisplayOf(config: unknown): EntityDisplay | null {
+  const parsed = z.object({ display: entityDisplaySchema }).safeParse(config);
+
+  return parsed.success ? parsed.data.display : null;
 }
 
 /**

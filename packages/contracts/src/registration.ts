@@ -20,7 +20,12 @@ import { iconIdSchema } from './icons.js';
 import { integrationIdSchema } from './integrations.js';
 import { jsonObjectSchema } from './json.js';
 import { packageIdSchema } from './package-id.js';
-import { resolveStateClass, sensorRegistrationIssue } from './sensor-classes.js';
+import {
+  entityDisplaySchema,
+  fromCanonical,
+  resolveStateClass,
+  sensorRegistrationIssue,
+} from './sensor-classes.js';
 
 /** The bus service name `core` answers registration on. */
 export const CORE_SERVICE = 'core';
@@ -194,6 +199,9 @@ export const entityRegistrationSchema = z
     stateClass: z.enum(ENTITY_STATE_CLASSES).optional(),
     displayPrecision: z.int().min(0).max(6).optional(),
 
+    /** Kept in the entity's `config.display`: how the bundle has its number shown. */
+    display: entityDisplaySchema.optional(),
+
     /** Kept in the entity's `config.link`: what links it to its twin on another transport. */
     link: entityLinkHintSchema.optional(),
 
@@ -212,6 +220,16 @@ export const entityRegistrationSchema = z
         code: 'custom',
         path: ['unitOfMeasurement'],
         message: issue,
+      });
+    }
+
+    const unit = entity.display?.unit;
+
+    if (unit !== undefined && fromCanonical(entity.deviceClass ?? '', 1, unit) === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['display', 'unit'],
+        message: `${entity.entityId} cannot be shown in ${unit}`,
       });
     }
   })

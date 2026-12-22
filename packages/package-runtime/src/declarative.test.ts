@@ -134,6 +134,20 @@ describe('describe', () => {
     });
   });
 
+  it('carries how a bundle has an entity shown', () => {
+    const shown = integrationProfileSchema.parse({
+      ...PROFILE_JSON,
+      entities: PROFILE_JSON.entities.map((entity) => ({
+        ...entity,
+        display: { unit: 'V', decimals: 3 },
+      })),
+    });
+    const described = createDeclarativeIntegration(manifest(), shown).describe(claim(), {});
+
+    expect(described.entities[0]?.display).toEqual({ unit: 'V', decimals: 3 });
+    expect(integration().describe(claim(), {}).entities[0]).not.toHaveProperty('display');
+  });
+
   it('falls back to the identifier when the device reports no name', () => {
     const bare: Claim = { deviceKey: '192.168.1.40', externalId: 'relay-aabbcc', descriptor: {} };
 
