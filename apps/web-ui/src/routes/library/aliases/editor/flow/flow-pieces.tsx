@@ -226,10 +226,8 @@ export function PartRow(props: {
   const { flash } = useBlockLook(partId(def.key));
   const value = valueOf(def);
   const isPicture = isDrawnLarge(def);
-  // Room is kept for a chart still being read; a day with nothing in it has none.
-  const hasChart =
-    ['number', 'boolean', 'enum'].includes(def.kind) &&
-    (trace?.track.kind !== 'none' || trace.edited !== undefined);
+  // A day not read yet, or with nothing in it, takes no room: the name stands in the middle.
+  const hasChart = trace !== null && (trace.track.kind !== 'none' || trace.edited !== undefined);
 
   return (
     <button
@@ -259,7 +257,7 @@ export function PartRow(props: {
       }}
     >
       <AppIcon id={partIcon(def)} size={18} className="shrink-0 text-[var(--lane)]" />
-      <span className="flex min-w-0 grow flex-col gap-1.25">
+      <span className="flex min-w-0 grow flex-col">
         <span className="flex items-center gap-1.75 text-ui text-foreground">
           <span className="truncate">{partLabel(def)}</span>
           {isEdited ? (
@@ -277,11 +275,16 @@ export function PartRow(props: {
             revision={state?.image?.revision ?? null}
             contentType={state?.image?.contentType ?? 'image/jpeg'}
           />
-        ) : hasChart ? (
-          <span className="relative block h-5.5 w-full max-w-37.5">
-            {trace === null ? null : <PartChart {...trace} />}
+        ) : (
+          <span
+            className={cn(
+              'relative block w-full max-w-37.5 transition-[height,margin] duration-300 ease-out',
+              hasChart ? 'mt-1.25 h-5.5' : 'h-0',
+            )}
+          >
+            {hasChart ? <PartChart {...trace} /> : null}
           </span>
-        ) : null}
+        )}
       </span>
       {isPicture ? null : <PartValue def={def} value={value} reading={reading} />}
       {flash === null ? null : (

@@ -279,6 +279,24 @@ describe('the alias editor', () => {
     });
   });
 
+  it('acts with the keys on the block that has the focus', async () => {
+    await openEditor(LIGHTS);
+    action('brightness/bright').focus();
+    fireEvent.keyDown(action('brightness/bright'), { key: 'd', ctrlKey: true });
+    await waitFor(() => {
+      expect(document.querySelectorAll('[data-action^="brightness/"]')).toHaveLength(3);
+    });
+    action('brightness/bright').focus();
+    fireEvent.keyDown(action('brightness/bright'), { key: 'Delete' });
+    await waitFor(() => {
+      expect(document.querySelector('[data-action="brightness/bright"]')).toBeNull();
+    });
+    fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+    await waitFor(() => {
+      expect(action('brightness/bright')).toBeTruthy();
+    });
+  });
+
   it('puts the saved version back, and asks before it is left with changes', async () => {
     await openEditor(LIGHTS);
     fireEvent.contextMenu(row('brightness'));

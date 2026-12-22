@@ -34,6 +34,11 @@ import {
   Slider,
   Switch,
   WeekdayPicker,
+  BlockAdd,
+  BlockPlate,
+  PlateHead,
+  PlateLines,
+  type PlateLine,
 } from '@nebulahome/ui';
 
 import { ColorPicker } from '@/components/color-picker';
@@ -769,6 +774,82 @@ export function BlockCellSample() {
         words="On"
         trace="dimmed"
       />
+    </div>
+  );
+}
+
+/**
+ * The plates of an alias's flow, each with the state it is in.
+ *
+ * @returns The plates.
+ */
+export function BlockPlateSample() {
+  /**
+   * Nothing opens here.
+   *
+   * @returns Nothing.
+   */
+  const onSelect = (): void => undefined;
+  const opens = { onSelect, isSelected: false };
+  const lines: readonly PlateLine[] = [
+    { icon: 'arrow-down-to-line', tone: 'when', text: 'It is set' },
+    { icon: 'unplug', tone: 'muted', text: 'Not sent to 3 lights' },
+    { icon: 'list-filter', tone: 'if', text: 'Only if it is dark' },
+    { icon: 'lightbulb', tone: 'then', text: 'Lounge light · level = value' },
+    { icon: 'clock', tone: 'control', text: 'Wait 5 min', isDisabled: true },
+  ];
+  const head = (
+    <PlateHead icon="gauge" kicker="Input" note="Device" title="Living room temperature" />
+  );
+
+  return (
+    <div className="grid w-full max-w-3xl items-start gap-4 sm:grid-cols-2">
+      <BlockPlate {...opens} label="Plain" tint="var(--color-primary)">
+        {head}
+      </BlockPlate>
+      <BlockPlate
+        {...opens}
+        label="On the path of what is chosen"
+        tint="var(--color-cyan)"
+        lit="var(--color-cyan)"
+      >
+        {head}
+      </BlockPlate>
+      <BlockPlate {...opens} label="Several as one" tint="var(--color-primary)" isStacked>
+        <PlateHead
+          icon="lightbulb"
+          kicker="Input"
+          note="Several devices"
+          title="3 lights, average"
+        />
+      </BlockPlate>
+      <BlockPlate
+        {...opens}
+        label="With what is wrong"
+        tint="var(--color-primary)"
+        issue={{
+          tone: 'danger',
+          text: 'Not in this house',
+          action: { label: 'Choose', onPress: onSelect },
+        }}
+      >
+        <PlateHead icon="triangle-alert" kicker="Input" note="Device" title="sensor.sold" isMono />
+      </BlockPlate>
+      <BlockPlate {...opens} label="An action" tint="var(--color-cyan)">
+        <PlateLines lines={lines} />
+      </BlockPlate>
+      <BlockPlate
+        {...opens}
+        label="An action, kept but disabled"
+        tint="var(--color-cyan)"
+        isDisabled
+        issue={{ tone: 'warning', text: 'No steps yet' }}
+      >
+        <PlateLines lines={lines.slice(0, 1)} />
+      </BlockPlate>
+      <BlockAdd placement="wire" size="small" onClick={onSelect}>
+        Add an action
+      </BlockAdd>
     </div>
   );
 }

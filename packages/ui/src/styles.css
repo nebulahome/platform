@@ -1421,18 +1421,10 @@
   --issue: var(--color-warning);
 }
 
-.block-plate[data-stacked]::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  right: 6px;
-  bottom: -5px;
-  left: 6px;
-  height: 20px;
-  border: 1px solid var(--color-border);
-  border-top: 0;
-  border-radius: 0 0 13px 13px;
-  background: var(--color-surface);
+.block-plate[data-stacked] {
+  box-shadow:
+    0 10px 0 -6px var(--color-surface),
+    0 10px 0 -5px var(--color-border-strong);
 }
 
 .block-plate-issue {

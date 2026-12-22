@@ -130,7 +130,9 @@ function TreeMap(props: Pick<TreeCanvasProps, 'layout' | 'view' | 'isMapOn'>) {
     top <= bounds.y + 4 &&
     left + free.width / zoom >= bounds.x + bounds.width - 4 &&
     top + free.height / zoom >= bounds.y + bounds.height - 4;
-  const isShown = isMapOn && !isCode && !isInside;
+  // Where React Flow starts from, before the view goes to the start card: nothing to map yet.
+  const isPlaced = x !== 0 || y !== 0;
+  const isShown = isMapOn && !isCode && isPlaced && !isInside;
 
   return (
     <MiniMap

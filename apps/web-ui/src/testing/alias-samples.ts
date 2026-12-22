@@ -85,7 +85,7 @@ def on():
  * @param fields - What differs.
  * @returns The alias.
  */
-function anAlias(
+export function anAlias(
   fields: Partial<AliasView> & Pick<AliasView, 'id' | 'entityId' | 'name' | 'behavesAs' | 'parts'>,
 ): AliasView {
   return {

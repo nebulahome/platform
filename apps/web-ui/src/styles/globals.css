@@ -865,7 +865,7 @@
 
 :is(.alias-flow, .alias-cards)[data-off] > div {
   filter: grayscale(1);
-  opacity: 0.55;
+  opacity: 0.72;
 }
 
 .alias-flow[data-off] .alias-wires path {

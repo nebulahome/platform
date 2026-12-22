@@ -677,10 +677,11 @@ function DeviceList(props: {
       query,
     ),
   );
-  // What is picked stays in sight, whatever is searched for.
+  const listed = found.slice(0, SHOWN_DEVICES);
+  // A row stays where it is when it is ticked; one the search leaves out is kept over the others.
   const shown = [
-    ...entities.filter((entity) => picked.has(entity.entityId)),
-    ...found.filter((entity) => !picked.has(entity.entityId)).slice(0, SHOWN_DEVICES),
+    ...entities.filter((entity) => picked.has(entity.entityId) && !listed.includes(entity)),
+    ...listed,
   ];
 
   return (
@@ -730,10 +731,10 @@ function DeviceList(props: {
             />
           ))
         )}
-        {found.length > shown.length ? (
+        {found.length > listed.length ? (
           <p className="border-t border-border px-4 py-2.5 text-caption text-foreground-subtle">
             {t('aliasEditor.new.more', '{{count}} more: search to find them.', {
-              count: found.length - shown.length,
+              count: found.length - listed.length,
             })}
           </p>
         ) : null}

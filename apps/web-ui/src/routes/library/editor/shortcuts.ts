@@ -20,6 +20,8 @@ export type EditorKeys = {
   readonly onEscape?: () => boolean;
 
   /** What is done to the selected block. */
+  /** What has the focus and can be acted on without being chosen: it comes first. */
+  readonly aimed?: () => string | null;
   readonly onDuplicate?: (id: string) => void;
   readonly onRemove?: (id: string) => void;
   readonly onCopy?: (id: string) => void;
@@ -120,7 +122,7 @@ export function useEditorShortcuts(keys: EditorKeys): void {
         return;
       }
 
-      if (isTyping(event.target) || isSomethingOpen() || state.view === 'code') {
+      if (isTyping(event.target) || isSomethingOpen() || state.view !== 'canvas') {
         return;
       }
 
@@ -147,7 +149,7 @@ export function useEditorShortcuts(keys: EditorKeys): void {
         return;
       }
 
-      const selected = state.selectedId;
+      const selected = latest.current.aimed?.() ?? state.selectedId;
 
       if (selected !== null && isMod && key === 'c' && onCopy !== undefined) {
         onCopy(selected);

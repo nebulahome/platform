@@ -1048,29 +1048,41 @@ function FlowKeys(props: { readonly onSave: () => void }) {
   const { defs, canWrite } = useAliasScope();
   const actions = useAliasActions();
   /**
-   * What the keys are about: the action that has the focus, else the value chosen.
+   * What a key is about.
    *
-   * @param chosen - What is chosen.
-   * @returns The value, and the action when it is one.
+   * @param id - An action, or a value.
+   * @returns The value, and the action when it is one; null for anything else.
    */
   const aimOf = (
-    chosen: string,
+    id: string,
   ): { readonly def: AliasPartDef; readonly action: string | null } | null => {
-    const block = document.activeElement?.closest<HTMLElement>('[data-action]');
-    const [key, action] = (block?.dataset['action'] ?? '').split('/');
-    const def = defs.find((each) => each.key === (key === '' ? partOfId(chosen) : key));
+    const [part = '', action = null] = id.startsWith('a:')
+      ? id.slice(2).split('/')
+      : [partOfId(id) ?? ''];
+    const def = defs.find((each) => each.key === part);
 
-    return def === undefined ? null : { def, action: action ?? null };
+    return def === undefined ? null : { def, action };
   };
 
   useEditorShortcuts({
     onSave,
+    /**
+     * The block that has the focus: an action is never chosen in the flow, it opens.
+     *
+     * @returns Its id, or null.
+     */
+    aimed: () => {
+      const block = document.activeElement?.closest<HTMLElement>('[data-action], [data-part]');
+      const { action, part } = block?.dataset ?? {};
+
+      return action !== undefined ? `a:${action}` : part !== undefined ? partId(part) : null;
+    },
     ...(canWrite
       ? {
           /**
            * Copies the action beside itself.
            *
-           * @param id - What is chosen.
+           * @param id - What it is about.
            */
           onDuplicate: (id) => {
             const aim = aimOf(id);
@@ -1082,7 +1094,7 @@ function FlowKeys(props: { readonly onSave: () => void }) {
           /**
            * Takes the action out, or the value.
            *
-           * @param id - What is chosen.
+           * @param id - What it is about.
            */
           onRemove: (id) => {
             const aim = aimOf(id);
@@ -1096,7 +1108,7 @@ function FlowKeys(props: { readonly onSave: () => void }) {
           /**
            * Keeps the action on the clipboard.
            *
-           * @param id - What is chosen.
+           * @param id - What it is about.
            */
           onCopy: (id) => {
             const aim = aimOf(id);
@@ -1108,7 +1120,7 @@ function FlowKeys(props: { readonly onSave: () => void }) {
           /**
            * Puts the copied action on the value.
            *
-           * @param id - What is chosen.
+           * @param id - What it is about.
            */
           onPaste: (id) => {
             const aim = aimOf(id);
