@@ -59,8 +59,12 @@ export type FanOutPorts = {
   /** Its live state, for a rollback; undefined when it never reported. */
   readonly snapshot: (entityId: string) => CapabilityState | undefined;
 
-  /** Sends one command and resolves once it is accepted. */
-  readonly send: (entityId: string, step: CommandStep) => Promise<void>;
+  /**
+   * Sends one command and resolves once it is accepted. `undoing` comes with a rollback's commands
+   * alone: it aborts when the rollback's own time is up, and whatever ended the sending before it
+   * does not hold them back.
+   */
+  readonly send: (entityId: string, step: CommandStep, undoing?: AbortSignal) => Promise<void>;
 
   /** Called before a refusal is noted; throws to abandon everything. */
   readonly onRefused?: () => void;
@@ -138,7 +142,7 @@ async function rollBack(
   ports: FanOutPorts,
 ): Promise<Map<Work, RollbackOutcome>> {
   const results = new Map<Work, RollbackOutcome>();
-  const rollbackEnds = Date.now() + ROLLBACK_MS;
+  const undoing = AbortSignal.timeout(ROLLBACK_MS);
 
   await forEachConcurrently(work, FAN_OUT_CONCURRENCY, async (entry) => {
     const { entityId } = entry.member;
@@ -154,13 +158,13 @@ async function rollBack(
 
     try {
       for (const step of commands) {
-        if (Date.now() > rollbackEnds) {
+        if (undoing.aborted) {
           throw new Error('Rollback ran out of time');
         }
 
         // Sequential per entity on purpose: restore in command order.
         // eslint-disable-next-line no-await-in-loop -- see above
-        await ports.send(entityId, step);
+        await ports.send(entityId, step, undoing);
         entry.sent.push(step);
       }
 

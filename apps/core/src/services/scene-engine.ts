@@ -207,7 +207,10 @@ export class SceneEngine {
     }
 
     const time = new Date();
-    const deadline = time.getTime() + request.deadlineMs;
+    const inTime = AbortSignal.any([
+      AbortSignal.timeout(request.deadlineMs),
+      ...(request.signal === undefined ? [] : [request.signal]),
+    ]);
     const outcomes = await sendToMembers(work, document.onFailure, {
       /**
        * What an entity can do.
@@ -241,9 +244,12 @@ export class SceneEngine {
        *
        * @param entityId - The entity.
        * @param step - The command.
+       * @param undoing - Ends a rollback, which has its own time after the scene's is up.
        */
-      send: async (entityId, step) => {
-        if (Date.now() > deadline || request.signal?.aborted === true) {
+      send: async (entityId, step, undoing) => {
+        const signal = undoing ?? inTime;
+
+        if (signal.aborted) {
           throw new Error('The scene ran out of time');
         }
 
@@ -254,6 +260,7 @@ export class SceneEngine {
           context: request.context,
           traceId: request.traceId,
           logger,
+          signal,
         });
       },
     });

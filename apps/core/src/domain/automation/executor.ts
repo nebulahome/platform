@@ -790,13 +790,14 @@ export class Executor {
        *
        * @param entityId - The entity.
        * @param step - The command.
+       * @param undoing - Ends a rollback, which the run's own end does not cut short.
        */
-      send: async (entityId, step) => {
+      send: async (entityId, step, undoing) => {
         await this.#ports.command(
           entityId,
           step.capability as CapabilityName,
           step.params as JsonObject,
-          signal,
+          undoing ?? signal,
         );
       },
       /** Ends the run when it was cancelled meanwhile, rather than noting a failure. */
