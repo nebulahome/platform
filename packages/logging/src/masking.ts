@@ -44,8 +44,9 @@ const SECRET_SHAPES: readonly (readonly [RegExp, string])[] = [
     /\b((?:[\w-]*(?:password|passwd|secret|token|api[_-]?key))["']?\s*[=:]\s*["']?)[^\s"',;&]+/giu,
     `$1${REDACTION_PLACEHOLDER}`,
   ],
-  // Postgres quotes the row it refused, which can be a person's password hash.
-  [/(Failing row contains \()[\s\S]*(\))/gu, `$1${REDACTION_PLACEHOLDER}$2`],
+  // Postgres quotes the row it refused, which can be a person's password hash: all of it, over
+  // several lines too, up to what it says next.
+  [/(Failing row contains \()[\s\S]*?(\)\.?(?=\n[A-Z]+: |$))/gu, `$1${REDACTION_PLACEHOLDER}$2`],
 ];
 
 /**

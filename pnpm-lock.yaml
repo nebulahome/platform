@@ -318,9 +318,6 @@ importers:
 
   apps/logger:
     dependencies:
-      '@nebulahome/bus':
-        specifier: workspace:*
-        version: link:../../packages/bus
       '@nebulahome/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -333,9 +330,12 @@ importers:
       '@nebulahome/logging':
         specifier: workspace:*
         version: link:../../packages/logging
-      fastify:
-        specifier: ^5.12.1
-        version: 5.12.1
+      drizzle-orm:
+        specifier: ^0.45.2
+        version: 0.45.2(postgres@3.4.9)
+      zod:
+        specifier: ^4.5.4
+        version: 4.5.4
     devDependencies:
       '@nebulahome/eslint-config':
         specifier: workspace:*
@@ -346,6 +346,9 @@ importers:
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
+      vitest:
+        specifier: ^4.1.11
+        version: 4.1.11(@types/node@22.20.1)(@vitest/coverage-v8@4.1.11)(jsdom@30.0.1(@noble/hashes@2.4.0))(vite@8.2.2(@types/node@22.20.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.0))
 
   apps/netwatch:
     dependencies:
