@@ -20,10 +20,14 @@ import {
  * A figure as the reader's language writes it (English, with its region from this machine).
  *
  * @param value - The number.
- * @returns "42.26", or however the reader's English writes it.
+ * @param decimals - How many decimals it is written with.
+ * @returns "21.5", or however the reader's English writes it.
  */
-function figure(value: number): string {
-  return numberFormat({ maximumFractionDigits: 2 }).format(value);
+function figure(value: number, decimals: number): string {
+  return numberFormat({
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(value);
 }
 
 /**
@@ -66,13 +70,21 @@ function entity(overrides: Partial<EntityView> = {}): EntityView {
 
 describe('describeState', () => {
   it('writes a numeric reading with its unit, and a percentage without a space', () => {
-    expect(describeState({ sensor_numeric: { value: 215 } }, entity())).toBe('215 °C');
+    expect(describeState({ sensor_numeric: { value: 215 } }, entity())).toBe(
+      `${figure(215, 1)} °C`,
+    );
     expect(
-      describeState({ sensor_numeric: { value: 87 } }, entity({ unitOfMeasurement: '%' })),
+      describeState(
+        { sensor_numeric: { value: 87 } },
+        entity({ deviceClass: 'humidity', unitOfMeasurement: '%' }),
+      ),
     ).toBe('87%');
     expect(
-      describeState({ sensor_numeric: { value: 42.256 } }, entity({ unitOfMeasurement: 'lx' })),
-    ).toBe(`${figure(42.26)} lx`);
+      describeState(
+        { sensor_numeric: { value: 42.256 } },
+        entity({ deviceClass: 'illuminance', unitOfMeasurement: 'lx' }),
+      ),
+    ).toBe('42 lx');
   });
 
   it('uses the words the device class calls for on a binary sensor', () => {
@@ -106,7 +118,7 @@ describe('describeState', () => {
         },
         entity(),
       ),
-    ).toBe(`${figure(21.5)} °C → 22 °C · Heating`);
+    ).toBe(`${figure(21.5, 1)} °C → ${figure(22, 1)} °C · Heating`);
   });
 
   it('shows a dash for an entity that has never reported, or reported nonsense', () => {
@@ -125,8 +137,8 @@ describe('describeState', () => {
         }),
       ),
     ).toEqual({
-      figure: figure(0.09),
-      unit: 'A',
+      figure: '90',
+      unit: 'mA',
       classLabel: 'Current',
     });
     expect(
@@ -151,7 +163,7 @@ describe('readingOf', () => {
       receivedAt: Date.parse('2026-09-12T00:01:00.500Z'),
     });
 
-    expect(reading.text).toBe('220 °C');
+    expect(reading.text).toBe(`${figure(220, 1)} °C`);
     expect(reading.isLive).toBe(true);
     expect(reading.at).toEqual(new Date('2026-09-12T00:01:00.500Z'));
   });
@@ -165,14 +177,14 @@ describe('readingOf', () => {
       receivedAt: Date.parse('2026-09-12T00:01:00.500Z'),
     });
 
-    expect(reading.text).toBe('215 °C');
+    expect(reading.text).toBe(`${figure(215, 1)} °C`);
     expect(reading.isLive).toBe(false);
   });
 
   it('falls back to the page when the channel has said nothing', () => {
     const reading = readingOf(entity(), undefined);
 
-    expect(reading.text).toBe('215 °C');
+    expect(reading.text).toBe(`${figure(215, 1)} °C`);
     expect(reading.isLive).toBe(false);
     expect(reading.at).toEqual(new Date('2026-09-12T00:00:05.000Z'));
   });

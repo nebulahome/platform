@@ -35,6 +35,7 @@ import {
   paramsOf,
   warmthGradient,
 } from '@/library/entity-control';
+import { temperatureText } from '@/library/reading-format';
 import { clockOf, momentOf, wallOf } from '@/library/time-values';
 import { OneOf, type ChoiceOption } from '@/routes/library/automation-tree/panel/fields/one-of';
 import { CustomCommandFields } from '@/routes/library/automation-tree/panel/set-entity/custom-command-fields';
@@ -577,22 +578,22 @@ export function CardBody(props: CardBodyProps) {
             max={max}
             step={limits?.temperatureStep ?? 0.5}
             value={numberOf(params['temperature'], 21)}
-            format={(value) => `${figure(value)} °C`}
+            format={(value) => temperatureText(value).text}
             onChange={(value) => {
               set('temperature', value);
             }}
           />
           <EndLabels
             words={[
-              `${figure(min)} °C`,
+              temperatureText(min).text,
               ...(now === undefined
                 ? []
                 : [
-                    t('automationCards.target.now', 'now {{value}} °C in the room', {
-                      value: figure(now),
+                    t('automationCards.target.now', 'now {{value}} in the room', {
+                      value: temperatureText(now).text,
                     }),
                   ]),
-              `${figure(max)} °C`,
+              temperatureText(max).text,
             ]}
           />
         </>
@@ -617,7 +618,7 @@ export function CardBody(props: CardBodyProps) {
               max={high}
               step={step}
               value={low}
-              format={(value) => `${figure(value)} °C`}
+              format={(value) => temperatureText(value).text}
               onChange={(value) => {
                 set('low', value);
               }}
@@ -629,7 +630,7 @@ export function CardBody(props: CardBodyProps) {
               max={max}
               step={step}
               value={high}
-              format={(value) => `${figure(value)} °C`}
+              format={(value) => temperatureText(value).text}
               onChange={(value) => {
                 set('high', value);
               }}
@@ -638,8 +639,8 @@ export function CardBody(props: CardBodyProps) {
           <ReadingBar
             label={t(
               'automationCards.range.reading',
-              'It heats below {{low}} °C and cools above {{high}} °C',
-              { low: figure(low), high: figure(high) },
+              'It heats below {{low}} and cools above {{high}}',
+              { low: temperatureText(low).text, high: temperatureText(high).text },
             )}
             min={min}
             max={max}
@@ -648,12 +649,12 @@ export function CardBody(props: CardBodyProps) {
               { from: min, to: low, tone: 'heat' },
               { from: high, to: max, tone: 'cyan' },
             ]}
-            ends={[`${figure(min)} °C`, `${figure(max)} °C`]}
+            ends={[temperatureText(min).text, temperatureText(max).text]}
             {...(now === undefined
               ? {}
               : {
-                  middle: t('automationCards.range.now', 'now {{value}} °C', {
-                    value: figure(now),
+                  middle: t('automationCards.range.now', 'now {{value}}', {
+                    value: temperatureText(now).text,
                   }),
                 })}
           />

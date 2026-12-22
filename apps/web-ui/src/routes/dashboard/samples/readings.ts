@@ -61,8 +61,8 @@ export const READING_VARIANTS: readonly EntityView[] = [
     name: 'Solar inverter',
     area: 'Power',
     capabilities: [can('sensor_numeric')],
-    state: { sensor_numeric: { value: 3.42 } },
-    unit: 'kW',
+    state: { sensor_numeric: { value: 3420 } },
+    unit: 'W',
     deviceClass: 'power',
   }),
   sampleEntity('sensor.bathroom_humidity', {

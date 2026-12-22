@@ -25,12 +25,14 @@ import { z } from 'zod';
 
 import {
   bluetoothProxyProfileSchema,
+  canDisplay,
   CAPABILITIES,
   CAPABILITY_DEFINITIONS,
   ENTITY_DOMAINS,
   ENTITY_STATE_CLASSES,
   capabilityNameSchema,
   declaredCapabilitiesSchema,
+  entityDisplaySchema,
   entityIndexSchema,
   entityKeySchema,
   entityLinkHintSchema,
@@ -296,6 +298,12 @@ export const entityProfileSchema = z
     displayPrecision: z.int().min(0).max(6).optional(),
 
     /**
+     * How the number is shown, where its class's usual unit or decimals would mislead:
+     * `{ "unit": "V", "decimals": 3 }` for a battery cell. The owner can still change it.
+     */
+    display: entityDisplaySchema.optional(),
+
+    /**
      * What links it to the same reading reached another way: its key in the transport's terms
      * (`switch:0`), shown beside the transport's name, and where that reading sits in Matter
      * (`{ "endpoint": 1, "cluster": 6, "attribute": 0 }`), for a device the house also reaches
@@ -349,6 +357,14 @@ export const entityProfileSchema = z
         code: 'custom',
         path: ['image'],
         message: 'Only an image has a picture',
+      });
+    }
+
+    if (!canDisplay(entity)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['display', 'unit'],
+        message: `${entity.key} cannot be shown in ${entity.display?.unit ?? ''}`,
       });
     }
 

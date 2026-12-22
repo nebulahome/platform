@@ -15,6 +15,7 @@ import { z } from 'zod';
 
 import type { BusClient, BusSubscription, MessageContext } from '@nebulahome/bus';
 import {
+  canDisplay,
   ADAPTER_COMMAND_METHOD,
   adapterCommandSchema,
   commandAckSchema,
@@ -998,6 +999,14 @@ export function createPackageContext(options: PackageContextOptions): PackageCon
                 const { domain, objectId, ...rest } = entity;
                 const entityId = context.entityId(domain, objectId);
                 const measured = measuredOf(rest);
+
+                // Registered all the same, without it: the one who writes the package reads this.
+                if (!canDisplay(measured.entity)) {
+                  logger.warn(
+                    { entityId, unit: measured.entity.display?.unit },
+                    'The entity cannot be shown in that unit; its display is left out',
+                  );
+                }
 
                 synced.set(entityId, measured.conversion);
 

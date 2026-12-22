@@ -20,7 +20,12 @@ import { iconIdSchema } from './icons.js';
 import { integrationIdSchema } from './integrations.js';
 import { jsonObjectSchema } from './json.js';
 import { packageIdSchema } from './package-id.js';
-import { resolveStateClass, sensorRegistrationIssue } from './sensor-classes.js';
+import {
+  canDisplay,
+  entityDisplaySchema,
+  resolveStateClass,
+  sensorRegistrationIssue,
+} from './sensor-classes.js';
 
 /** The bus service name `core` answers registration on. */
 export const CORE_SERVICE = 'core';
@@ -194,6 +199,12 @@ export const entityRegistrationSchema = z
     stateClass: z.enum(ENTITY_STATE_CLASSES).optional(),
     displayPrecision: z.int().min(0).max(6).optional(),
 
+    /**
+     * Kept in the entity's `config.display`: how the bundle has its number shown. One that means
+     * nothing is left out: it is no reason to refuse the device.
+     */
+    display: entityDisplaySchema.optional(),
+
     /** Kept in the entity's `config.link`: what links it to its twin on another transport. */
     link: entityLinkHintSchema.optional(),
 
@@ -214,6 +225,17 @@ export const entityRegistrationSchema = z
         message: issue,
       });
     }
+  })
+  .transform((entity) => {
+    if (canDisplay(entity)) {
+      return entity;
+    }
+
+    const kept: typeof entity = { ...entity };
+
+    delete kept.display;
+
+    return kept;
   })
   .transform((entity) => {
     if (!isMeasured(entity.entityId)) {

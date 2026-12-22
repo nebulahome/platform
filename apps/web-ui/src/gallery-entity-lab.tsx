@@ -21,6 +21,7 @@ import {
   DOMAIN_CAPABILITIES,
   ENTITY_DOMAINS,
   ENTITY_STATE_CLASSES,
+  getSensorClass,
   type CapabilityName,
   type EntityDomain,
   type JsonObject,
@@ -226,6 +227,12 @@ function Variant(props: VariantProps) {
         onChange({
           ...row,
           ...(change.isEnabled === undefined ? {} : { isEnabled: change.isEnabled }),
+          ...(change.update?.displayUnit === undefined
+            ? {}
+            : { displayUnit: change.update.displayUnit }),
+          ...(change.update?.displayDecimals === undefined
+            ? {}
+            : { displayDecimals: change.update.displayDecimals }),
         });
       }}
       onEnable={() => {
@@ -270,6 +277,8 @@ function Variant(props: VariantProps) {
                   onChange({
                     ...row,
                     deviceClass: event.target.value === '' ? null : event.target.value,
+                    // Stored in the unit of its class, as every reading of the house is.
+                    unit: getSensorClass(event.target.value)?.canonicalUnit ?? row.unit,
                   });
                 }}
               >

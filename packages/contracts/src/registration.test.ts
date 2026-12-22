@@ -233,6 +233,36 @@ describe('sensor class registration', () => {
     ).toBe('total_increasing');
   });
 
+  it('keeps how a reading is shown, and drops what means nothing rather than the device', () => {
+    /**
+     * What is kept of the way a cell's voltage is shown.
+     *
+     * @param display - How it is shown.
+     * @returns What registers.
+     */
+    const kept = (display: Record<string, unknown>): unknown =>
+      registerDeviceRequestSchema.parse({
+        ...request(),
+        entities: [
+          {
+            entityId: 'sensor.lab_cell',
+            key: 'cell',
+            name: 'Cell',
+            capabilities: { sensor_numeric: {} },
+            deviceClass: 'voltage',
+            unitOfMeasurement: 'V',
+            display,
+          },
+        ],
+      }).entities[0]?.display;
+
+    expect(kept({ unit: 'V', decimals: 3 })).toEqual({ unit: 'V', decimals: 3 });
+    expect(kept({ unit: 'kV' })).toEqual({ unit: 'kV' });
+    expect(kept({ decimals: 0 })).toEqual({ decimals: 0 });
+    expect(kept({ unit: 'volts', decimals: 3 })).toBeUndefined();
+    expect(() => kept({ decimals: 7 })).toThrow();
+  });
+
   it('lets binary and classless sensors through without a catalogue unit', () => {
     expect(
       registerDeviceRequestSchema.safeParse({

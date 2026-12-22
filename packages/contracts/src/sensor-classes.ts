@@ -3,7 +3,8 @@
  *
  * The file is the dictionary; the entity row only stores the class id and the canonical unit.
  * Hub converts from the device's native unit before publishing, and the UI formats the stored
- * number - a later display preference can convert for the screen without rewriting history.
+ * number: the units a class is shown in and its decimals are here too, and converting for the
+ * screen never rewrites history.
  *
  * Binary sensors (`running`, motion, door, …) are not here. A classless numeric entity (print
  * progress, layer count) is also not here: it stays a raw number plus whatever unit string the
@@ -57,6 +58,8 @@ export const sensorUnitSchema = z
     scale: z.number().positive().optional(),
     /** Named converter when a scale would be wrong. */
     convert: z.enum(SENSOR_UNIT_CONVERTERS).optional(),
+    /** Decimals a reading in this unit is shown with, when they differ from its class's. */
+    decimals: z.int().min(0).max(6).optional(),
   })
   .refine((unit) => !(unit.scale !== undefined && unit.convert !== undefined), {
     message: 'A unit has either a scale or a named converter, not both',
@@ -64,6 +67,27 @@ export const sensorUnitSchema = z
 
 /** One unit a class understands. */
 export type SensorUnit = z.output<typeof sensorUnitSchema>;
+
+/** The systems of units a house reads in. */
+export const UNIT_SYSTEMS = ['metric', 'imperial'] as const;
+
+/** A system of units a house reads in. */
+export type UnitSystem = (typeof UNIT_SYSTEMS)[number];
+
+/** The units a house reads temperatures in. */
+export const TEMPERATURE_UNITS = ['celsius', 'fahrenheit'] as const;
+
+/**
+ * The units a house reads in: `units.temperature` and `units.system`. Two choices rather than one,
+ * because a British house reads degrees Celsius and miles.
+ */
+export const houseUnitsSchema = z.object({
+  temperature: z.enum(TEMPERATURE_UNITS),
+  system: z.enum(UNIT_SYSTEMS),
+});
+
+/** The units a house reads in. */
+export type HouseUnits = z.output<typeof houseUnitsSchema>;
 
 /** One sensor class in the catalogue. */
 export const sensorClassSchema = z
@@ -80,6 +104,15 @@ export const sensorClassSchema = z
     stateClassDefault: z.enum(STATE_CLASSES).optional(),
     /** Molar mass (g/mol) for gas density conversions. */
     molarMass: z.number().positive().optional(),
+    /** Decimals a reading of this class is shown with. Only `monetary` has none of its own. */
+    decimals: z.int().min(0).max(6).optional(),
+    /**
+     * The units a reading is shown in, smallest first: the interface picks among them by the
+     * value, or the owner fixes one. Absent: the unit it is stored in.
+     */
+    displayUnits: z.array(z.string()).min(1).optional(),
+    /** The same in an imperial house. Absent: as `displayUnits`. */
+    imperialUnits: z.array(z.string()).min(1).optional(),
     units: z.array(sensorUnitSchema),
   })
   .superRefine((entry, ctx) => {
@@ -107,6 +140,32 @@ export const sensorClassSchema = z
       }
     }
 
+    if (entry.decimals === undefined && entry.id !== 'monetary') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['decimals'],
+        message: 'A numeric class says its decimals',
+      });
+    }
+
+    for (const list of ['displayUnits', 'imperialUnits'] as const) {
+      const shown = (entry[list] ?? []).map((id) => entry.units.find((unit) => unit.id === id));
+      const scales = shown.map((unit) => unit?.scale);
+
+      if (shown.includes(undefined)) {
+        ctx.addIssue({ code: 'custom', path: [list], message: 'A shown unit is not listed' });
+      } else if (
+        scales.length > 1 &&
+        scales.some((scale, at) => scale === undefined || scale <= (scales[at - 1] ?? 0))
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [list],
+          message: 'Shown units are pure scales, smallest first',
+        });
+      }
+    }
+
     const seen = new Set<string>();
 
     for (const [index, unit] of entry.units.entries()) {
@@ -121,6 +180,19 @@ export const sensorClassSchema = z
       seen.add(unit.id);
     }
   });
+
+/**
+ * How an integration or a package has its entity's number shown, where the class's own way would
+ * mislead: a battery cell's volts to the thousandth. The owner can still change it.
+ */
+export const entityDisplaySchema = z.strictObject({
+  /** Any unit of the entity's class that converts. */
+  unit: z.string().min(1).max(32).optional(),
+  decimals: z.int().min(0).max(6).optional(),
+});
+
+/** How an integration or a package has its entity's number shown. */
+export type EntityDisplay = z.output<typeof entityDisplaySchema>;
 
 /** One sensor class in the catalogue. */
 export type SensorClass = z.output<typeof sensorClassSchema>;
@@ -312,7 +384,7 @@ export function toCanonical(
 /**
  * Converts a canonical value into another unit of the same class.
  *
- * Kept for a future display preference; the UI today shows the canonical unit already stored.
+ * What the interface shows a reading with: the stored number stays canonical.
  *
  * @param deviceClass - The class id.
  * @param value - The stored canonical number.
@@ -369,6 +441,66 @@ export function fromCanonical(
   }
 
   return undefined;
+}
+
+/**
+ * Whether an entity can be shown as its integration or package asks: in its own unit, or in any of
+ * its class that converts.
+ *
+ * @param entity - The fields under check.
+ * @param entity.deviceClass - Its class, when there is one.
+ * @param entity.unitOfMeasurement - The unit it declares.
+ * @param entity.display - How it asks to be shown.
+ * @returns True when it can, or asks for no unit.
+ */
+export function canDisplay(entity: {
+  readonly deviceClass?: string | undefined;
+  readonly unitOfMeasurement?: string | undefined;
+  readonly display?: { readonly unit?: string | undefined } | undefined;
+}): boolean {
+  const unit = entity.display?.unit;
+
+  return (
+    unit === undefined ||
+    unit === entity.unitOfMeasurement ||
+    fromCanonical(entity.deviceClass ?? '', 1, unit) !== undefined
+  );
+}
+
+/**
+ * The units a class is shown in, smallest first.
+ *
+ * @param entry - The class.
+ * @param system - The system of units the house reads in.
+ * @returns The units; none for a class shown in the unit it is stored in.
+ */
+export function shownUnitsOf(entry: SensorClass, system: UnitSystem): readonly string[] {
+  return (system === 'imperial' ? entry.imperialUnits : undefined) ?? entry.displayUnits ?? [];
+}
+
+/**
+ * The units the owner can fix a stored reading to, smallest first.
+ *
+ * @param deviceClass - The class id.
+ * @param storedUnit - The unit the reading is stored in.
+ * @param system - The system of units the house reads in.
+ * @returns The units, or none when there is no choice to make: an unknown class, one shown in a
+ * single unit, or a stored unit that does not convert.
+ */
+export function displayUnitsOf(
+  deviceClass: string | null | undefined,
+  storedUnit: string | null | undefined,
+  system: UnitSystem,
+): readonly string[] {
+  const entry = getSensorClass(deviceClass);
+
+  if (entry === undefined || toCanonical(entry.id, 1, storedUnit ?? '') === undefined) {
+    return [];
+  }
+
+  const units = shownUnitsOf(entry, system);
+
+  return units.length > 1 ? units : [];
 }
 
 /**

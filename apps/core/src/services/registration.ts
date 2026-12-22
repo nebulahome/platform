@@ -342,7 +342,10 @@ async function write(
           deviceClass: entity.deviceClass ?? null,
           stateClass: entity.stateClass ?? null,
           displayPrecision: entity.displayPrecision ?? null,
-          config: entity.link === undefined ? {} : { link: entity.link },
+          config: {
+            ...(entity.link === undefined ? {} : { link: entity.link }),
+            ...(entity.display === undefined ? {} : { display: entity.display }),
+          },
           // A new row only: the update below never touches it, so the owner's choice stays.
           isEnabled: entity.isEnabledByDefault ?? true,
         })),
@@ -355,8 +358,9 @@ async function write(
           // A renamed key moves onto the entity it was; its id stays.
           key: sql`excluded.key`,
           index: sql`excluded."index"`,
-          // What links it to its twin is the bundle's, so a newer bundle's word replaces it.
-          config: sql`(${schema.registry.entities.config} - 'link') || excluded.config`,
+          // What links it to its twin and how it is shown are the bundle's, so a newer bundle's
+          // word replaces them.
+          config: sql`(${schema.registry.entities.config} - 'link' - 'display') || excluded.config`,
           updatedAt: new Date(),
         },
       })

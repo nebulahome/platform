@@ -12,8 +12,8 @@ import { useTranslation } from 'react-i18next';
 import { THERMOSTAT_MODES } from '@nebulahome/contracts';
 import { Segmented, SelectField, Stepper } from '@nebulahome/ui';
 
-import { numberFormat } from '@/i18n/formatters';
 import { paramsOf } from '@/library/entity-control';
+import { temperatureText } from '@/library/reading-format';
 import { ControlBlock, type ControlProps } from '@/routes/library/entity/controls/control-block';
 import { usePendingValue } from '@/routes/library/entity/use-pending-value';
 
@@ -22,17 +22,6 @@ type Mode = (typeof THERMOSTAT_MODES)[number];
 
 /** Past this many modes the choice is a dropdown rather than a segmented control. */
 const SEGMENTED_MODES = 4;
-
-/**
- * How a temperature is written.
- *
- * @returns The formatter, in the reader's language.
- */
-const temperature = (): Intl.NumberFormat =>
-  numberFormat({
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  });
 
 /**
  * Names a mode or an action.
@@ -83,7 +72,7 @@ export function ThermostatControl(props: ControlProps) {
           <span className="font-mono text-mono-reading text-foreground tabular">
             {thermostat?.currentTemperature === undefined
               ? '—'
-              : `${temperature().format(thermostat.currentTemperature)}°`}
+              : `${temperatureText(thermostat.currentTemperature).figure}°`}
           </span>
           {thermostat?.humidity === undefined ? null : (
             <span className="text-caption text-foreground-subtle tabular">
@@ -104,7 +93,7 @@ export function ThermostatControl(props: ControlProps) {
               min={params.minTemperature}
               max={params.maxTemperature}
               step={params.temperatureStep}
-              format={(value) => `${temperature().format(value)}°`}
+              format={(value) => `${temperatureText(value).figure}°`}
               disabled={disabled || mode.shown === 'off'}
               onChange={(next) => {
                 target.sent(next);

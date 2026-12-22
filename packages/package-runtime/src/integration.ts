@@ -19,6 +19,7 @@ import type {
   CapabilityName,
   CapabilityState,
   DeclaredCapabilities,
+  EntityDisplay,
   EntityDomain,
   EntityId,
   EntityLinkHint,
@@ -103,6 +104,12 @@ export type EntityDescriptor = {
   readonly deviceClass?: string;
   readonly stateClass?: EntityStateClass;
   readonly displayPrecision?: number;
+
+  /**
+   * How a numeric sensor's number is shown, where its class's usual unit or decimals would
+   * mislead. The unit is its own or any of its class that converts; another is left out.
+   */
+  readonly display?: EntityDisplay;
 
   /** What links it to the same reading reached another way. */
   readonly link?: EntityLinkHint;

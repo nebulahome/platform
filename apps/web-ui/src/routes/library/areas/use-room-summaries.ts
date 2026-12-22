@@ -18,6 +18,7 @@ import { deviceGroupOf, type DeviceGroup } from '@/lib/device-kind';
 import { signalled } from '@/lib/signalled';
 import { fetchVendors, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { bySource, vendorNamesOf } from '@/library/device-entities';
+import { temperatureText } from '@/library/reading-format';
 import type { LiveReading } from '@/live/live-store';
 import { isActiveOf, roomOf, seenIn } from '@/routes/dashboard/cards/overview-counts';
 import type { DeviceIcons } from '@/routes/library/device-icon';
@@ -81,13 +82,11 @@ export type RoomSummaries = {
  * @returns The words.
  */
 export function climateText(temperature: number, humidity: number | undefined): string {
-  const degrees = numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(
-    temperature,
-  );
+  const { text: degrees } = temperatureText(temperature);
 
   return humidity === undefined
-    ? translate('library.areas.temperature', '{{degrees}} °C', { degrees })
-    : translate('library.areas.climate', '{{degrees}} °C · {{humidity}}%', {
+    ? degrees
+    : translate('library.areas.climate', '{{degrees}} · {{humidity}}%', {
         degrees,
         humidity: numberFormat({ maximumFractionDigits: 0 }).format(humidity),
       });

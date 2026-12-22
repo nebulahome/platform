@@ -22,6 +22,8 @@ import {
   type AliasTypeDef,
   type AliasTypeGroup,
   type AliasTypeId,
+  type AliasDisplay,
+  type EntityView,
 } from '@nebulahome/contracts';
 import { UI_ICON_IDS, type StatusDotTone, type UiIconId } from '@nebulahome/ui';
 
@@ -41,6 +43,7 @@ import {
   TYPE_PLURALS,
 } from '@/library/alias-words';
 import { NO_READING } from '@/library/entity-reading';
+import { formatReading, type ReadingEntity } from '@/library/reading-format';
 
 /** The interface's own icons, by id. */
 const UI_ICONS: ReadonlySet<string> = new Set(UI_ICON_IDS);
@@ -219,15 +222,41 @@ export function readable(word: string): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
+/** A number of no class and no unit. */
+const NO_CLASS: ReadingEntity = { deviceClass: null, unitOfMeasurement: null };
+
+/**
+ * What an alias's number is written from: its Display section, and the unit chosen in the settings
+ * of the entity it is.
+ *
+ * @param display - How the alias is shown.
+ * @param entity - Its entity, once read.
+ * @returns Its class, its unit and what its owner chose.
+ */
+export function aliasReading(display: AliasDisplay, entity: EntityView | undefined): ReadingEntity {
+  return {
+    deviceClass: display.deviceClass,
+    unitOfMeasurement: display.unit,
+    displayDecimals: display.precision,
+    displayUnit: entity?.displayUnit ?? null,
+  };
+}
+
 /**
  * A part's value in words.
  *
  * @param def - The part.
  * @param value - Its value.
- * @param unit - The alias's own unit, for a reading without one of its own.
+ * @param reading - What the alias's own number is written from, for a part without a unit.
+ * @param write - How that number is written.
  * @returns The words, or a dash for none.
  */
-export function formatPartValue(def: AliasPartDef, value: unknown, unit?: string | null): string {
+export function formatPartValue(
+  def: AliasPartDef,
+  value: unknown,
+  reading: ReadingEntity = NO_CLASS,
+  write: typeof formatReading = formatReading,
+): string {
   if (value === undefined || value === null) {
     return NO_READING;
   }
@@ -243,10 +272,11 @@ export function formatPartValue(def: AliasPartDef, value: unknown, unit?: string
         return `${numberFormat({ maximumFractionDigits: 0 }).format(1_000_000 / value)} K`;
       }
 
-      const shown = numberFormat({ maximumFractionDigits: 2 }).format(value);
-      const suffix = def.unit ?? unit ?? null;
+      if (def.unit !== undefined) {
+        return `${numberFormat({ maximumFractionDigits: 2 }).format(value)} ${def.unit}`;
+      }
 
-      return suffix === null || suffix === '' ? shown : `${shown} ${suffix}`;
+      return write(value, reading).text;
     }
     case 'boolean': {
       if (def.key === 'on') {

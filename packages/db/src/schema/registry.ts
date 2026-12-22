@@ -682,6 +682,12 @@ export const entities = registrySchema.table(
     /** The class it is shown with, alongside `shownDomain`. */
     shownDeviceClass: text('shown_device_class'),
 
+    /** The unit the owner reads it in, one of its class's; null for the closest to the value. */
+    displayUnit: text('display_unit'),
+
+    /** The decimals the owner reads it with; null for its class's own. */
+    displayDecimals: smallint('display_decimals'),
+
     /** Show in calendar: the calendar a time or date entity's value is shown in; null in none. */
     calendarId: uuid('calendar_id').references((): AnyPgColumn => calendars.id, {
       onDelete: 'set null',

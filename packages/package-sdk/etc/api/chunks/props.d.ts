@@ -1,4 +1,4 @@
-import { B as CardProps$1, V as CardSize, ht as EntityId } from "./types.js";
+import { H as CardProps$1, U as CardSize, _t as EntityId } from "./types.js";
 import { C as FormValues, O as NoFields, S as Fields, c as EntityTypeDefinition, j as OptionField } from "./settings.js";
 //#region src/definitions/card.d.ts
 /** How a card fills its frame: inside its padding, or to its edges. */

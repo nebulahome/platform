@@ -57,10 +57,10 @@ describe('the forwarders', () => {
   it('say that a member lent from the start needs the first contract of the major', () => {
     lend(UI_CONTRACT_VERSION, { [UI_HOOKS_MODULE]: {}, [UI_COMPONENTS_MODULE]: {} });
 
-    expect(UI_CONTRACT_VERSION).toBe('2.1');
+    expect(UI_CONTRACT_VERSION).toBe('2.2');
     expect(UI_CONTRACT_BASE).toBe('2.0');
     expect(() => useEntity('sensor.hall_temperature')).toThrow(
-      'useEntity needs a newer NebulaHome interface (contract 2.0; this one implements 2.1)',
+      'useEntity needs a newer NebulaHome interface (contract 2.0; this one implements 2.2)',
     );
   });
 

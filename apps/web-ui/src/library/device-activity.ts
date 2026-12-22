@@ -21,6 +21,7 @@ import { translate } from '@/i18n/messages';
 import { startOfDay } from '@/lib/format-time';
 import { capabilityLabel } from '@/library/entity-kind';
 import { describeState } from '@/library/entity-reading';
+import type { ReadingEntity } from '@/library/reading-format';
 
 /** How close together availability changes must be to be one event, in milliseconds. */
 const SAME_EVENT_MS = 3000;
@@ -83,7 +84,7 @@ function isCapability(key: string): key is CapabilityName {
  */
 export function changesOf(
   entry: Pick<ActivityEntry, 'from' | 'to'>,
-  entity: Pick<EntityView, 'unitOfMeasurement' | 'deviceClass' | 'domain'> | undefined,
+  entity: (ReadingEntity & Pick<EntityView, 'domain'>) | undefined,
 ): ActivityChange[] {
   const from: JsonObject = entry.from ?? {};
   const keys = [...new Set([...Object.keys(entry.to), ...Object.keys(from)])].filter(isCapability);

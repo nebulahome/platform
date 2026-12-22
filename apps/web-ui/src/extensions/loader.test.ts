@@ -66,7 +66,7 @@ describe('loadExtensionUi', () => {
       expect(nebula?.modules['@nebulahome/ui/hooks@2']).toBeDefined();
       expect(nebula?.modules['@nebulahome/ui/components@2']).toBeDefined();
       expect(nebula?.modules['@nebulahome/package-sdk/ui@2']).toBeDefined();
-      expect(nebula?.contract).toBe('2.1');
+      expect(nebula?.contract).toBe('2.2');
 
       return Promise.resolve({ default: entry() });
     });
@@ -116,7 +116,7 @@ describe('loadExtensionUi', () => {
     vi.mocked(importModule).mockResolvedValueOnce({ default: entry({ contract: '1.18' }) });
 
     await expect(loadExtensionUi(aPackageExtension({ id: 'broker-e' }))).rejects.toThrow(
-      /built for interface contract 3\.0; this interface implements 2\.1/u,
+      /built for interface contract 3\.0; this interface implements 2\.2/u,
     );
     await expect(loadExtensionUi(aPackageExtension({ id: 'broker-i' }))).rejects.toThrow(
       /built for interface contract 1\.18/u,

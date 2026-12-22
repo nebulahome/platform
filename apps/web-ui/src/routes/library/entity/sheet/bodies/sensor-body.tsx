@@ -16,7 +16,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { EntityView, StateHistoryPoint } from '@nebulahome/contracts';
+import type { StateHistoryPoint } from '@nebulahome/contracts';
 import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
 
 import { text } from '@/i18n/messages';
@@ -26,6 +26,7 @@ import { paramsOf } from '@/library/entity-control';
 import { BINARY_WORDS, describeState, ON_OFF_WORDS } from '@/library/entity-reading';
 import { stateSegments, type TimeWindow } from '@/library/history-series';
 import { durationText } from '@/library/history-stats';
+import { formatChange, formatReading, readingUnit } from '@/library/reading-format';
 import {
   BandChart,
   ChartLoading,
@@ -179,16 +180,14 @@ function textStretches(
 }
 
 /**
- * Formats a reading with its unit and decimals.
+ * How big a figure is written: a long one - bytes to the last, six decimals - in a smaller size,
+ * so it stays on the sheet.
  *
- * @param value - The reading.
- * @param entity - Its unit and precision.
- * @returns "21.4", the unit apart.
+ * @param figure - The figure.
+ * @returns The size.
  */
-function figure(value: number, entity: Pick<EntityView, 'displayPrecision'>): string {
-  const decimals = entity.displayPrecision ?? (Number.isInteger(value) ? 0 : 1);
-
-  return value.toFixed(decimals);
+function figureSize(figure: string): 'reading' | 'level' | 'word' {
+  return figure.length <= 8 ? 'reading' : figure.length <= 10 ? 'level' : 'word';
 }
 
 /**
@@ -202,7 +201,6 @@ export function SensorBody(props: SheetBodyProps) {
   const { entity, state, history, now } = props;
   const since = useSinceLine(entity);
   const isStale = !entity.isAvailable;
-  const unit = entity.unitOfMeasurement ?? '';
   const numeric = state.sensor_numeric?.value;
   const textValue = state.sensor_text?.value;
   const options = paramsOf(entity, 'sensor_text')?.options ?? [];
@@ -219,7 +217,9 @@ export function SensorBody(props: SheetBodyProps) {
     const hourAgo = history.telemetry.findLast(
       (point) => point.time.getTime() <= now - 3_600_000,
     )?.value;
-    const trend = hourAgo === undefined ? null : numeric - hourAgo;
+    const trend = hourAgo === undefined ? 0 : numeric - hourAgo;
+    const moved = formatChange(trend, entity);
+    const reading = formatReading(numeric, entity);
     const read = t('entity.sheet.sensor.readAgo', 'read {{ago}} ago', {
       ago: durationText(Math.max(0, now - lastSeen)),
     });
@@ -234,23 +234,17 @@ export function SensorBody(props: SheetBodyProps) {
                   ? t('entity.sheet.history.monthWord', 'month')
                   : t('entity.sheet.history.dayWord', 'day'),
           })
-        : trend === null || Math.abs(trend) < 10 ** -(entity.displayPrecision ?? 1) / 2
+        : moved === null
           ? t('entity.sheet.sensor.steady', 'Steady in the last hour · {{read}}', { read })
           : trend > 0
-            ? t('entity.sheet.sensor.up', 'Up {{change}} {{unit}} in the last hour · {{read}}', {
-                change: figure(trend, entity),
-                unit,
+            ? t('entity.sheet.sensor.up', 'Up {{change}} in the last hour · {{read}}', {
+                change: moved.text,
                 read,
               })
-            : t(
-                'entity.sheet.sensor.down',
-                'Down {{change}} {{unit}} in the last hour · {{read}}',
-                {
-                  change: figure(-trend, entity),
-                  unit,
-                  read,
-                },
-              );
+            : t('entity.sheet.sensor.down', 'Down {{change}} in the last hour · {{read}}', {
+                change: moved.text,
+                read,
+              });
     const slots = history.range === 'day' ? 24 : history.range === 'week' ? 7 : 30;
     const span = history.window.to - history.window.from;
     const bars = [...Array.from({ length: slots }).keys()].map((index) => {
@@ -269,11 +263,24 @@ export function SensorBody(props: SheetBodyProps) {
           );
     });
     const totals = bars.filter((bar): bar is number => bar !== null);
+    const sum = totals.reduce((all, bar) => all + bar, 0);
+    // One unit for the chart, its tooltip and its figures: the one the largest reads best in.
+    const chartUnit = readingUnit(
+      isTotal ? sum : Math.max(0, ...values.map((each) => Math.abs(each))),
+      entity,
+    );
+    /**
+     * Writes a number of the chart.
+     *
+     * @param each - The number.
+     * @returns It, with the chart's unit.
+     */
+    const said = (each: number): string => formatReading(each, entity, chartUnit).text;
     const stats: StatTile[] = isStale
       ? [
           {
             label: t('entity.sheet.sensor.lastValue', 'Last value'),
-            value: `${figure(numeric, entity)} ${unit}`.trim(),
+            value: reading.text,
           },
           { label: t('entity.sheet.sensor.lastSeen', 'Last seen'), value: clockText(lastSeen) },
           {
@@ -285,19 +292,15 @@ export function SensorBody(props: SheetBodyProps) {
         ? [
             {
               label: t('entity.sheet.sensor.inWindow', 'In this window'),
-              value: `${figure(
-                totals.reduce((sum, bar) => sum + bar, 0),
-                entity,
-              )} ${unit}`.trim(),
+              value: said(sum),
             },
             {
               label: t('entity.sheet.sensor.average', 'Average'),
-              value:
-                `${figure(totals.reduce((sum, bar) => sum + bar, 0) / Math.max(1, totals.length), entity)} ${unit}`.trim(),
+              value: said(sum / Math.max(1, totals.length)),
             },
             {
               label: t('entity.sheet.sensor.highest', 'Highest'),
-              value: `${figure(Math.max(0, ...totals), entity)} ${unit}`.trim(),
+              value: said(Math.max(0, ...totals)),
             },
           ]
         : values.length === 0
@@ -305,26 +308,25 @@ export function SensorBody(props: SheetBodyProps) {
           : [
               {
                 label: t('entity.sheet.history.lowest', 'Lowest'),
-                value: `${figure(Math.min(...values), entity)} ${unit}`.trim(),
+                value: said(Math.min(...values)),
               },
               {
                 label: t('entity.sheet.history.average', 'Average'),
-                value:
-                  `${figure(values.reduce((sum, value) => sum + value, 0) / values.length, entity)} ${unit}`.trim(),
+                value: said(values.reduce((all, each) => all + each, 0) / values.length),
               },
               {
                 label: t('entity.sheet.history.highest', 'Highest'),
-                value: `${figure(Math.max(...values), entity)} ${unit}`.trim(),
+                value: said(Math.max(...values)),
               },
             ];
 
     return (
       <div className="flex grow flex-col gap-5 pt-2">
         <ValueHead
-          value={figure(numeric, entity)}
-          unit={unit === '' ? undefined : unit}
+          value={reading.figure}
+          unit={reading.unit ?? undefined}
           line={line}
-          size="reading"
+          size={figureSize(reading.figure)}
           isStale={isStale}
         />
         <HistoryCard
@@ -340,7 +342,7 @@ export function SensorBody(props: SheetBodyProps) {
                 key={history.range}
                 bars={bars}
                 window={history.window}
-                format={(value) => `${figure(value, entity)} ${unit}`.trim()}
+                format={said}
                 tone={isStale ? 'muted' : 'success'}
                 label={t('entity.sheet.sensor.perSlot', 'How much each slot added')}
               />
@@ -354,7 +356,7 @@ export function SensorBody(props: SheetBodyProps) {
               tone="cyan"
               height={128}
               isStale={isStale}
-              format={(value) => `${figure(value, entity)} ${unit}`.trim()}
+              format={said}
               {...(history.readGap === undefined ? {} : { readGap: history.readGap })}
               label={t('entity.sheet.sensor.overTime', '{{name}} over the last {{range}}', {
                 name: entity.name,

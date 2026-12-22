@@ -9,6 +9,7 @@ import { Outlet } from 'react-router';
 import { PageHeader } from '@nebulahome/ui';
 
 import { AppWindowsLayer } from '@/app-windows/app-windows-layer';
+import { useSession } from '@/auth/session-store';
 import { Sidebar } from '@/components/sidebar';
 import { FloatingLayer } from '@/extensions/floating/floating-layer';
 import { PackageBackgrounds } from '@/extensions/package-backgrounds';
@@ -84,6 +85,12 @@ export function Shell() {
   usePaletteShortcut();
   useBackTrail();
 
+  // Readings are written by plain functions, which nothing tells of a change: when the house
+  // changes its units, the page and an open entity are drawn afresh.
+  const temperature = useSession((state) => state.user?.houseUnits?.temperature);
+  const system = useSession((state) => state.user?.houseUnits?.system);
+  const units = `${String(temperature)} ${String(system)}`;
+
   return (
     <div className="relative flex h-screen overflow-hidden bg-canvas text-foreground">
       <Sidebar />
@@ -91,13 +98,13 @@ export function Shell() {
         <FloatingLayer>
           {/* A page is read when first opened; until then its place stays empty, the rail on. */}
           <Suspense fallback={null}>
-            <Outlet />
+            <Outlet key={units} />
           </Suspense>
           <AppWindowsLayer />
           <PackageBackgrounds />
         </FloatingLayer>
       </div>
-      <EntityDialogHost />
+      <EntityDialogHost key={units} />
       <CommandPalette />
       <FirewallToasts />
     </div>

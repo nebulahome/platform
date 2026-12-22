@@ -29,6 +29,7 @@ import {
   paramsOf,
   takesCommands,
 } from '@/library/entity-control';
+import { temperatureText, type ReadingText } from '@/library/reading-format';
 import { clockOf, momentOf, wallOf } from '@/library/time-values';
 
 /** Every card, in the order the "Add something to set" menu lists them. */
@@ -1187,6 +1188,16 @@ export type CardWords = {
 };
 
 /**
+ * A temperature a block sets, as the house reads it.
+ *
+ * @param value - The temperature, in °C.
+ * @returns It, written; a dash before one is set.
+ */
+function degrees(value: unknown): Pick<ReadingText, 'figure' | 'text'> {
+  return typeof value === 'number' ? temperatureText(value) : { figure: '–', text: '–' };
+}
+
+/**
  * A number as the interface writes it, to a tenth at most.
  *
  * @param value - The number.
@@ -1401,10 +1412,10 @@ export function cardWords(
       return named(translate('automationCards.nouns.tilt', 'tilt'), `${figure(params['tilt'])}%`);
     }
     case 'target': {
-      return bare(`${figure(params['temperature'])} °C`);
+      return bare(degrees(params['temperature']).text);
     }
     case 'range': {
-      return bare(`${figure(params['low'])}–${figure(params['high'])} °C`);
+      return bare(`${degrees(params['low']).figure}–${degrees(params['high']).text}`);
     }
     case 'hvac': {
       const mode = HVAC_MODES[word(params['mode'])];

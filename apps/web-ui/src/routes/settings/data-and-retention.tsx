@@ -177,9 +177,9 @@ export function DataAndRetention() {
 
         queryClient.setQueryData<SettingsResponse>(SETTINGS_QUERY_KEYS.server, answer);
 
-        // The house language is what the session carries for whoever follows it: read it back,
-        // so this page switches at once when its reader is one of them.
-        if ('house.locale' in draft) {
+        // The house language and its units come with the session: read it back, so this page
+        // switches at once.
+        if (Object.keys(draft).some((key) => key === 'house.locale' || key.startsWith('units.'))) {
           await refreshUser();
         }
 
@@ -374,6 +374,31 @@ export function DataAndRetention() {
               ]}
               onChange={(next) => {
                 edit('units.temperature', next);
+              }}
+            />
+          }
+        />
+
+        <SettingsRow
+          searchId="units.system"
+          title={t('settings.data.measurements', 'Measurements')}
+          note={
+            <>
+              {settingDescription('units.system', stored.get('units.system')?.description)}
+              {provenance('units.system')}
+            </>
+          }
+          control={
+            <Segmented
+              label={t('settings.data.measurements', 'Measurements')}
+              disabled={!canWrite}
+              value={asWord(effective.get('units.system'), 'metric')}
+              options={[
+                { value: 'metric', label: t('firstRun.home.metric', 'Metric') },
+                { value: 'imperial', label: t('firstRun.home.imperial', 'Imperial') },
+              ]}
+              onChange={(next) => {
+                edit('units.system', next);
               }}
             />
           }

@@ -26,6 +26,7 @@ import {
 
 import { numberFormat } from '@/i18n/formatters';
 import { ROOM_COLORS, ROOM_ICON_FALLBACK, roomColorOf } from '@/lib/room-icons';
+import { temperatureText } from '@/library/reading-format';
 import { FloorGlyph } from '@/routes/library/areas/floor-glyph';
 import type { RoomDevice, RoomSummary } from '@/routes/library/areas/use-room-summaries';
 import { DeviceIcon, type DeviceIcons } from '@/routes/library/device-icon';
@@ -186,9 +187,7 @@ export function FloorBlock(props: FloorBlockProps) {
       <span className="flex flex-col items-end leading-[1.1]">
         <span className="text-headline-sm font-semibold tracking-[-0.01em] text-foreground tabular">
           {t('library.areas.degrees', '{{degrees}}°', {
-            degrees: numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(
-              summary.temperature,
-            ),
+            degrees: temperatureText(summary.temperature).figure,
           })}
         </span>
         {summary.humidity === undefined ? null : (

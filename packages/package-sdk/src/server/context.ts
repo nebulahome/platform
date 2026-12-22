@@ -86,7 +86,15 @@ export type CapabilityEntityInput = {
   /** How its numbers add up; the class's own when not said. */
   readonly stateClass?: EntityStateClass;
 
+  /** How many decimals a number without a class is shown with. */
   readonly displayPrecision?: number;
+
+  /**
+   * How a numeric sensor's number is shown, where its class's usual unit or decimals would
+   * mislead: `{ unit: 'V', decimals: 3 }` for a battery cell. The unit is its own or any of its
+   * class that converts; another is left out, with a warning. The owner can still change it.
+   */
+  readonly display?: { readonly unit?: string; readonly decimals?: number };
 };
 
 /** One entity of one of the package's own entity types, as `devices.sync` takes it. */

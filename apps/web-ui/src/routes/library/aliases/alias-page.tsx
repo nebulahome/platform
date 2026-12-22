@@ -43,7 +43,7 @@ import { useInstalledPackages } from '@/extensions/use-packages';
 import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
 import { useTab } from '@/lib/use-tab';
-import { aliasDefs, typeLabel, typeOf, uiIcon } from '@/library/alias-model';
+import { aliasReading, aliasDefs, typeLabel, typeOf, uiIcon } from '@/library/alias-model';
 import { fetchAlias, LIBRARY_QUERY_KEYS, updateAlias } from '@/library/api';
 import { readingOf } from '@/library/entity-reading';
 import { useStateChanges } from '@/routes/dashboard/cards/use-card-history';
@@ -615,7 +615,7 @@ function LoadedAliasPage(props: { readonly detail: AliasDetail; readonly isFetch
                   setDraft({ ...draft, parts });
                 }}
                 state={state}
-                unit={alias.display.unit}
+                reading={aliasReading(alias.display, entity)}
                 history={history?.points}
                 window={history?.window ?? { from: openedAt - 86_400_000, to: openedAt }}
                 canEdit={canWrite}
@@ -668,7 +668,9 @@ function LoadedAliasPage(props: { readonly detail: AliasDetail; readonly isFetch
               }}
             />
           ) : null}
-          {shown === 'history' ? <AliasHistoryTab alias={alias} defs={defs} /> : null}
+          {shown === 'history' ? (
+            <AliasHistoryTab alias={alias} defs={defs} entity={entity} />
+          ) : null}
         </div>
         {/* Kept while hidden so its column can fold away; clipped only then, as it has menus. */}
         <div
