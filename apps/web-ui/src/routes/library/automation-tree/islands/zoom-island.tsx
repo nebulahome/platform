@@ -33,7 +33,7 @@ export function ZoomIsland(props: {
     <Island
       ref={ref}
       label={t('automationTree.zoom.label', 'Zoom')}
-      className="absolute bottom-4 left-[calc(var(--rail-inset,0px)+16px)] z-10 p-1.25"
+      className="absolute bottom-4 left-[calc(var(--rail-inset,0px)+16px)] z-10 p-1.25 max-sm:hidden"
     >
       <IconButton
         label={t('automationTree.zoom.out', 'Zoom out')}

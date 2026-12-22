@@ -54,6 +54,12 @@ export type SceneState = DocumentState<SceneDraft> & {
   /** The blocks chosen together, all of one row; none while only one is open. */
   readonly picked: ReadonlySet<string>;
 
+  /**
+   * On a phone, whether blocks are being chosen: begun by holding one down, a press then adds or
+   * takes out, and the panel waits for "Set together".
+   */
+  readonly isHolding: boolean;
+
   /** The rows folded, by domain. */
   readonly folded: ReadonlySet<string>;
 
@@ -77,6 +83,12 @@ export type SceneState = DocumentState<SceneDraft> & {
 
   /** Goes back from several to the last one chosen. */
   readonly unpick: () => void;
+
+  /** Starts choosing with a block, on a phone. */
+  readonly hold: (id: string) => void;
+
+  /** Ends the choosing: with the panel of those chosen, or letting them go. */
+  readonly settle: (isKept: boolean) => void;
 
   readonly fold: (domain: string, isFolded: boolean) => void;
 
@@ -131,6 +143,7 @@ export function createSceneStore(draft: SceneDraft, saved: SceneDraft = draft): 
         panelWidth: SCENE_PANEL_WIDTH,
       })(set, get),
       picked: NONE,
+      isHolding: false,
       folded: NONE,
       kept: new Map(),
       marks: null,
@@ -190,6 +203,24 @@ export function createSceneStore(draft: SceneDraft, saved: SceneDraft = draft): 
       /** Goes back to the last one chosen. */
       unpick: () => {
         set({ picked: NONE });
+      },
+
+      /**
+       * Starts choosing.
+       *
+       * @param id - The block held down.
+       */
+      hold: (id) => {
+        set({ picked: new Set([id]), selectedId: id, overlay: null, isHolding: true });
+      },
+
+      /**
+       * Ends the choosing.
+       *
+       * @param isKept - Whether the panel opens for those chosen.
+       */
+      settle: (isKept) => {
+        set(isKept ? { isHolding: false } : { isHolding: false, picked: NONE, selectedId: null });
       },
 
       /**
@@ -263,8 +294,12 @@ export function createSceneStore(draft: SceneDraft, saved: SceneDraft = draft): 
   });
 
   // Whatever let the last one go, or took some away, the others follow.
-  store.subscribe(({ picked, selectedId, draft: current }) => {
+  store.subscribe(({ picked, selectedId, draft: current, isHolding }) => {
     if (picked.size === 0) {
+      if (isHolding) {
+        store.setState({ isHolding: false });
+      }
+
       return;
     }
 

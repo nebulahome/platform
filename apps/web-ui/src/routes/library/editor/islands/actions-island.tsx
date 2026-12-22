@@ -10,7 +10,7 @@
  *
  * History and Details look pressed while their panel is open and no block is selected. When the
  * island would touch the identity island, History and Details keep only their icons, then the
- * views too.
+ * views too. On a phone it is a bar along the bottom instead (`phone-bar.tsx`).
  */
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
@@ -24,6 +24,7 @@ import {
   IslandDivider,
   OverflowMenu,
   Segmented,
+  useIsPhone,
   type MenuItem,
   type UiIconId,
 } from '@nebulahome/ui';
@@ -36,10 +37,16 @@ import {
   type EditorView,
 } from '@/routes/library/editor/document-store';
 import { settledWidth, useIslandFlip } from '@/routes/library/editor/islands/island-flip';
+import { PhoneBar } from '@/routes/library/editor/islands/phone-bar';
+import { useToastRoom } from '@/routes/library/editor/islands/use-toast-room';
 import { fetchServerSettings, SETTINGS_QUERY_KEYS } from '@/settings/api';
 
 /** The setting that shows the Code view: developer mode (the alias page's rule). */
 const DEVELOPER_MODE = 'system.developer_mode';
+
+/** What the dock of a run and a phone's bar take along the bottom, with the room round them. */
+const DOCK_ROOM = 68;
+const BAR_ROOM = 76;
 
 /** The least room kept between the two islands at the top. */
 const ISLAND_GAP = 12;
@@ -86,6 +93,9 @@ export type ActionsIslandProps = {
 
   /** The island at the top left, which this one must not touch. */
   readonly identity: RefObject<HTMLElement | null>;
+
+  /** On a phone, whether another bar stands in its place: blocks being chosen. */
+  readonly isHidden?: boolean;
 };
 
 /**
@@ -95,8 +105,18 @@ export type ActionsIslandProps = {
  * @returns The island.
  */
 export function ActionsIsland(props: ActionsIslandProps) {
-  const { menu, canvas, onView, primary, onSave, onDiscard, isSaving, isJustSaved, identity } =
-    props;
+  const {
+    menu,
+    canvas,
+    onView,
+    primary,
+    onSave,
+    onDiscard,
+    isSaving,
+    isJustSaved,
+    identity,
+    isHidden = false,
+  } = props;
   const isRunning = primary.isBusy;
   const { t } = useTranslation();
   const overlay = useEditorShell((state) => (state.selectedId === null ? state.overlay : null));
@@ -114,6 +134,8 @@ export function ActionsIsland(props: ActionsIslandProps) {
   });
   const isDeveloper =
     settings.data?.items.find((item) => item.key === DEVELOPER_MODE)?.value === true;
+  const isPhone = useIsPhone();
+  const isTracing = useEditorShell((state) => state.traceIndex !== null);
   const island = useRef<HTMLDivElement>(null);
   const isSavedShown = isJustSaved && !hasChanges;
 
@@ -124,6 +146,9 @@ export function ActionsIsland(props: ActionsIslandProps) {
   const [fold, setFold] = useState(0);
   const [measured, setMeasured] = useState(0);
   const [shape, setShape] = useState('');
+  // Messages stand above what is along the bottom: the dock of a run, a phone's bar.
+  useToastRoom((isTracing ? DOCK_ROOM : 0) + (isPhone ? BAR_ROOM : 0));
+
   const nextShape = `${String(hasChanges)}|${String(isSavedShown)}|${String(isDeveloper)}`;
 
   if (shape !== nextShape) {
@@ -178,6 +203,49 @@ export function ActionsIsland(props: ActionsIslandProps) {
 
   const historyWord = t('editor.view.history', 'History');
   const detailsWord = t('editor.view.details', 'Details');
+
+  if (isPhone) {
+    return isHidden ? null : (
+      <PhoneBar
+        menu={[
+          ...(isDeveloper
+            ? [
+                view === 'code'
+                  ? {
+                      ...canvas,
+                      /** Shows the drawn view. */
+                      onSelect: () => {
+                        onView('canvas');
+                      },
+                    }
+                  : {
+                      label: t('editor.view.code', 'Code'),
+                      icon: 'code-xml' as const,
+                      /** Shows the code. */
+                      onSelect: () => {
+                        onView('code');
+                      },
+                    },
+              ]
+            : []),
+          ...(hasChanges
+            ? [
+                {
+                  label: t('common.discard', 'Discard'),
+                  icon: 'undo-2' as const,
+                  onSelect: onDiscard,
+                },
+              ]
+            : []),
+          ...menu,
+        ]}
+        primary={primary}
+        onSave={onSave}
+        isSaving={isSaving}
+        isJustSaved={isSavedShown}
+      />
+    );
+  }
 
   return (
     <Island

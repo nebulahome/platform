@@ -7,7 +7,7 @@ import { useEffect, useRef } from 'react';
 import { Trans } from 'react-i18next';
 
 import type { TagColor, TagView } from '@nebulahome/contracts';
-import { AppIcon, Button, FormMessage, ModalActions, toast } from '@nebulahome/ui';
+import { AppIcon, Button, FormMessage, isPhone, ModalActions, toast } from '@nebulahome/ui';
 
 import { listFormat } from '@/i18n/formatters';
 import { toMessage } from '@/lib/error-message';
@@ -43,9 +43,6 @@ export type TagFormView = {
   /** The view Cancel goes back to. */
   readonly back?: TagsView;
 };
-
-/** Below this width the dialog is a sheet, and the keyboard is not raised for it. */
-const PHONE_QUERY = '(max-width: 639.98px)';
 
 /**
  * The form of a new tag.
@@ -111,7 +108,7 @@ function TagFormBody(props: {
   const editing = view.tagId === null ? undefined : context.tagOf(view.tagId);
 
   useEffect(() => {
-    if (globalThis.matchMedia(PHONE_QUERY).matches) {
+    if (isPhone()) {
       return undefined;
     }
 

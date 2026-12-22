@@ -24,6 +24,7 @@ import {
   isMotionReduced,
   Refusal,
   toast,
+  useIsPhone,
   type MenuItem,
 } from '@nebulahome/ui';
 
@@ -301,7 +302,9 @@ function Editor(props: EditorProps) {
     () => layoutTree(draft, startHeight ?? START_HEIGHT_GUESS),
     [draft, startHeight],
   );
-  const view = useTreeView(layout.bounds, isPanelOpen, panelWidth);
+  const isPhone = useIsPhone();
+  // On a phone the panel is a sheet, which takes nothing from the tree's width.
+  const view = useTreeView(layout.bounds, isPanelOpen && !isPhone, panelWidth);
   const { switchView, applyCode } = useTreeCode();
 
   // What the actions read when they run, not when they were made.
@@ -354,12 +357,12 @@ function Editor(props: EditorProps) {
     const isTracing = traceIndex !== null;
 
     if (isTracing && !wasTracing.current && startHeight !== null) {
-      store.getState().openOverlay('history');
+      store.getState().openOverlay(isPhone ? null : 'history');
       traceView();
     }
 
     wasTracing.current = isTracing && startHeight !== null;
-  }, [traceIndex, startHeight, store, traceView]);
+  }, [traceIndex, startHeight, store, traceView, isPhone]);
 
   // A block selected comes into sight: a node of the Then, or the start card holding the row.
   useEffect(() => {

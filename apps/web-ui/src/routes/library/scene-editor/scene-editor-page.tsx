@@ -30,6 +30,7 @@ import {
   isMotionReduced,
   Refusal,
   toast,
+  useIsPhone,
   type MenuItem,
 } from '@nebulahome/ui';
 
@@ -67,6 +68,7 @@ import { useLeaveGuard } from '@/routes/library/editor/leave-guard';
 import { useEditorShortcuts } from '@/routes/library/editor/shortcuts';
 import { useSavedNote } from '@/routes/library/editor/use-saved-note';
 import { LibraryImportFlow } from '@/routes/library/library-import-flow';
+import { HoldBar } from '@/routes/library/scene-editor/islands/hold-bar';
 import { SceneIdentityIsland } from '@/routes/library/scene-editor/islands/scene-identity-island';
 import { ScenePanel } from '@/routes/library/scene-editor/panel/scene-panel';
 import {
@@ -162,20 +164,23 @@ function SceneLoader(props: {
   }
 
   return (
-    <div className="absolute inset-y-0 right-0 left-[calc(-1*var(--rail-inset,0px))] overflow-hidden bg-canvas">
-      {store === null ? (
-        <div className="flex size-full items-center justify-center">
-          {existing.isError ? (
-            <Refusal>{toMessage(existing.error)}</Refusal>
-          ) : (
-            <DetailPlaceholder>{t('library.library.reading', 'Loading…')}</DetailPlaceholder>
-          )}
-        </div>
-      ) : (
-        <SceneStoreProvider store={store}>
-          <Editor sceneId={sceneId} onCreated={onCreated} />
-        </SceneStoreProvider>
-      )}
+    // Over the rail on a phone, where the grid wants the whole width: the way back is its own.
+    <div className="absolute inset-y-0 right-0 left-[calc(-1*var(--rail-inset,0px))] overflow-hidden bg-canvas max-sm:z-30">
+      <div className="absolute inset-0 max-sm:[--rail-inset:0px]">
+        {store === null ? (
+          <div className="flex size-full items-center justify-center">
+            {existing.isError ? (
+              <Refusal>{toMessage(existing.error)}</Refusal>
+            ) : (
+              <DetailPlaceholder>{t('library.library.reading', 'Loading…')}</DetailPlaceholder>
+            )}
+          </div>
+        ) : (
+          <SceneStoreProvider store={store}>
+            <Editor sceneId={sceneId} onCreated={onCreated} />
+          </SceneStoreProvider>
+        )}
+      </div>
     </div>
   );
 }
@@ -247,16 +252,19 @@ function Editor(props: EditorProps) {
     () => (traced === undefined ? null : traceOfScene(traced, draft.members)),
     [traced, draft.members],
   );
+  const isPhone = useIsPhone();
+  const isHolding = useScene((state) => state.isHolding);
   const isNew = sceneId === undefined;
   const missing = draft.members.filter((member) => !house.has(member.target)).length;
   const toCode = useCallback(() => sceneToCode(draft), [draft]);
 
-  // A run drawn over the grid has History open beside it, and nothing chosen.
+  // A run drawn over the grid has History open beside it, and nothing chosen; on a phone the sheet
+  // would cover the grid, and closes.
   useEffect(() => {
     if (traceIndex !== null) {
-      store.getState().openOverlay('history');
+      store.getState().openOverlay(isPhone ? null : 'history');
     }
-  }, [traceIndex, store]);
+  }, [traceIndex, store, isPhone]);
 
   const actions = useMemo(
     (): SceneActions => ({
@@ -690,10 +698,17 @@ function Editor(props: EditorProps) {
           lastRun={saved?.lastRun ?? null}
           missing={missing}
           onBack={() => {
-            guard.leave('/scenes');
+            // The way back ends the choosing first.
+            if (isHolding) {
+              store.getState().settle(false);
+            } else {
+              guard.leave('/scenes');
+            }
           }}
         />
+        {isHolding ? <HoldBar /> : null}
         <ActionsIsland
+          isHidden={isHolding}
           menu={menu}
           canvas={{ label: t('sceneEditor.view.grid', 'Grid'), icon: 'layout-grid' }}
           onView={switchView}

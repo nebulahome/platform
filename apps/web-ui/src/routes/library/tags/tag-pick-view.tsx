@@ -9,6 +9,7 @@ import { Trans, useTranslation } from 'react-i18next';
 
 import type { TagView } from '@nebulahome/contracts';
 import {
+  isPhone,
   AppIcon,
   Badge,
   Button,
@@ -62,9 +63,6 @@ export type TagPickView = {
   /** The view Cancel goes back to. */
   readonly back?: TagsView;
 };
-
-/** Below this width the dialog is a sheet, and the keyboard is not raised for it. */
-const PHONE_QUERY = '(max-width: 639.98px)';
 
 /**
  * The ticks of a tag, as it stands.
@@ -228,7 +226,7 @@ function TagPickBody(props: { readonly view: TagPickView; readonly context: Tags
 
   // The search has the keys once the dialog is open - on a desktop, where it raises no keyboard.
   useEffect(() => {
-    if (globalThis.matchMedia(PHONE_QUERY).matches) {
+    if (isPhone()) {
       return undefined;
     }
 

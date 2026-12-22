@@ -30,6 +30,7 @@ export function ScenePanel(props: Pick<DocumentPanelProps, 'history'>) {
   const draft = useScene((state) => state.draft);
   const selectedId = useScene((state) => state.selectedId);
   const picked = useScene((state) => state.picked);
+  const isHolding = useScene((state) => state.isHolding);
 
   // Several stay in the panel while it slides out, as one block does (adjusted in render,
   // RULES.md 15.2).
@@ -46,8 +47,9 @@ export function ScenePanel(props: Pick<DocumentPanelProps, 'history'>) {
    * @returns Their ids.
    */
   const idsOf = (id: string): ReadonlySet<string> => (id === SEVERAL ? several : new Set([id]));
-  const open =
-    picked.size > 1
+  const open = isHolding
+    ? null
+    : picked.size > 1
       ? SEVERAL
       : selectedId !== null && memberById(draft, selectedId) !== undefined
         ? selectedId

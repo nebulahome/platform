@@ -18,6 +18,7 @@ import {
   MOVIE_NIGHT,
   outcomeOf,
   runsOf,
+  SCENE_AREAS,
   SCENES,
   seedSceneHouse,
 } from '@/testing/scene-samples';
@@ -339,7 +340,7 @@ describe('saving', () => {
     const [id, body] = vi.mocked(updateScene).mock.calls[0] ?? [];
 
     expect(id).toBe(MOVIE_NIGHT.id);
-    expect(body).toMatchObject({ name: 'Movie night', areaId: 'living_room' });
+    expect(body).toMatchObject({ name: 'Movie night', areaId: SCENE_AREAS[3]?.id });
     expect(body?.members?.[0]?.commands[2]?.params).toMatchObject({ hue: 125 });
     // Still the same block, still open.
     expect(panel().getByRole('heading', { level: 2 }).textContent).toBe('Floor lamp');

@@ -2,7 +2,8 @@
  * The island at the top left of an editor: the way back, the document's icon and name, a line on
  * how it stands, and a control of its own beside it (an automation's On/Off switch).
  *
- * While there are unsaved changes the line says only how many, and opens their list.
+ * While there are unsaved changes the line says only how many, and opens their list. On a phone it
+ * runs across the top.
  */
 import { useLayoutEffect, useRef, type ReactNode, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -94,7 +95,7 @@ export function IdentityIsland(props: IdentityIslandProps) {
     <Island
       ref={ref}
       label={label}
-      className="absolute top-4 left-[calc(var(--rail-inset,0px)+16px)] z-10 pr-2"
+      className="absolute top-4 left-[calc(var(--rail-inset,0px)+16px)] z-10 pr-2 max-sm:top-2.5 max-sm:right-2.5 max-sm:left-[calc(var(--rail-inset,0px)+10px)]"
     >
       <IconButton label={backLabel} title={backLabel} onClick={onBack}>
         <AppIcon id="chevron-left" size={16} />
@@ -107,8 +108,8 @@ export function IdentityIsland(props: IdentityIslandProps) {
           <DeviceIcon icon={drawing} size={16} />
         )}
       </IconWell>
-      <span className="flex min-w-0 flex-col pr-2 pl-1 leading-[1.2]">
-        <b className="text-[15px] font-medium tracking-[-0.01em] whitespace-nowrap">{name}</b>
+      <span className="flex min-w-0 flex-col pr-2 pl-1 leading-[1.2] max-sm:grow">
+        <b className="truncate text-[15px] font-medium tracking-[-0.01em]">{name}</b>
         <small
           ref={subtitle}
           className="flex items-center gap-1.5 text-caption whitespace-nowrap text-foreground-subtle"
@@ -130,7 +131,7 @@ export function IdentityIsland(props: IdentityIslandProps) {
                 isBusy={status.isBusy ?? false}
                 title={status.text}
               />
-              {status.text}
+              <span className="truncate">{status.text}</span>
             </>
           )}
         </small>

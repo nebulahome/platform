@@ -9,7 +9,7 @@ import { useEffect, useRef } from 'react';
 import { Trans } from 'react-i18next';
 
 import type { AreaUpdate, AreaView } from '@nebulahome/contracts';
-import { AppIcon, Button, FormMessage, ModalActions, toast } from '@nebulahome/ui';
+import { AppIcon, Button, FormMessage, isPhone, ModalActions, toast } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { createArea, deleteArea, LIBRARY_QUERY_KEYS, updateArea } from '@/library/api';
@@ -45,9 +45,6 @@ export type RoomFormView = {
   /** The view Cancel goes back to. */
   readonly back?: AreasView;
 };
-
-/** Below this width the dialog is a sheet, and the keyboard is not raised for it. */
-const PHONE_QUERY = '(max-width: 639.98px)';
 
 /**
  * The form of a new room.
@@ -104,7 +101,7 @@ function RoomFormBody(props: {
   const isNew = view.roomId === null;
 
   useEffect(() => {
-    if (!isNew || globalThis.matchMedia(PHONE_QUERY).matches) {
+    if (!isNew || isPhone()) {
       return undefined;
     }
 

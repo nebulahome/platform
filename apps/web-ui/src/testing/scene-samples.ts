@@ -26,16 +26,29 @@ import { targetHouseOfViews } from '@/library/target-house';
 import { SETTINGS_QUERY_KEYS } from '@/settings/api';
 import { aDevice, anArea, anEntity, aTag } from '@/testing/fixtures';
 
-/** The rooms. */
-export const SCENE_AREAS: readonly AreaView[] = [
-  anArea('home', 'house', null, { name: 'Home' }),
-  anArea('ground_floor', 'floor', 'home', { name: 'Ground floor' }),
-  anArea('upstairs', 'floor', 'home', { name: 'Upstairs' }),
-  anArea('living_room', 'room', 'ground_floor', { name: 'Living room' }),
-  anArea('kitchen', 'room', 'ground_floor', { name: 'Kitchen' }),
-  anArea('hall', 'room', 'ground_floor', { name: 'Hall' }),
-  anArea('bedroom', 'room', 'upstairs', { name: 'Bedroom' }),
-];
+/**
+ * An area's id, from its place in the list.
+ *
+ * @param index - Its place.
+ * @returns The id.
+ */
+const areaId = (index: number): string => `00000000-0000-4000-8000-0000000000a${String(index)}`;
+
+/** The areas: key, what each is, the place of the one it is in, and its name. */
+const PLACES = [
+  ['home', 'house', null, 'Home'],
+  ['ground_floor', 'floor', 0, 'Ground floor'],
+  ['upstairs', 'floor', 0, 'Upstairs'],
+  ['living_room', 'room', 1, 'Living room'],
+  ['kitchen', 'room', 1, 'Kitchen'],
+  ['hall', 'room', 1, 'Hall'],
+  ['bedroom', 'room', 2, 'Bedroom'],
+] as const;
+
+/** The rooms, as the API returns them. */
+export const SCENE_AREAS: readonly AreaView[] = PLACES.map(([key, kind, parent, name], index) =>
+  anArea(areaId(index), kind, parent === null ? null : areaId(parent), { key, name }),
+);
 
 /** The tag. */
 export const SCENE_TAGS: readonly TagView[] = [
@@ -249,7 +262,7 @@ export const SCENE_DEVICES: readonly DeviceView[] = THINGS.map((thing) =>
     name: thing.device,
     icon: null,
     areaKey: thing.area,
-    areaId: thing.area,
+    areaId: SCENE_AREAS.find((area) => area.key === thing.area)?.id ?? null,
     areaName: SCENE_AREAS.find((area) => area.key === thing.area)?.name ?? null,
     entityIds: SCENE_ENTITIES.flatMap((entity) =>
       entity.source === deviceIdOf(thing) ? [entity.entityId] : [],

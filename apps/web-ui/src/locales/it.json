@@ -5360,7 +5360,9 @@
     },
     "panel": {
       "close": "Chiudi (Esc)",
-      "resize": "Ridimensiona pannello"
+      "resize": "Ridimensiona pannello",
+      "taller": "Allunga il pannello",
+      "shorter": "Accorcia il pannello"
     },
     "trace": {
       "exit": "Esci",
@@ -5382,7 +5384,8 @@
       "label": "Viste e azioni",
       "more": "Altro",
       "saved": "Salvata",
-      "view": "Vista"
+      "view": "Vista",
+      "redo": "Ripeti"
     }
   },
   "entity": {
@@ -12960,6 +12963,9 @@
     },
     "removed_one": "{{who}}: rimossa",
     "removed_many": "{{who}}: rimosse",
-    "removed_other": "{{who}}: rimosse"
+    "removed_other": "{{who}}: rimosse",
+    "hold": {
+      "label": "Scelta"
+    }
   }
 }

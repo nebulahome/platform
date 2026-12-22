@@ -155,7 +155,7 @@ function TreeMap(props: { readonly layout: TreeLayout; readonly view: TreeView }
 
       style={{ width: 176, height: 116 }}
       className={cn(
-        'tree-map m-0! overflow-hidden rounded-inner border border-border-strong bg-glass',
+        'tree-map m-0! overflow-hidden rounded-inner border border-border-strong bg-glass max-sm:hidden',
         'shadow-[var(--shadow-float)] backdrop-blur-[18px]',
         isShown ? undefined : 'tree-map-hidden',
       )}

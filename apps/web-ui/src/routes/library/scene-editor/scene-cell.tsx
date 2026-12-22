@@ -27,7 +27,10 @@ export type SceneCellProps = {
   /** How many entities it sets. */
   readonly count: number;
 
-  /** Whether several are being chosen: in its row, in another - which it cannot join - or not. */
+  /**
+   * Whether several are being chosen: in its row, in another - which it cannot join, as when
+   * there is no choosing by the corner at all - or not.
+   */
   readonly picking: 'none' | 'here' | 'elsewhere';
 
   /** Opens it; with a key held, chooses it with others. */
@@ -96,9 +99,13 @@ export const SceneCell = memo(function SceneCell(props: SceneCellProps) {
     target.kind === 'entity' ? house.entityOf(target.entityId) : undefined,
   );
   const isOff = commands.some((step) => isOffStep(step));
+
+  // What went wrong stands in the words' place: a finger cannot hover the mark for it.
   const words = face.isMissing
     ? t('sceneEditor.missing.words', 'Not in this house')
-    : settingWords(commands, subject);
+    : mark?.tone === 'danger' || mark?.tone === 'warning'
+      ? mark.label
+      : settingWords(commands, subject);
 
   return (
     <BlockCell
@@ -111,7 +118,7 @@ export const SceneCell = memo(function SceneCell(props: SceneCellProps) {
       words={words}
       isGroup={face.isGroup}
       isMuted={isOff && !face.isMissing}
-      isMissing={face.isMissing}
+      isWrong={face.isMissing || mark?.tone === 'danger'}
       isEdited={isEdited}
       isSelected={isSelected}
       isPicked={isPicked}

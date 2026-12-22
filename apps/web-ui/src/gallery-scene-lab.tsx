@@ -63,6 +63,15 @@ const scenes = new Map<string, SceneView>(
 const runs = new Map<string, SceneRun[]>([[MOVIE_NIGHT.id, runsOf(MOVIE_NIGHT, Date.now())]]);
 
 /**
+ * An area's key.
+ *
+ * @param areaId - Its id, if any.
+ * @returns The key; null for none.
+ */
+const keyOf = (areaId: string | null | undefined): string | null =>
+  SCENE_AREAS.find((area) => area.id === areaId)?.key ?? null;
+
+/**
  * Waits as the house would.
  *
  * @returns Once it has answered.
@@ -118,7 +127,7 @@ async function answer(method: string, path: string, body: unknown): Promise<unkn
         ...created,
         id: globalThis.crypto.randomUUID(),
         icon: created.icon ?? null,
-        areaKey: areaId ?? null,
+        areaKey: keyOf(areaId),
         missing: { entities: [], areas: [], tags: [] },
         counts: [],
         lastRun: null,
@@ -161,7 +170,11 @@ async function answer(method: string, path: string, body: unknown): Promise<unkn
 
   if (method === 'PATCH') {
     const { areaId, ...changed } = sceneUpdateSchema.parse(body);
-    const next = { ...scene, ...changed, ...(areaId === undefined ? {} : { areaKey: areaId }) };
+    const next = {
+      ...scene,
+      ...changed,
+      ...(areaId === undefined ? {} : { areaKey: keyOf(areaId) }),
+    };
 
     // The change is parsed: a field left out is absent, never undefined.
     scenes.set(id, next as SceneView);

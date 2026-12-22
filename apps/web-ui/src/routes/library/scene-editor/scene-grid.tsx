@@ -18,7 +18,15 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, ContextMenu, isMotionReduced, type MenuItem } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  ContextMenu,
+  isMotionReduced,
+  SHEET_HEIGHT,
+  useIsPhone,
+  type MenuItem,
+} from '@nebulahome/ui';
 
 import { useSceneActions } from '@/routes/library/scene-editor/scene-actions';
 import { domainOf, faceOf } from '@/routes/library/scene-editor/scene-face';
@@ -28,6 +36,7 @@ import { SceneRow } from '@/routes/library/scene-editor/scene-row';
 import { ownedBy, rowsOf } from '@/routes/library/scene-editor/scene-rows';
 import { useScene, useSceneStore, withPicked } from '@/routes/library/scene-editor/scene-store';
 import { useGridKeys } from '@/routes/library/scene-editor/use-grid-keys';
+import { useLongPress } from '@/routes/library/scene-editor/use-long-press';
 import { useFlip } from '@/routes/library/use-flip';
 
 /** How long a block takes to its new place, and while the panel's edge is dragged. */
@@ -66,6 +75,8 @@ export function SceneGrid(props: { readonly ref: Ref<SceneGridHandle> }) {
   const isResizing = useScene((state) => state.isPanelResizing);
   const born = useScene((state) => state.born);
   const clearBorn = useScene((state) => state.clearBorn);
+  const isPhone = useIsPhone();
+  const isHolding = useScene((state) => state.isHolding);
   const root = useRef<HTMLDivElement>(null);
   const [menuAt, setMenuAt] = useState<{
     readonly id: string;
@@ -129,7 +140,7 @@ export function SceneGrid(props: { readonly ref: Ref<SceneGridHandle> }) {
     (id: string, event: MouseEvent): void => {
       if (event.shiftKey) {
         store.getState().pickTo(id, rowOf(id));
-      } else if (event.ctrlKey || event.metaKey) {
+      } else if (event.ctrlKey || event.metaKey || store.getState().isHolding) {
         store.getState().toggle(id, rowOf(id));
       } else {
         store.getState().select(id);
@@ -148,6 +159,12 @@ export function SceneGrid(props: { readonly ref: Ref<SceneGridHandle> }) {
   const onMenu = useCallback((id: string, at: { readonly x: number; readonly y: number }): void => {
     setMenuAt({ id, at });
   }, []);
+
+  useLongPress(root, (id) => {
+    if (isPhone && store.getState().traceIndex === null) {
+      store.getState().hold(id);
+    }
+  });
 
   useGridKeys(root, {
     onToggle,
@@ -233,18 +250,26 @@ export function SceneGrid(props: { readonly ref: Ref<SceneGridHandle> }) {
     ];
   };
   const room: CSSProperties & Record<`--${string}`, string> = {
-    '--panel-room': isPanelOpen ? `${String(panelWidth + PANEL_GAP)}px` : '16px',
+    '--panel-room': isPhone ? '14px' : isPanelOpen ? `${String(panelWidth + PANEL_GAP)}px` : '16px',
+    // What the sheet or the bar covers, on a phone.
+    '--foot-room': !isPhone
+      ? '96px'
+      : isPanelOpen && !isHolding
+        ? `calc(${SHEET_HEIGHT} + 20px)`
+        : '104px',
   };
   const menuTarget = menuAt === null ? undefined : memberById(store.getState().draft, menuAt.id);
 
   return (
-    <div className="absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-contain mask-[linear-gradient(transparent_73px,#000_74px)]">
+    <div
+      className="absolute inset-0 scroll-pb-(--foot-room) overflow-x-hidden overflow-y-auto overscroll-contain mask-[linear-gradient(transparent_73px,#000_74px)]"
+      /* eslint-disable-next-line react/forbid-dom-props -- the panel's width is dragged: a value
+         no class can carry (RULES.md 15.3). */
+      style={room}
+    >
       <div
         ref={root}
-        className="flex min-h-full flex-col gap-3 pt-22.5 pr-(--panel-room) pb-24 pl-[calc(var(--rail-inset,0px)+16px)]"
-        /* eslint-disable-next-line react/forbid-dom-props -- the panel's width is dragged: a value
-           no class can carry (RULES.md 15.3). */
-        style={room}
+        className="flex min-h-full flex-col gap-3 pt-22.5 pr-(--panel-room) pb-(--foot-room) pl-[calc(var(--rail-inset,0px)+16px)] max-sm:gap-2.5 max-sm:pt-21 max-sm:pl-[calc(var(--rail-inset,0px)+14px)]"
       >
         {rows.length === 0 ? (
           <div className="m-auto flex max-w-95 flex-col items-center gap-2 p-6 text-center">

@@ -4,12 +4,12 @@
  * A block selected wins over Details and History. The panel slides in when there is something to
  * show and out when there is not; while it slides out it keeps showing what it showed, so the
  * words do not vanish before the panel does. From one block to another the last dissolves over the
- * next, and nothing moves.
+ * next, and nothing moves. On a phone it is a sheet from the bottom.
  */
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { CanvasPanel, CanvasPanelHead } from '@nebulahome/ui';
+import { CanvasPanel, CanvasPanelHead, useIsPhone } from '@nebulahome/ui';
 
 import {
   useEditorShell,
@@ -66,7 +66,9 @@ type PanelView = { readonly kind: 'block'; readonly id: string } | { readonly ki
 export function DocumentPanel(props: DocumentPanelProps) {
   const { blockId, blockLabel, has, block, details, history, tone, tint, width } = props;
   const { t } = useTranslation();
+  const isPhone = useIsPhone();
   const overlay = useEditorShell((state) => state.overlay);
+  const select = useEditorShell((state) => state.select);
   const openOverlay = useEditorShell((state) => state.openOverlay);
   const panelWidth = useEditorShell((state) => state.panelWidth);
   const setPanelWidth = useEditorShell((state) => state.setPanelWidth);
@@ -118,6 +120,19 @@ export function DocumentPanel(props: DocumentPanelProps) {
         onDraggingChange: setPanelResizing,
         label: t('editor.panel.resize', 'Resize panel'),
       }}
+      sheet={{
+        growLabel: t('editor.panel.taller', 'Make it taller'),
+        shrinkLabel: t('editor.panel.shorter', 'Make it shorter'),
+
+        /** Closes what it shows. */
+        onClose: () => {
+          if (view?.kind === 'block') {
+            select(null);
+          } else {
+            openOverlay(null);
+          }
+        },
+      }}
       label={
         view?.kind === 'details'
           ? detailsTitle
@@ -129,7 +144,11 @@ export function DocumentPanel(props: DocumentPanelProps) {
         ? {}
         : { viewKey: view.kind === 'block' ? `block:${view.id}` : view.kind })}
       {...(tint === undefined ? {} : { tint })}
-      className={`${tone(view?.kind === 'block' ? view.id : null)} absolute top-20 right-4 bottom-4 z-12`}
+      className={`${tone(view?.kind === 'block' ? view.id : null)} absolute ${
+        isPhone
+          ? 'right-0 bottom-0 left-[var(--rail-inset,0px)] z-30'
+          : 'top-20 right-4 bottom-4 z-12'
+      }`}
       head={content?.head}
       {...(content?.foot === undefined ? {} : { foot: content.foot })}
     >
