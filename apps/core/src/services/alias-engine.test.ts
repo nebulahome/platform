@@ -34,6 +34,10 @@ vi.mock('../persistence/alias-loader.js', () => ({
   loadAliases: vi.fn(),
   storeValues: vi.fn(async () => Promise.resolve()),
 }));
+vi.mock('../persistence/registry-loader.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  loadEntityRecord: vi.fn(),
+}));
 
 const LIGHT = aliasType('light');
 const porch = parseEntityId('alias.porch');
@@ -367,6 +371,21 @@ describe('where a command to an alias goes', () => {
     ).rejects.toThrow('only follows what it reads');
   });
 
+  it('refuses a stored reading a value its part cannot hold', async () => {
+    const stored = await house('sensor', { value: { from: 'stored' } }, { value: 3 });
+
+    vi.mocked(storeValues).mockClear();
+
+    for (const value of ['warm', { x: 1 }, null]) {
+      await expect(
+        stored.command('sensor_numeric', { command: 'set_value', value }),
+      ).rejects.toThrow('Value');
+    }
+
+    expect(vi.mocked(storeValues)).not.toHaveBeenCalled();
+    expect(stored.catalog.getByEntity(porch)?.values).toEqual({ value: 3 });
+  });
+
   it('gives the action the value set and the one before', async () => {
     const at = await house(
       'number',
@@ -450,6 +469,22 @@ describe('what the stored parts hold', () => {
     finish?.();
     await synced.catch(() => undefined);
     expect(vi.mocked(loadAlias)).toHaveBeenCalled();
+  });
+
+  it('reads the alias again when a command comes while it is being read', async () => {
+    const at = await house('light', { on: { from: 'stored' } });
+    const before = at.catalog.getByEntity(porch);
+
+    vi.mocked(loadAlias).mockClear();
+    vi.mocked(loadAlias).mockImplementationOnce(async () => {
+      // Turned on, and written, after this reading has seen the row.
+      await at.command('on_off', { command: 'turn_on' });
+
+      return before;
+    });
+
+    await at.engine.sync(porch).catch(() => undefined);
+    expect(vi.mocked(loadAlias)).toHaveBeenCalledTimes(2);
   });
 
   it('puts a value in a part no command sets, and starts what waits for it', async () => {

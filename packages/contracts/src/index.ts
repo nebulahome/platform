@@ -15,6 +15,7 @@ export * from './alias-expression.js';
 export * from './alias-file.js';
 export * from './alias-parts.js';
 export * from './alias-types.js';
+export * from './alias-values.js';
 export * from './api-activity.js';
 export * from './api-audit.js';
 export * from './api-logs.js';

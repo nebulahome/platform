@@ -425,6 +425,7 @@ describe('the actions of a part', () => {
 
   it('tests a step with the value it would be given, for who may command its entities', async () => {
     const body = {
+      aliasId: thermostat.id,
       testId: '0190f5a1-0000-7000-8000-00000000abcd',
       target: { kind: 'alias_step', step: action('set_target').then[0], given: { value: 21 } },
     };
@@ -439,6 +440,56 @@ describe('the actions of a part', () => {
     expect(blocksTested).toMatchObject([
       { target: { kind: 'alias_step', given: { value: 21, previous: null } } },
     ]);
+  });
+
+  it('does for nobody what they may not do themselves: scenes, automations, readings', async () => {
+    const mine = [...AUTHOR, 'entity:control'];
+    const act = (step: Record<string, unknown>) => ({
+      aliasId: thermostat.id,
+      testId: '0190f5a1-0000-7000-8000-00000000abce',
+      target: { kind: 'alias_step', step, given: { value: 1 } },
+    });
+    const scene = { type: 'scene', sceneKey: 'evening' };
+    const save = (step: Record<string, unknown>) => {
+      const { parts } = withAction('set_target');
+
+      return {
+        parts: {
+          ...parts,
+          target_temperature: {
+            ...parts.target_temperature,
+            actions: [{ ...action('set_target'), then: [step] }],
+          },
+        },
+      };
+    };
+    const reads = {
+      aliasId: thermostat.id,
+      testId: '0190f5a1-0000-7000-8000-00000000abcf',
+      target: {
+        kind: 'condition',
+        condition: {
+          type: 'entity',
+          target: { kind: 'entity', entityId: sourceEntityId },
+          match: { kind: 'numeric', operator: 'gt', value: 1 },
+        },
+      },
+    };
+    const statuses = [
+      await call(mine, 'POST', '/aliases/test', act(scene)),
+      await call([...mine, 'scene:apply'], 'POST', '/aliases/test', act(scene)),
+      await call(
+        mine,
+        'POST',
+        '/aliases/test',
+        act({ type: 'automation', automationKey: 'morning' }),
+      ),
+      await call(mine, 'PATCH', `/aliases/${thermostat.id}`, save(scene)),
+      await call(['alias:read', 'alias:write'], 'POST', '/aliases/test', reads),
+      await call(AUTHOR, 'POST', '/aliases/test', reads),
+    ];
+
+    expect(statuses.map((each) => each.status)).toEqual([403, 200, 403, 403, 403, 200]);
   });
 
   it('keeps an Authorization header secret, and knows it when its mask comes back', async () => {

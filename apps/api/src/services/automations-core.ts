@@ -190,7 +190,7 @@ const TEST_REPLY_MARGIN_MS = 5_000;
  */
 export async function testBlockOnCore(
   link: CoreLink,
-  request: AutomationTestRequest | AliasTestRequest,
+  request: AutomationTestRequest | Omit<AliasTestRequest, 'aliasId'>,
   userId: string,
 ): Promise<AutomationTestReply> {
   return requireBus(link, { testId: request.testId }).request(

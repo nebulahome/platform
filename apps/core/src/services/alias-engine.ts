@@ -277,13 +277,22 @@ export class AliasEngine {
    * alias has been forgotten instead.
    */
   public async sync(entityId: EntityId): Promise<boolean> {
-    // What a command has just changed is read back with the rest, so it has to be there.
-    await this.#writes.get(this.#options.catalog.getByEntity(entityId)?.id ?? '');
+    let known: AliasDefinition | undefined;
+    let alias: AliasDefinition | undefined;
+    let record: Awaited<ReturnType<typeof loadEntityRecord>>;
 
-    const [alias, record] = await Promise.all([
-      loadAlias(this.#options.db, entityId, this.#customFields()),
-      loadEntityRecord(this.#options.db, entityId),
-    ]);
+    // What a command has just changed is read back with the rest, so it has to be there; one that
+    // comes while the rows are read has changed what they hold, and they are read again.
+    do {
+      known = this.#options.catalog.getByEntity(entityId);
+      // eslint-disable-next-line no-await-in-loop -- each reading waits for what came during the last
+      await this.#writes.get(known?.id ?? '');
+      // eslint-disable-next-line no-await-in-loop -- the same
+      [alias, record] = await Promise.all([
+        loadAlias(this.#options.db, entityId, this.#customFields()),
+        loadEntityRecord(this.#options.db, entityId),
+      ]);
+    } while (this.#options.catalog.getByEntity(entityId)?.values !== known?.values);
 
     this.#cancel(entityId);
 
@@ -376,8 +385,20 @@ export class AliasEngine {
       });
     }
 
+    const [reading] = touched;
+    const readingConfig = reading === undefined ? undefined : alias.parts[reading.key];
+
+    // A reading has no command schema of its own: its part says what it may hold.
+    if (isReading && reading !== undefined && readingConfig?.from === 'stored') {
+      const problem = aliasValueProblem(reading, readingConfig, command['value']);
+
+      if (problem !== null) {
+        throw new ValidationError(problem, { details: { entityId, part: reading.key } });
+      }
+    }
+
     const next = isReading
-      ? withReading(previous, capability, touched[0], command['value'])
+      ? withReading(previous, capability, reading, command['value'])
       : applyCapabilityCommand(previous, capability, validateCommand(record, capability, command));
     const actions = this.#actions.forCommand({
       alias,

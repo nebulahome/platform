@@ -36,7 +36,7 @@ import {
   aliasStepTargets,
   aliasStoredValueIssues,
   aliasStoredValues,
-  aliasStoredValuesSchema,
+  readStoredValues,
   aliasType,
   aliasTypeParts,
   ALIAS_FALLBACK_POLICIES,
@@ -77,6 +77,7 @@ import {
   type AliasPartValue,
   type AliasSetupChange,
   type AliasStoredValues,
+  type AliasTestTarget,
   type AliasTarget,
   type AliasTypeDef,
   type AliasTypeId,
@@ -84,15 +85,16 @@ import {
   type AliasUsedBy,
   type AliasVirtualDevice,
   type AliasView,
-  type AutomationAction,
   type EntityId,
   type Identity,
   type JsonObject,
+  referencesOfBlock,
+  type AliasAction,
 } from '@nebulahome/contracts';
 import { schema, type Database } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
 
-import { entityScopes, isPermitted } from '../auth/permissions.js';
+import { entityScopes, isPermitted, requirePermission } from '../auth/permissions.js';
 
 import { checkCode } from './alias-code-check.js';
 import { sanitizeAuditDetails } from './audit.js';
@@ -352,7 +354,6 @@ function toView(row: AliasRow, reads: readonly EntityId[]): AliasView {
    * @returns Its place in the type, unknown keys last.
    */
   const rank = (key: string): number => (order.includes(key) ? order.indexOf(key) : order.length);
-  const values = aliasStoredValuesSchema.safeParse(row.storedValues);
   const memory = jsonObjectSchema.safeParse(row.memory);
   const cases = aliasCaseSchema.array().safeParse(row.cases);
   const display = aliasDisplaySchema.safeParse(row.display);
@@ -367,7 +368,7 @@ function toView(row: AliasRow, reads: readonly EntityId[]): AliasView {
           Object.entries(parts.data).toSorted(([left], [right]) => rank(left) - rank(right)),
         )
       : {},
-    values: values.success ? values.data : {},
+    values: readStoredValues(row.storedValues),
     code: row.code,
     cases: cases.success ? cases.data : [],
     memory: memory.success ? memory.data : {},
@@ -1174,6 +1175,7 @@ async function prepare(
 
   await requireReadable(db, identity, [...new Set([...reads, ...actionReads])].sort());
   await requirePermitted(db, identity, commanded, 'entity:control');
+  requireActs(identity, actions);
   await assertNoCycle(db, aliasEntityId, reads);
 
   const capabilities = aliasCapabilities(type, Object.keys(parts));
@@ -1618,7 +1620,7 @@ export async function updateAlias(
               storedValues: aliasStoredValues(
                 prepared.defs,
                 prepared.parts,
-                aliasStoredValuesSchema.catch({}).parse(row.storedValues),
+                readStoredValues(row.storedValues),
               ),
             }),
         ...(body.cases === undefined ? {} : { cases: body.cases }),
@@ -1771,22 +1773,59 @@ export async function setAliasValue(
 }
 
 /**
- * Checks that who tests a step of an alias's action may do what it does and read what it reads.
+ * Checks that somebody may apply the scenes and run the automations some actions name: an alias
+ * must not do for them what they may not do themselves.
+ *
+ * @param identity - Who is asking.
+ * @param actions - The actions.
+ * @throws {PermissionError} When they may not.
+ */
+function requireActs(identity: Identity, actions: readonly Pick<AliasAction, 'then'>[]): void {
+  const targets = actions.map((action) => aliasStepTargets(action.then));
+
+  if (targets.some((each) => each.scenes.length > 0)) {
+    requirePermission(identity, 'scene:apply');
+  }
+
+  if (targets.some((each) => each.automations.length > 0)) {
+    requirePermission(identity, 'automation:trigger');
+  }
+}
+
+/**
+ * Checks that who tests a block of an alias's action may do what it does and read what it reads.
  *
  * @param db - The database.
  * @param identity - Who is testing it.
- * @param step - The step.
+ * @param target - The block.
  * @throws {PermissionError} When they may not command or read one of its entities.
+ * @throws {ValidationError} When a trigger names a room or a tag, which no action of an alias does.
  */
-export async function requireStep(
+export async function requireTestable(
   db: Database,
   identity: Identity,
-  step: AutomationAction,
+  target: AliasTestTarget,
 ): Promise<void> {
-  const reads = aliasActionReads({ if: [], then: [step] });
+  if (target.kind === 'trigger') {
+    const { entityIds, areaKeys, tagKeys } = referencesOfBlock(target.trigger);
 
-  await requirePermitted(db, identity, reads, 'entity:read');
-  await requirePermitted(db, identity, aliasStepTargets([step]).entities, 'entity:control');
+    if (areaKeys.size + tagKeys.size > 0) {
+      throw new ValidationError('An alias acts on named devices only');
+    }
+
+    await requirePermitted(db, identity, [...entityIds], 'entity:read');
+
+    return;
+  }
+
+  const action =
+    target.kind === 'condition'
+      ? { if: [target.condition], then: [] }
+      : { if: [], then: [target.step] };
+
+  await requirePermitted(db, identity, aliasActionReads(action), 'entity:read');
+  await requirePermitted(db, identity, aliasStepTargets(action.then).entities, 'entity:control');
+  requireActs(identity, [action]);
 }
 
 /**
@@ -1897,7 +1936,17 @@ export async function importAliases(
   for (const entry of picked) {
     try {
       // eslint-disable-next-line no-await-in-loop -- one at a time, to name the one that fails
-      sealed.push(await sealSecrets(context.db, entry, context.secretsKey));
+      const [replacedRow] = await aliasRows(
+        context.db,
+        eq(schema.registry.entities.entityId, formatEntityId('alias', entry.key)),
+      );
+
+      sealed.push(
+        // eslint-disable-next-line no-await-in-loop -- as above
+        await sealSecrets(context.db, entry, context.secretsKey, {
+          alias: replacedRow?.id ?? null,
+        }),
+      );
     } catch (cause: unknown) {
       throw new ValidationError(
         `${entry.name}: its Authorization header is not in the file. Type it there and import again`,

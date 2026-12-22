@@ -134,6 +134,23 @@ export type CommandActions = {
 const keyOf = (aliasId: string, part: string, actionId: string): string =>
   `${aliasId}\u0000${part}\u0000${actionId}`;
 
+/**
+ * What started a run, as its row keeps it: a lock's code is nobody's to read there.
+ *
+ * @param when - What started it.
+ * @returns It, without the code.
+ */
+function recorded(when: AliasActionRunWhen): AliasActionRunWhen {
+  return when.kind === 'command'
+    ? {
+        ...when,
+        command: Object.fromEntries(
+          Object.entries(when.command).filter(([field]) => field !== 'code'),
+        ),
+      }
+    : when;
+}
+
 /** Runs, guards, waits and records the actions of every alias. */
 export class AliasActions {
   readonly #options: AliasActionsOptions;
@@ -492,7 +509,7 @@ export class AliasActions {
         aliasId: start.alias.id,
         part: start.part,
         actionId: start.action.id,
-        when: start.when,
+        when: recorded(start.when),
         origin: start.origin ?? { type: 'alias', id: start.alias.id },
         result: outcome.result,
         finishedAt: outcome.finishedAt,

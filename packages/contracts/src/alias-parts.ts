@@ -47,7 +47,7 @@ import {
   type CapabilityName,
 } from './capabilities.js';
 import { entityIdSchema } from './entity-id.js';
-import { jsonObjectSchema, type JsonObject } from './json.js';
+import { isRecord, jsonObjectSchema, type JsonObject } from './json.js';
 
 /** The key of a part: a capability field in snake case. */
 export const aliasPartKeySchema = z
@@ -80,6 +80,26 @@ export const aliasStoredValuesSchema = z.record(aliasPartKeySchema, aliasPartVal
 
 /** What the Stored parts of an alias hold now, by part key. */
 export type AliasStoredValues = z.output<typeof aliasStoredValuesSchema>;
+
+/**
+ * Reads the values a row holds, one by one: a wrong one is left out and the others stay.
+ *
+ * @param stored - What the row has.
+ * @returns The values that can be read.
+ */
+export function readStoredValues(stored: unknown): AliasStoredValues {
+  if (!isRecord(stored)) {
+    return {};
+  }
+
+  return Object.fromEntries(
+    Object.entries(stored).flatMap(([part, value]) => {
+      const read = aliasPartValueSchema.safeParse(value);
+
+      return read.success ? [[part, read.data] as const] : [];
+    }),
+  );
+}
 
 /** The settings any part may carry, besides its source. Which apply depends on the part. */
 const settingsShape = {

@@ -84,7 +84,7 @@ import {
   importAliases,
   listAliases,
   actionRuns,
-  requireStep,
+  requireTestable,
   served,
   setAliasValue,
   setupHistory,
@@ -1090,7 +1090,7 @@ export function registerRegistryRoutes(environment: RouteEnvironment, context: A
 
       const alias = await createNewAlias(
         aliasesContext(route.request.traceId),
-        await sealSecrets(context.db, route.body, context.secretsKey),
+        await sealSecrets(context.db, route.body, context.secretsKey, { alias: null }),
         route.identity,
       );
 
@@ -1239,7 +1239,9 @@ export function registerRegistryRoutes(environment: RouteEnvironment, context: A
       const { before, after } = await updateAlias(
         aliasesContext(route.request.traceId),
         route.params.aliasId,
-        await sealSecrets(context.db, route.body, context.secretsKey),
+        await sealSecrets(context.db, route.body, context.secretsKey, {
+          alias: route.params.aliasId,
+        }),
         route.identity,
       );
 
@@ -1323,8 +1325,8 @@ export function registerRegistryRoutes(environment: RouteEnvironment, context: A
 
     /**
      * Tries one block as the editor holds it, saved or not. A step really runs, so it takes the
-     * right to command what it commands, and is audited; a condition or a trigger only reads the
-     * house.
+     * right to do what it does, and is audited; a condition or a trigger only reads the house, and
+     * takes the right to read what it names.
      *
      * @param route - The block, the test's id and who is asking.
      * @returns What the test found.
@@ -1332,15 +1334,14 @@ export function registerRegistryRoutes(environment: RouteEnvironment, context: A
     async (route): Promise<AutomationTestReply> => {
       requirePermission(route.identity, 'alias:write');
 
-      const { target } = route.body;
+      const { aliasId, ...request } = route.body;
+      const { target } = request;
 
-      if (target.kind === 'alias_step') {
-        await requireStep(context.db, route.identity, target.step);
-      }
+      await requireTestable(context.db, route.identity, target);
 
       const reply = await testBlockOnCore(
         coreLink(route.request.traceId),
-        await sealSecrets(context.db, route.body, context.secretsKey),
+        await sealSecrets(context.db, request, context.secretsKey, { alias: aliasId }),
         route.identity.userId,
       );
 
@@ -1348,7 +1349,7 @@ export function registerRegistryRoutes(environment: RouteEnvironment, context: A
         await context.audit.record({
           action: 'alias.test',
           resourceType: 'alias',
-          resourceId: null,
+          resourceId: aliasId,
           result: reply.kind === 'action' && reply.result === 'failed' ? 'failure' : 'success',
           ...auditOrigin(route),
           details: {

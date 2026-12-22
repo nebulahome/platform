@@ -15,7 +15,7 @@ import {
   aliasDisplaySchema,
   aliasPartsSchema,
   aliasStoredValues,
-  aliasStoredValuesSchema,
+  readStoredValues,
   aliasType,
   aliasTypeParts,
   jsonObjectSchema,
@@ -100,7 +100,6 @@ async function selectAliases(
     const type = aliasType(row.behavesAs as AliasTypeId);
     const parts = aliasPartsSchema.safeParse(row.parts);
     const custom = aliasCustomTypeSchema.nullable().safeParse(row.customType ?? null);
-    const values = aliasStoredValuesSchema.safeParse(row.storedValues);
     const memory = jsonObjectSchema.safeParse(row.memory);
     const display = aliasDisplaySchema.safeParse(row.display);
 
@@ -120,7 +119,7 @@ async function selectAliases(
         defs,
         customType: custom.data,
         parts: parts.data,
-        values: aliasStoredValues(defs, parts.data, values.success ? values.data : {}),
+        values: aliasStoredValues(defs, parts.data, readStoredValues(row.storedValues)),
         code: row.code,
         memory: memory.success ? memory.data : {},
         display: display.success

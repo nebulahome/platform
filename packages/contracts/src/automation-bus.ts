@@ -284,6 +284,8 @@ export type AliasTestTarget = z.output<typeof aliasTestTargetSchema>;
 
 /** Asks to test a block of an alias's action. */
 export const aliasTestRequestSchema = z.strictObject({
+  /** The alias the block is of: the only one whose secret headers it may name. */
+  aliasId: z.uuid(),
   testId: z.uuid(),
   target: aliasTestTargetSchema,
 });
