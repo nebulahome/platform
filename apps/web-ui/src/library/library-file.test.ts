@@ -486,13 +486,13 @@ describe('our own files', () => {
     ).toEqual(GUESTS.members);
   });
 
-  it('leaves out a scene written before members had targets, and says so', async () => {
+  it('leaves out a scene that does not read, and says so', async () => {
     const reading = await readLibraryFile(
       JSON.stringify({
         format: 'nebula-home/scenes',
         version: 2,
         scenes: [
-          { key: 'old', name: 'Old', members: [{ entityId: 'light.a', targetState: {} }] },
+          { key: 'odd', name: 'Odd', members: [{ target: { kind: 'planet' }, commands: [] }] },
           ...(scenesFile([GUESTS])['scenes'] as unknown[]),
         ],
       }),

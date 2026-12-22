@@ -124,7 +124,7 @@ const SCENES = [
   ['0193a5c2-7d1e-7b4a-9f3e-2c6d8a41b7e1', 'Evening lights', 'living_room', 6],
   ['0193a5c2-7d1e-7b4a-9f3e-2c6d8a41b7e2', 'All lights off', null, 14],
 ].map(
-  ([id, name, areaKey, members]) =>
+  ([id, name, areaKey, count]) =>
     ({
       id,
       key: String(name).toLowerCase().replaceAll(' ', '_'),
@@ -132,8 +132,10 @@ const SCENES = [
       icon: null,
       areaKey,
       onFailure: 'partial',
-      members: Array.from({ length: Number(members) }, () => ({})),
-      unresolvedMembers: [],
+      members: [],
+      missing: { entities: [], areas: [], tags: [] },
+      counts: [{ domain: 'light', count }],
+      lastRun: null,
     }) as unknown as SceneView,
 );
 
