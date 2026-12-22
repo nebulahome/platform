@@ -6,14 +6,21 @@
  * container it depends on not running is a fault in the house (Degraded); an account nobody
  * signed in to, or settings nobody gave, is something to do (Needs sign-in, Needs setup); with
  * devices it is Running; without any it is Idle - loaded, and waiting to be given a device. Its
- * containers are not looked at while it needs setting up: they are made from those settings.
+ * containers are not looked at while it needs setting up: they are made from those settings. An
+ * account that has run out is something to do too, even beside another that works: the devices that
+ * came with it no longer answer.
  *
  * Pure, so the tile, the page and the filter agree, and a test can hold them to it.
  */
-import type { IntegrationVendorView } from '@nebulahome/contracts';
+import type {
+  DiscoveredDevice,
+  IntegrationAccountView,
+  IntegrationVendorView,
+} from '@nebulahome/contracts';
 import type { PillTone } from '@nebulahome/ui';
 
 import { defineMessage, type Message, text, translate } from '@/i18n/messages';
+import { addableConnections } from '@/library/connections';
 
 /** Each standing, in the order the filter lists them. */
 export const VENDOR_STATUS_KINDS = [
@@ -63,6 +70,7 @@ type StatusInput = Pick<
   | 'containerStatuses'
   | 'needsAccount'
   | 'account'
+  | 'accounts'
   | 'needsSetup'
   | 'deviceCount'
 >;
@@ -129,6 +137,17 @@ export function vendorStatusOf(vendor: StatusInput): VendorStatus {
     );
   }
 
+  const expired = vendor.accounts.find((account) => account.status === 'needs-sign-in');
+
+  if (expired !== undefined) {
+    return status(
+      'needs-sign-in',
+      translate('library.accountDialog.signInToLabel', 'Sign in to {{label}} again', {
+        label: expired.label,
+      }),
+    );
+  }
+
   if (vendor.needsSetup) {
     return status(
       'needs-setup',
@@ -148,4 +167,62 @@ export function vendorStatusOf(vendor: StatusInput): VendorStatus {
         'idle',
         translate('library.vendorStatus.loadedWithNoDevice', 'Loaded, with no device added yet'),
       );
+}
+
+/** What an integration is missing, as the dialog that gives it is opened. */
+export type VendorStep =
+  | {
+      readonly kind: 'sign-in';
+
+      /** The account to sign in to again; nothing for a new one. */
+      readonly again?: IntegrationAccountView;
+    }
+  | { readonly kind: 'set-up' }
+  | {
+      readonly kind: 'add-device';
+
+      /** A device found on the network, to go straight to it. */
+      readonly found?: DiscoveredDevice;
+    };
+
+/** What whoever looks may do about it. */
+export type VendorStepRights = {
+  /** Sign in and give settings: `integration:configure`. */
+  readonly canConfigure: boolean;
+
+  /** Add devices: `device:write`. */
+  readonly canWrite: boolean;
+};
+
+/**
+ * The next thing to do for a vendor, from how it stands: its account, its settings, its first
+ * device. None for one that works, for one whose fault is somewhere else, for one whose devices are
+ * not added from here - Zigbee devices are paired from their page - or without the right to do it.
+ *
+ * @param vendor - As the list serves it.
+ * @param rights - What whoever looks may do.
+ * @returns The step, or null.
+ */
+export function nextStepOf(
+  vendor: StatusInput & Pick<IntegrationVendorView, 'connections'>,
+  rights: VendorStepRights,
+): VendorStep | null {
+  switch (vendorStatusOf(vendor).kind) {
+    case 'needs-sign-in': {
+      // An account that is there is signed in to again: as a new one, its devices would be left.
+      const again = vendor.accounts.find((account) => account.status !== 'connected');
+
+      return rights.canConfigure
+        ? { kind: 'sign-in', ...(again === undefined ? {} : { again }) }
+        : null;
+    }
+    case 'needs-setup':
+      return rights.canConfigure ? { kind: 'set-up' } : null;
+    case 'idle':
+      return rights.canWrite && addableConnections(vendor).length > 0
+        ? { kind: 'add-device' }
+        : null;
+    default:
+      return null;
+  }
 }

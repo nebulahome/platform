@@ -21,6 +21,7 @@ import type { MatterNetwork } from '@nebulahome/contracts';
 import { AppIcon, cn, Pill, Segmented, type UiIconId } from '@nebulahome/ui';
 
 import { relativeTime } from '@/lib/format-time';
+import { BrokerMark } from '@/routes/library/broker-mark';
 import { useLasted } from '@/routes/library/broker-matter/matter-overview';
 import { LIGHT_TYPES, type MatterRow } from '@/routes/library/broker-matter/matter-rows';
 import {
@@ -29,7 +30,6 @@ import {
   type MapPoint,
   type NetworkFilter,
 } from '@/routes/library/broker-matter/network-model';
-import { BrokerMark } from '@/routes/library/brokers-page';
 import { devicePath } from '@/routes/library/device/device-path';
 import { DeviceIcon, type DeviceIcons } from '@/routes/library/device-icon';
 import { CardRow, MapCanvas, MapLabel } from '@/routes/library/network-map/map-canvas';

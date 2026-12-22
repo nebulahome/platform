@@ -34,7 +34,6 @@ import {
   Tabs,
   toast,
   type MenuItem,
-  type PillTone,
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
@@ -67,18 +66,6 @@ const TABS = ['overview', 'configuration', 'log'] as const;
 
 /** One tab. */
 type PackageTab = (typeof TABS)[number];
-
-/**
- * The Pill tone of a state's badge tone: the same words, in the colours a Pill has.
- *
- * @param tone - The badge tone.
- * @returns The Pill tone.
- */
-function pillTone(tone: string): PillTone {
-  return tone === 'success' || tone === 'warning' || tone === 'danger' || tone === 'accent'
-    ? tone
-    : 'neutral';
-}
 
 /** What the removal dialog needs. */
 type RemoveDialogProps = {
@@ -446,7 +433,7 @@ export function PackagePage() {
             facts={
               found === undefined || state === null ? undefined : (
                 <>
-                  <Pill tone={pillTone(state.tone)}>{text(state.label)}</Pill>
+                  <Pill tone={state.tone}>{text(state.label)}</Pill>
                   <HeroFact>
                     {t('packages.package.vversion', 'v{{version}}', { version: found.version })}
                   </HeroFact>

@@ -4,8 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 
-/** Below Tailwind's `sm`. */
-export const PHONE_QUERY = '(max-width: 639.98px)';
+import { PHONE_QUERY } from './phone-query.js';
 
 /**
  * Asks the window.
@@ -37,7 +36,7 @@ function subscribe(onChange: () => void): () => void {
  *
  * @returns True while it is.
  */
-export function isPhone(): boolean {
+function isPhone(): boolean {
   return query()?.matches ?? false;
 }
 

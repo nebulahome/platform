@@ -15,13 +15,14 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { IntegrationAccountView, IntegrationVendorView } from '@nebulahome/contracts';
-import { AppIcon, Button, FormMessage, Modal } from '@nebulahome/ui';
+import { AppIcon, Button, FormMessage, Modal, ModalActions } from '@nebulahome/ui';
 
 import { beginAccountSignIn } from '@/library/api';
 import { initialDraft, toValues, type DraftValue, type SetupDraft } from '@/library/setup-values';
 import { PairingSteps } from '@/routes/library/pairing/pairing-steps';
 import { usePairing } from '@/routes/library/pairing/use-pairing';
 import { SetupForm } from '@/routes/library/setup-form';
+import { VendorLogo } from '@/routes/library/vendor-logo';
 
 /** What the dialog needs. */
 export type AccountDialogProps = {
@@ -127,6 +128,10 @@ export function AccountDialog(props: AccountDialogProps) {
     <Modal
       isOpen={vendor !== null}
       onClose={close}
+      layout="card"
+      size="form"
+      isSheetOnPhone
+      lead={vendor === null ? undefined : <VendorLogo vendor={vendor} size={40} />}
       title={
         again === undefined
           ? t('library.accountDialog.signInToYour', 'Sign in to your {{name}}', { name })
@@ -134,15 +139,19 @@ export function AccountDialog(props: AccountDialogProps) {
               label: again.label,
             })
       }
-      {...(account?.help === undefined ? {} : { description: account.help })}
       footer={
         stage.kind === 'connected' ? (
-          <Button onClick={onClose}>{t('common.done', 'Done')}</Button>
+          <ModalActions>
+            <Button onClick={onClose}>{t('common.done', 'Done')}</Button>
+          </ModalActions>
         ) : (
-          <>
-            <Button variant="ghost" onClick={close}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
+          <ModalActions
+            start={
+              <Button variant="ghost" onClick={close}>
+                {t('common.cancel', 'Cancel')}
+              </Button>
+            }
+          >
             {stage.kind === 'link' ? null : (
               <Button
                 isBusy={pairing.isBusy && pairing.busyAction === null}
@@ -154,11 +163,14 @@ export function AccountDialog(props: AccountDialogProps) {
                   : t('library.accountDialog.signIn', 'Sign in')}
               </Button>
             )}
-          </>
+          </ModalActions>
         )
       }
     >
       <div className="flex flex-col gap-4">
+        {isForm && account?.help !== undefined ? (
+          <p className="text-ui text-foreground-muted">{account.help}</p>
+        ) : null}
         {isForm ? (
           <fieldset disabled={pairing.isBusy} className="contents">
             <SetupForm

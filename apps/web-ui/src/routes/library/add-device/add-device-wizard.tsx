@@ -27,8 +27,8 @@ import {
 import { KINDS } from '@/routes/library/add-device/kinds';
 import { BrokerFlow } from '@/routes/library/add-device/kinds/broker/flow';
 import type { BrokerOpening } from '@/routes/library/add-device/kinds/broker/props';
-import { BrokerMark } from '@/routes/library/brokers-page';
-import { VendorLogo } from '@/routes/library/vendor-card';
+import { BrokerMark } from '@/routes/library/broker-mark';
+import { VendorLogo } from '@/routes/library/vendor-logo';
 
 /** What the wizard needs. */
 export type AddDeviceWizardProps = {

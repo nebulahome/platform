@@ -46,8 +46,8 @@ import {
   testSerialNetworkPort,
   writeSerialConsole,
 } from '@/library/serial-api';
+import { BrokerMark } from '@/routes/library/broker-mark';
 import { MutationErrors } from '@/routes/library/broker-parts';
-import { BrokerMark } from '@/routes/library/brokers-page';
 
 /** The default line: 8N1 at 9600. */
 export const DEFAULT_LINE: SerialLine = {

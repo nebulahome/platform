@@ -3857,26 +3857,21 @@
       "updateTo": "Aggiorna a"
     },
     "containerCard": {
-      "composeContainers_many": "Compose · {{count}} container",
-      "composeContainers_one": "Compose · {{count}} container",
-      "composeContainers_other": "Compose · {{count}} container",
       "creating": "Creazione",
       "dismiss": "Chiudi",
       "downloading": "Download",
       "failed": "Non riuscito",
       "installingName": "Installazione di {{name}}",
       "itDidNotInstall": "Non si è installato",
+      "memory": "Memoria",
       "noContainerYet": "Ancora nessun container",
       "partOfThePlatform": "Parte della piattaforma",
-      "progressDownloaded": "{{progress}}% scaricato",
+      "processor": "Processore",
       "pulling": "Download",
       "removing": "Rimozione",
-      "running": "In esecuzione",
       "runningOfTotalRunning": "{{running}} di {{total}} in esecuzione",
       "starting": "Avvio",
-      "stopped": "Fermo",
       "stopping": "Arresto",
-      "unhealthy": "Non in salute",
       "updateReady": "Aggiornamento {{version}} pronto"
     },
     "containerEnvironment": {
@@ -3916,10 +3911,12 @@
       "running": "In esecuzione",
       "runsImage": "Esegue {{image}}.",
       "serviceServiceOfProject": "Il servizio {{service}} di {{project}}.",
+      "starting": "In avvio",
       "stopped": "Fermo",
       "unhealthy": "Non in salute",
       "upToDate": "Aggiornato",
       "updating": "Aggiornamento",
+      "updatingProgress": "In aggiornamento, {{progress}}%",
       "waiting": "In attesa"
     },
     "containerOverview": {
@@ -3971,14 +3968,10 @@
       "dockerCannotBeSeen": "Docker non è visibile",
       "giveTheSocket": "La piattaforma raggiunge Docker attraverso il suo socket. Dai al container <0>-v /var/run/docker.sock:/var/run/docker.sock</0> - il file compose lo fa - e viene ricontrollato entro mezzo minuto. Il socket è il root della macchina: lo tiene solo il supervisore.",
       "integration": "Integrazione",
-      "running": "In esecuzione",
-      "runningUnhealthy": "In esecuzione, non in salute",
-      "starting": "Avvio",
+      "package": "Pacchetto",
       "supervisorHasNotReached": "Il supervisore non ha ancora raggiunto Docker.",
       "system": "Sistema",
-      "unhealthy": "non in salute",
-      "update": "Aggiornamento",
-      "updating": "Aggiornamento"
+      "update": "Aggiornamento"
     },
     "containerUsage": {
       "avgAveragePeakMax": "media {{average}}% · picco {{max}}%",
@@ -3992,6 +3985,8 @@
       "window": "Intervallo"
     },
     "containers": {
+      "add": "Aggiungi un container",
+      "addNote": "Un'immagine o un file compose",
       "anyone": "Chiunque",
       "belongsTo": "Appartiene a",
       "compose": "Compose",
@@ -4002,7 +3997,7 @@
       "hostNetwork": "rete dell'host",
       "image": "Immagine",
       "install": "Installa",
-      "integration": "Un'integrazione",
+      "integrationOrPackage": "Un'integrazione o un pacchetto",
       "narrowTheContainers": "Filtra i container",
       "oneContainerFromA": "Un container da un'immagine di un registry",
       "platform": "La piattaforma",
@@ -7045,7 +7040,7 @@
     },
     "integrations": {
       "brandsProtocolsAndServices": "Marche, protocolli e servizi",
-      "browseTheIntegrationIndex": "Sfoglia l'indice delle integrazioni",
+      "browse": "Sfoglia le integrazioni",
       "count_many": "{{count}} integrazioni",
       "count_one": "{{count}} integrazione",
       "count_other": "{{count}} integrazioni",
@@ -7402,21 +7397,14 @@
       "signedInConnectedat": "collegato {{connectedAt}}"
     },
     "vendorCard": {
+      "add": "Aggiungi",
+      "addADevice": "Aggiungi un dispositivo",
       "devices_many": "{{count}} dispositivi",
       "devices_one": "{{count}} dispositivo",
       "devices_other": "{{count}} dispositivi",
       "foundcountFoundOnThe": "{{foundCount}} trovati sulla rete",
-      "listensOnTheMqtt": "Ascolta sul broker MQTT",
       "needsTheInternet": "Serve internet",
-      "reachesItsDevicesOver": "Raggiunge i suoi dispositivi via Bluetooth LE",
-      "reachesItsDevicesOver2": "Raggiunge i suoi dispositivi via Zigbee",
-      "reachesItsDevicesOverMatter": "Raggiunge i suoi dispositivi tramite il fabric Matter della casa",
-      "reachesItsDevicesOverSerial": "Raggiunge i suoi dispositivi tramite una porta seriale",
-      "reachesItsDevicesOverThread": "Raggiunge i suoi dispositivi tramite la rete Thread della casa",
-      "readsItsDevicesOver": "Legge i suoi dispositivi via Modbus TCP",
-      "sendsCodesThroughABlaster": "Invia codici a infrarossi e a 433 MHz tramite un blaster",
-      "speaksHttpToEach": "Parla HTTP con ogni dispositivo",
-      "speaksToEachDevice": "Parla con ogni dispositivo con datagrammi suoi sulla rete"
+      "newBuild": "Una nuova build è pronta"
     },
     "vendorConfiguration": {
       "changingTheseNeedsThe": "Per cambiarle serve il permesso di configurare le integrazioni.",
@@ -7426,19 +7414,12 @@
     },
     "vendorContainers": {
       "configure": "Configura",
-      "created": "Creato",
-      "dead": "Morto",
       "downloading": "Download",
       "minversionOrNewer": "{{minVersion}} o più recente",
       "notRunning": "Non in esecuzione",
-      "paused": "In pausa",
-      "removing": "Rimozione",
-      "restarting": "Riavvio",
-      "running": "In esecuzione",
       "runsInAContainer": "Gira in un container",
       "runsInContainers": "Gira in più container",
       "setUp": "Configura",
-      "stopped": "Fermo",
       "waitingForSetup": "In attesa di configurazione"
     },
     "vendorDevicesTab": {
@@ -8642,6 +8623,16 @@
     "title": "Se fallisce in parte"
   },
   "packages": {
+    "category": {
+      "automation": "Automazione",
+      "climate": "Clima",
+      "energy": "Energia",
+      "media": "Multimedia",
+      "other": "Altro",
+      "protocol": "Protocollo",
+      "security": "Sicurezza",
+      "visualisation": "Visualizzazione"
+    },
     "count_many": "{{count}} pacchetti",
     "count_one": "{{count}} pacchetto",
     "count_other": "{{count}} pacchetti",
@@ -8818,6 +8809,10 @@
       "viewOfType": "una vista di {{type}}"
     },
     "packageTile": {
+      "aPage": "Una pagina sua",
+      "cards_many": "{{count}} card per le dashboard",
+      "cards_one": "{{count}} card per le dashboard",
+      "cards_other": "{{count}} card per le dashboard",
       "devices_many": "{{count}} dispositivi",
       "devices_one": "{{count}} dispositivo",
       "devices_other": "{{count}} dispositivi",
@@ -8831,7 +8826,7 @@
       "waiting": "In attesa"
     },
     "packages": {
-      "browseThePackageIndex": "Sfoglia l'indice dei pacchetti",
+      "browse": "Sfoglia i pacchetti",
       "energyCamerasMediaAnd": "Energia, telecamere, multimedia e altro",
       "install": "Installa",
       "installYourFirstPackage": "Installa il tuo primo pacchetto",

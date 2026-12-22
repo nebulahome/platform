@@ -2384,8 +2384,15 @@ function Gallery() {
         </Section>
 
         <Section
+          title="Brand tile"
+          note="An integration, a package, a container: a logo in place of the glyph and a colour known only at run time, calmed (near-black, near-white and no colour still read); one glyph per kind up to 131 devices, a next step, figures, a failure. Under them the mark at every size."
+        >
+          <PickerKit.BrandTileSample />
+        </Section>
+
+        <Section
           title="Add tile"
-          note="Add room and New tag: point at one (or Tab to it) to fill the plus, turn it, drop the icons into the slots one after another and light the dots."
+          note="Add room, Browse the integrations (a line in place of the dots) and New tag: point at one (or Tab to it) to fill the plus, turn it, drop the icons into the slots one after another and light the dots."
         >
           <PickerKit.AddTileSample />
         </Section>

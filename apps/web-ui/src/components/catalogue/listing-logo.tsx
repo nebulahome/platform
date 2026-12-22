@@ -2,8 +2,8 @@
  * A listing's logo in an install dialog: the Community Hub's, relayed by the API, or a monogram in
  * its colour.
  */
+import { BrandMark } from '@/components/brand-mark';
 import { catalogueLogoUrl } from '@/extensions/api';
-import { VendorLogo } from '@/routes/library/vendor-card';
 
 /** What the logo needs. */
 export type ListingLogoProps = {
@@ -29,17 +29,13 @@ export type ListingLogoProps = {
  */
 export function ListingLogo(props: ListingLogoProps) {
   const { listing, size } = props;
-  const logo = catalogueLogoUrl(listing.logo);
 
   return (
-    <VendorLogo
-      vendor={{
-        name: listing.name,
-        logoPadding: 0,
-        ...(listing.color === null ? {} : { color: listing.color }),
-        ...(logo === undefined ? {} : { logo }),
-      }}
+    <BrandMark
+      name={listing.name}
       size={size}
+      color={listing.color}
+      logo={catalogueLogoUrl(listing.logo)}
     />
   );
 }

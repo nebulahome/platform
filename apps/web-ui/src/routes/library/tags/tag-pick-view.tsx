@@ -9,7 +9,6 @@ import { Trans, useTranslation } from 'react-i18next';
 
 import type { TagView } from '@nebulahome/contracts';
 import {
-  isPhone,
   AppIcon,
   Badge,
   Button,
@@ -26,6 +25,7 @@ import {
   queryWords,
   SearchField,
   toast,
+  PHONE_QUERY,
 } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
@@ -226,7 +226,7 @@ function TagPickBody(props: { readonly view: TagPickView; readonly context: Tags
 
   // The search has the keys once the dialog is open - on a desktop, where it raises no keyboard.
   useEffect(() => {
-    if (isPhone()) {
+    if (globalThis.matchMedia(PHONE_QUERY).matches) {
       return undefined;
     }
 

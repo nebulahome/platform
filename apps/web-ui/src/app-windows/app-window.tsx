@@ -50,7 +50,7 @@ import {
 import { toMessage } from '@/lib/error-message';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { fetchVendor, LIBRARY_QUERY_KEYS } from '@/library/api';
-import { VendorLogo } from '@/routes/library/vendor-card';
+import { VendorLogo } from '@/routes/library/vendor-logo';
 
 /** How the window is drawn: free over the page, over the whole screen on a phone, or hidden. */
 export type AppWindowMode = 'window' | 'sheet' | 'hidden';

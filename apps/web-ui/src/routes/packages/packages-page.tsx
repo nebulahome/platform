@@ -17,7 +17,16 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import { PACKAGE_STATES, type PackageState } from '@nebulahome/contracts';
-import { AppIcon, BrowseTile, Button, EmptyState, NoMatches, TILE_GRID } from '@nebulahome/ui';
+import {
+  AddTile,
+  AppIcon,
+  Button,
+  EmptyState,
+  GROUP_TILE_GRID,
+  NoMatches,
+  TONE_DOT,
+  type UiIconId,
+} from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { fetchAvailablePackages, PACKAGE_QUERY_KEYS } from '@/extensions/api';
@@ -37,16 +46,8 @@ import { PACKAGE_STATE_OF, PackageTile } from '@/routes/packages/package-tile';
 /** How the page's filter lives in the address. */
 const PACKAGE_FILTER_CODEC = packageFilterCodec(PACKAGE_STATES);
 
-/** The dot of each state, in the tone its tile gives it. */
-const DOTS: Readonly<Record<PackageState, string>> = {
-  installed: 'bg-foreground-subtle',
-  starting: 'bg-primary',
-  running: 'bg-success',
-  stopped: 'bg-foreground-subtle',
-  failed: 'bg-danger',
-  disabled: 'bg-border-strong',
-  'waiting-dependency': 'bg-warning',
-};
+/** What there is to add, drawn in the last tile's empty slots. */
+const BROWSE_GLYPHS: readonly UiIconId[] = ['zap', 'music', 'cctv', 'box', 'sun'];
 
 /** How often the index is read again for updates while the page is open: it changes by the day. */
 const INDEX_STALE_MS = 5 * 60_000;
@@ -144,7 +145,7 @@ export function PackagesPage() {
                 chosen={filter.states}
                 counts={counts}
                 label={(state) => text(PACKAGE_STATE_OF[state].label)}
-                dot={(state) => DOTS[state]}
+                dot={(state) => TONE_DOT[PACKAGE_STATE_OF[state].tone]}
                 onToggle={toggleState}
               />
             </FilterSheet>
@@ -209,20 +210,22 @@ export function PackagesPage() {
             }}
           />
         ) : (
-          <ul className={TILE_GRID}>
+          <ul className={GROUP_TILE_GRID}>
             {shownInstalled.map((found) => (
               <PackageTile key={found.id} found={found} update={updates.get(found.id)} />
             ))}
             {canInstall ? (
-              <li className="flex list-none flex-col">
-                <BrowseTile
-                  title={t('packages.packages.browseThePackageIndex', 'Browse the package index')}
+              <li className="grid min-w-0 list-none">
+                <AddTile
+                  label={t('packages.packages.browse', 'Browse the packages')}
                   note={t(
                     'packages.packages.energyCamerasMediaAnd',
                     'Energy, cameras, media and more',
                   )}
-                  icon="globe"
-                  onClick={() => {
+                  slots={BROWSE_GLYPHS.map((glyph) => (
+                    <AppIcon key={glyph} id={glyph} size={15} />
+                  ))}
+                  onPress={() => {
                     setInstalling(true);
                   }}
                 />

@@ -7,7 +7,7 @@ import { useEffect, useRef } from 'react';
 import { Trans } from 'react-i18next';
 
 import type { TagColor, TagView } from '@nebulahome/contracts';
-import { AppIcon, Button, FormMessage, isPhone, ModalActions, toast } from '@nebulahome/ui';
+import { AppIcon, Button, FormMessage, ModalActions, toast, PHONE_QUERY } from '@nebulahome/ui';
 
 import { listFormat } from '@/i18n/formatters';
 import { toMessage } from '@/lib/error-message';
@@ -108,7 +108,7 @@ function TagFormBody(props: {
   const editing = view.tagId === null ? undefined : context.tagOf(view.tagId);
 
   useEffect(() => {
-    if (isPhone()) {
+    if (globalThis.matchMedia(PHONE_QUERY).matches) {
       return undefined;
     }
 

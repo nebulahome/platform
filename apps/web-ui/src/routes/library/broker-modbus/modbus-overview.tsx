@@ -25,8 +25,8 @@ import {
 } from '@nebulahome/ui';
 
 import { relativeTime, shortTime } from '@/lib/format-time';
+import { brokerStateOf } from '@/routes/library/broker-mark';
 import { EmptyLine } from '@/routes/library/broker-parts';
-import { brokerStateOf } from '@/routes/library/brokers-page';
 
 import {
   DeviceState,

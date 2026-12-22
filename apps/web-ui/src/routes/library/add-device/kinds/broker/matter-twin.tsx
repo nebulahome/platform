@@ -9,7 +9,7 @@ import { AppIcon, cn, IconWell } from '@nebulahome/ui';
 
 import { InsetList, InsetRow } from '@/routes/library/inset-list';
 import { TransportMark, useVendorsById, wayName } from '@/routes/library/transport-marks';
-import { FALLBACK_COLOR } from '@/routes/library/vendor-card';
+import { FALLBACK_COLOR } from '@/routes/library/vendor-logo';
 
 /**
  * Says what matched, in a sentence a person reads.

@@ -1,25 +1,24 @@
 /**
  * One package in the grid, the way an integration is one in its own: who it is, where it stands,
- * and how much of the house has come in through it.
+ * and what it adds to the house.
  *
- * The same card as a vendor's, so the two sections read alike: the logo top left, the marks top
- * right, the name and release, the counts at the foot. What is a package's own is the state -
- * a package is a process, and whether it runs is the first thing to know - and whether it is part
- * of the platform, which says it cannot be removed.
+ * The same tile as a vendor's, so the two sections read alike. What is a package's own is the
+ * state - a package is a process, and whether it runs is the first thing to know - and the strip: a
+ * page, cards for the dashboards, devices. Only what it has, and nothing of what it might have.
  */
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
-import type { ApiPackage, PackageState } from '@nebulahome/contracts';
-import { AppIcon, Pill, Tile, TILE_FRAME, type BadgeTone, type PillTone } from '@nebulahome/ui';
+import type { ApiPackage, PackageCategory, PackageState } from '@nebulahome/contracts';
+import { AppIcon, TileChip, TileFact, type PillTone, type UiIconId } from '@nebulahome/ui';
 
+import { BrandMark } from '@/components/brand-mark';
+import { BrandTile } from '@/components/brand-tile';
 import { packageLogoUrl } from '@/extensions/api';
 import { defineMessage, type Message, text } from '@/i18n/messages';
-import { VendorLogo } from '@/routes/library/vendor-card';
 
 /** What each state reads as, and its colour. */
 export const PACKAGE_STATE_OF: Readonly<
-  Record<PackageState, { readonly label: Message; readonly tone: BadgeTone }>
+  Record<PackageState, { readonly label: Message; readonly tone: PillTone }>
 > = {
   installed: {
     label: defineMessage('packages.packageTile.installed', 'Installed'),
@@ -36,6 +35,18 @@ export const PACKAGE_STATE_OF: Readonly<
   },
 };
 
+/** What each category reads as. */
+export const PACKAGE_CATEGORY_LABELS: Readonly<Record<PackageCategory, Message>> = {
+  protocol: defineMessage('packages.category.protocol', 'Protocol'),
+  media: defineMessage('packages.category.media', 'Media'),
+  security: defineMessage('packages.category.security', 'Security'),
+  energy: defineMessage('packages.category.energy', 'Energy'),
+  climate: defineMessage('packages.category.climate', 'Climate'),
+  visualisation: defineMessage('packages.category.visualisation', 'Visualisation'),
+  automation: defineMessage('packages.category.automation', 'Automation'),
+  other: defineMessage('packages.category.other', 'Other'),
+};
+
 /**
  * The square that names a package: its logo, or a monogram in its colour.
  *
@@ -49,29 +60,11 @@ export function PackageLogo(props: {
   readonly size: number;
 }) {
   const { found, size } = props;
-  const logo = packageLogoUrl(found);
 
   return (
-    <VendorLogo
-      vendor={{
-        name: found.name,
-        logoPadding: 0,
-        ...(found.color === null ? {} : { color: found.color }),
-        ...(logo === undefined ? {} : { logo }),
-      }}
-      size={size}
-    />
+    <BrandMark name={found.name} size={size} color={found.color} logo={packageLogoUrl(found)} />
   );
 }
-
-/** The Pill tone of each state's badge tone. */
-const PILL_TONES: Readonly<Partial<Record<BadgeTone, PillTone>>> = {
-  neutral: 'neutral',
-  accent: 'accent',
-  success: 'success',
-  warning: 'warning',
-  danger: 'danger',
-};
 
 /** What the tile needs. */
 export type PackageTileProps = {
@@ -92,44 +85,69 @@ export function PackageTile(props: PackageTileProps) {
 
   const { found, update } = props;
   const state = PACKAGE_STATE_OF[found.state];
+  const cards = found.ui?.cards.length ?? 0;
+  const adds: readonly {
+    readonly icon: UiIconId;
+    readonly title: string;
+    readonly count: number;
+  }[] = [
+    {
+      icon: 'app-window',
+      title: t('packages.packageTile.aPage', 'A page of its own'),
+      count: found.ui?.page === true ? 1 : 0,
+    },
+    {
+      icon: 'layout-grid',
+      title: t('packages.packageTile.cards', {
+        count: cards,
+        defaultValue_one: '{{count}} card for the dashboards',
+        defaultValue_other: '{{count}} cards for the dashboards',
+      }),
+      count: cards,
+    },
+    {
+      icon: 'cpu',
+      title: t('packages.packageTile.devices', {
+        count: found.deviceCount,
+        defaultValue_one: '{{count}} device',
+        defaultValue_other: '{{count}} devices',
+      }),
+      count: found.deviceCount,
+    },
+  ];
+
   return (
-    <li className="list-none">
-      <Link
-        to={`/packages/${encodeURIComponent(found.id)}`}
-        aria-label={found.name}
-        className={TILE_FRAME}
-      >
-        <Tile
-          logo={<PackageLogo found={found} size={44} />}
-          marks={
-            update === undefined ? undefined : (
-              <span
-                title={t('packages.packageTile.versionUpdateIsOut', 'Version {{update}} is out', {
-                  update,
-                })}
-                className="inline-flex h-6.5 items-center gap-1.5 rounded-chip bg-cyan/12 px-2 font-mono text-mono-caption text-cyan tabular"
-              >
-                <AppIcon id="circle-arrow-up" size={13} />
-                {update}
-              </span>
-            )
-          }
-          name={found.name}
-          footer={
-            <>
-              <Pill tone={PILL_TONES[state.tone] ?? 'neutral'}>{text(state.label)}</Pill>
-              {/* The devices only: a page and its cards as well ran onto a second line. */}
-              <span>
-                {t('packages.packageTile.devices', {
-                  count: found.deviceCount,
-                  defaultValue_one: '{{count}} device',
-                  defaultValue_other: '{{count}} devices',
-                })}
-              </span>
-            </>
-          }
-        />
-      </Link>
-    </li>
+    <BrandTile
+      name={found.name}
+      to={`/packages/${encodeURIComponent(found.id)}`}
+      mark={<PackageLogo found={found} size={40} />}
+      tint={found.color}
+      standing={{
+        tone: state.tone,
+        label: text(state.label),
+        isBusy: found.state === 'starting',
+        detail: text(PACKAGE_CATEGORY_LABELS[found.category]),
+      }}
+      phoneKeeps="label"
+      facts={
+        update === undefined ? undefined : (
+          <TileFact
+            icon="circle-arrow-up"
+            tone="primary"
+            title={t('packages.packageTile.versionUpdateIsOut', 'Version {{update}} is out', {
+              update,
+            })}
+          />
+        )
+      }
+      strip={adds
+        .filter((add) => add.count > 0)
+        .map((add) => (
+          <TileChip key={add.icon} icon={<AppIcon id={add.icon} size={15} />} title={add.title}>
+            {add.count > 1 ? add.count : undefined}
+          </TileChip>
+        ))}
+      isIdle={found.state !== 'running'}
+    />
   );
 }

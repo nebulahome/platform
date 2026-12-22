@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import type { BrokerId, BrokerState } from '@nebulahome/contracts';
 import { AppIcon, Button, DetailHero, Note, Pill, Tabs, type TabsProps } from '@nebulahome/ui';
 
-import { brokerStateOf, BrokerMark } from '@/routes/library/brokers-page';
+import { brokerStateOf, BrokerMark } from '@/routes/library/broker-mark';
 import { BackLink, DetailFrame } from '@/routes/library/detail-page';
 
 /** What a broker's page needs. */

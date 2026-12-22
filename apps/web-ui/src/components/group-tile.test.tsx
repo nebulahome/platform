@@ -4,7 +4,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { GroupTile, type GroupTileMember } from '@nebulahome/ui';
+import { GROUP_TILE_COVER, GroupTile, TileAction, type GroupTileMember } from '@nebulahome/ui';
 
 /**
  * Members with letters for glyphs.
@@ -137,5 +137,73 @@ describe('GroupTile', () => {
     );
 
     expect(screen.queryByRole('button', { name: 'Add to Night' })).toBeNull();
+  });
+});
+
+describe('GroupTile with a page of its own', () => {
+  /** An integration's tile: a logo, its colour, a link over the whole of it. */
+  const TILE = {
+    mark: <i data-testid="logo" />,
+    tint: '#ff4b00',
+    title: 'Shelly',
+    subtitle: 'Running',
+    cover: (
+      <a href="/integrations/shelly" className={GROUP_TILE_COVER}>
+        Shelly
+      </a>
+    ),
+  };
+
+  it('is opened by the page’s link, and has no button of its own', () => {
+    const { container } = render(<GroupTile {...TILE} />);
+
+    expect(screen.getByRole('link', { name: 'Shelly' })).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByTestId('logo')).toBeTruthy();
+    // The brand's colour is what the wash is mixed from.
+    expect((container.firstElementChild as HTMLElement).style.getPropertyValue('--brand')).toBe(
+      '#ff4b00',
+    );
+  });
+
+  it('counts up to how many there are when it shows one of each kind', () => {
+    const { rerender } = render(<GroupTile {...TILE} members={members(4)} membersTotal={38} />);
+
+    expect(screen.getAllByTestId('member')).toHaveLength(4);
+    expect(screen.getByText('+34')).toBeTruthy();
+
+    rerender(<GroupTile {...TILE} members={members(7)} membersTotal={9} />);
+
+    expect(screen.getAllByTestId('member')).toHaveLength(5);
+    expect(screen.getByText('+4')).toBeTruthy();
+  });
+
+  it('shows a strip in the members’ place, whose button does not open the tile', () => {
+    const onPress = vi.fn();
+
+    render(
+      <GroupTile
+        {...TILE}
+        members={members(3)}
+        strip={<TileAction label="Sign in" isLabelShown onPress={onPress} />}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(onPress).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId('member')).toBeNull();
+  });
+});
+
+describe('TileAction', () => {
+  it('keeps its whole name where a phone writes a shorter one, and waits while it is done', () => {
+    render(
+      <TileAction label="Add a device" shortLabel="Add" isLabelShown isBusy onPress={vi.fn()} />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Add a device' }).hasAttribute('disabled')).toBe(
+      true,
+    );
   });
 });

@@ -722,6 +722,52 @@
   }
 
   /*
+   * `--hue` from a colour only the page knows, set as `--brand`: an integration's own. Its lightness
+   * and strength are held to a range, so that a page of brands reads as one palette and a black or a
+   * white one still shows. A browser that cannot take a colour apart mixes from it as it is.
+   */
+  .brand-hue {
+    --hue: var(--brand, var(--color-primary));
+  }
+
+  @supports (color: oklch(from red l c h)) {
+    .brand-hue {
+      --hue: oklch(from var(--brand, var(--color-primary)) clamp(0.62, l, 0.82) min(c, 0.15) h);
+    }
+
+    [data-theme='light'] .brand-hue {
+      --hue: oklch(from var(--brand, var(--color-primary)) clamp(0.45, l, 0.62) min(c, 0.17) h);
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root:not([data-theme='dark']) .brand-hue {
+        --hue: oklch(from var(--brand, var(--color-primary)) clamp(0.45, l, 0.62) min(c, 0.17) h);
+      }
+    }
+  }
+
+  /* The ground a brand's logo or glyph sits on. */
+  .brand-ground {
+    background: color-mix(in srgb, var(--hue) 15%, var(--color-surface-raised));
+  }
+
+  /* A dialog's card about one brand (`modal.tsx`): a tile's wash over the whole of it. */
+  .brand-wash::after {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(
+      75% 62% at 0 0,
+      color-mix(in srgb, var(--hue) 17%, transparent),
+      transparent 70%
+    );
+    pointer-events: none;
+    content: '';
+    animation: brand-wash 420ms ease-out;
+  }
+
+  /*
    * The tile that makes a new group (`add-tile.tsx`): a faint primary wash, and under the pointer
    * or the keyboard's focus its parts fill in - the "+" box turns solid and its plus turns, the
    * placeholder reading brightens, the slots fill as their glyphs drop in and the colour dots rise,
@@ -891,6 +937,12 @@
 .spark-fill {
   opacity: 0;
   animation: spark-fade 400ms ease-out 1700ms forwards;
+}
+
+@keyframes brand-wash {
+  from {
+    opacity: 0;
+  }
 }
 
 @keyframes spark-draw {
