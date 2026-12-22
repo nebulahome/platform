@@ -19,6 +19,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import {
+  type AuditAction,
   apiPackageDetailSchema,
   apiPackageSchema,
   containerLogsQuerySchema,
@@ -119,9 +120,9 @@ function packagesContext(context: ApiContext, traceId: string): PackagesContext 
  * @returns The entry's action and resource.
  */
 function packageEntry(
-  action: string,
+  action: 'configure' | 'install' | 'remove' | 'restart' | 'start' | 'stop' | 'update',
   packageId: string,
-): { action: string; resourceType: string; resourceId: string } {
+): { action: AuditAction; resourceType: string; resourceId: string } {
   return { action: `package.${action}`, resourceType: 'package', resourceId: packageId };
 }
 

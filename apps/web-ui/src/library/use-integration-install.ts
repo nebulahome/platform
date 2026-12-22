@@ -9,7 +9,7 @@ import type { IntegrationInstallReply, IntegrationRemoved } from '@nebulahome/co
 import { toast } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
-import { toMessage } from '@/lib/error-message';
+import { whyFailed } from '@/lib/error-message';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
 import {
   INTEGRATION_CATALOGUE_KEYS,
@@ -97,7 +97,7 @@ export function useVendorUpdate(name: string) {
   const fail = (error: unknown): void => {
     toast.error({
       title: translate('library.vendorUpdate.failed', 'Couldn’t update {{name}}', { name }),
-      message: toMessage(error),
+      ...whyFailed(error),
     });
   };
 

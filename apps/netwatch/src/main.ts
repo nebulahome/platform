@@ -5,7 +5,7 @@
  * as root in the container, the one process that touches the kernel's firewall. It is not in the health check:
  * when it stops, Nebula works on and the firewall page says so (HANDOFF_FIREWALL.md §6.3.2).
  */
-import { BusClient, connectBus } from '@nebulahome/bus';
+import { BusClient, connectBus, followLogPolicy } from '@nebulahome/bus';
 import { loadConfigOrExit, resolveDataLayout } from '@nebulahome/config';
 import { EXIT_CODES } from '@nebulahome/contracts';
 import { createDatabase } from '@nebulahome/db';
@@ -51,6 +51,9 @@ async function start(): Promise<void> {
     signal: startupAbort.signal,
   });
   const client = new BusClient({ transport: bus.transport, source: SERVICE_NAME, logger });
+
+  followLogPolicy(client, logger, { kind: 'service', id: SERVICE_NAME });
+
   // The rules, read with a role that can only read them; no pool to speak of: a reading now and then.
   const database =
     config.DATABASE_URL === undefined

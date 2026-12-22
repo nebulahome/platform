@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ValidationError } from '@nebulahome/contracts';
 
-import { decodeCursor, encodeCursor, toPage } from './pagination.js';
+import { decodeCursor, decodeTimeCursor, encodeCursor, toPage } from './pagination.js';
 
 describe('cursors', () => {
   it('round-trips a key', () => {
@@ -39,6 +39,25 @@ describe('cursors', () => {
     expect(() => decodeCursor(Buffer.from('{"key":7}').toString('base64url'))).toThrow(
       ValidationError,
     );
+  });
+});
+
+describe('decodeTimeCursor', () => {
+  const ID = '00000000-003b-819c-a38c-8d3321b04956';
+
+  it('reads a time as the database writes it, to the microsecond', () => {
+    for (const key of ['2026-12-22 10:00:00.123457+00', '2026-12-22 10:00:00+05:30']) {
+      expect(decodeTimeCursor(encodeCursor({ key, id: ID }))).toEqual({ key, id: ID });
+    }
+  });
+
+  it.each([
+    { key: 'x', id: ID },
+    { key: '2026-99-99 10:00:00+00', id: ID },
+    { key: '2026-12-22 10:00:00+00', id: 'x' },
+    { key: '2026-12-22 10:00:00+00' },
+  ])('refuses what the database would: %j', (cursor) => {
+    expect(() => decodeTimeCursor(encodeCursor(cursor))).toThrow(ValidationError);
   });
 });
 

@@ -14,6 +14,8 @@ import { useNavigate, type To } from 'react-router';
 
 import { AppIcon, Button, Modal, ModalActions } from '@nebulahome/ui';
 
+import { holdPaths } from '@/lib/open-path';
+
 /** What the guard needs. */
 export type UnsavedGuardOptions = {
   /** Whether the page holds changes not saved, read when someone leaves. */
@@ -132,10 +134,22 @@ export function useUnsavedGuard(options: UnsavedGuardOptions): LeaveGuard {
       }
     };
 
+    // A toast's action opens a page without a link to press.
+    const release = holdPaths((to) => {
+      const isDirty = latest.current.isDirty();
+
+      if (isDirty) {
+        setPending({ to });
+      }
+
+      return isDirty;
+    });
+
     document.addEventListener('click', onClick, true);
     window.addEventListener('beforeunload', onUnload);
 
     return () => {
+      release();
       document.removeEventListener('click', onClick, true);
       window.removeEventListener('beforeunload', onUnload);
     };

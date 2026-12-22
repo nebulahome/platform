@@ -2,6 +2,9 @@
 # The backups: as root, since it mounts SMB and NFS shares and, in a restore, stops and starts the
 # other services and writes every folder of the data directory. Two connections: its own role's,
 # and the superuser's for the dump and the restore (DATABASE.md 15).
+
+# Both outputs go to the service's own files, which `logger` reads (s6-rc.d/logger).
+exec 2>&1
 . /etc/s6-overlay/scripts/nebula-env
 nebula_ready_file backup
 

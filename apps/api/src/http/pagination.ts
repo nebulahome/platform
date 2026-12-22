@@ -63,6 +63,30 @@ export function decodeCursor(value: string): Cursor {
   return id === undefined ? { key } : { key, id };
 }
 
+/** A time as PostgreSQL writes it, microseconds included. */
+const DATABASE_TIME = /^\d{4,6}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d{1,6})?[+-]\d\d(?::\d\d){0,2}$/u;
+
+/** A UUID. */
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu;
+
+/**
+ * Reads the cursor of a list ordered by a time and an id: both go into the query as what they are,
+ * which the database refuses with an error of its own when they are not.
+ *
+ * @param value - The `cursor` query parameter.
+ * @returns The time, as the database wrote it, and the id.
+ * @throws {ValidationError} When the string is not a cursor this API produced.
+ */
+export function decodeTimeCursor(value: string): Required<Cursor> {
+  const { key, id = '' } = decodeCursor(value);
+
+  if (!DATABASE_TIME.test(key) || Number.isNaN(Date.parse(key)) || !UUID.test(id)) {
+    throw new ValidationError('Cursor is not readable', { details: { cursor: value } });
+  }
+
+  return { key, id };
+}
+
 /** A page of rows, plus whether there are more. */
 export type PageResult<TItem> = {
   /** The rows, at most the requested limit. */

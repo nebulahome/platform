@@ -4,8 +4,16 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { ConflictError } from '@nebulahome/contracts';
+import type { Database } from '@nebulahome/db';
+import { createLogger } from '@nebulahome/logging';
 
-import { audited, type AuditEntry, type AuditRoute } from './audit.js';
+import {
+  audited,
+  AuditLog,
+  sanitizeAuditDetails,
+  type AuditEntry,
+  type AuditRoute,
+} from './audit.js';
 
 /** Who asked, and from where. */
 const route: AuditRoute = {
@@ -14,7 +22,7 @@ const route: AuditRoute = {
 };
 
 /** What is done, to what. */
-const entry = { action: 'package.install', resourceType: 'package', resourceId: 'music' };
+const entry = { action: 'package.install', resourceType: 'package', resourceId: 'music' } as const;
 
 /**
  * An audit log that keeps what it is handed.
@@ -80,5 +88,48 @@ describe('audited', () => {
     ).rejects.toThrow('broken');
 
     expect(entries.map((each) => each.result)).toEqual(['denied', 'failure']);
+  });
+});
+
+describe('what an entry never holds', () => {
+  const details = {
+    capability: 'lock',
+    command: { command: 'unlock', code: '1234' },
+    list: [{ accessToken: 't-1', name: 'kept' }],
+  };
+
+  it('is taken out however deep, before it is served', () => {
+    expect(sanitizeAuditDetails(details)).toEqual({
+      capability: 'lock',
+      command: { command: 'unlock' },
+      list: [{ name: 'kept' }],
+    });
+  });
+
+  it('is taken out before it is written, so no search finds it either', async () => {
+    const written: unknown[] = [];
+    const db = {
+      insert: () => ({
+        values: async (row: unknown) => {
+          written.push(row);
+          await Promise.resolve();
+        },
+      }),
+    };
+    const audit = new AuditLog(
+      db as unknown as Database,
+      createLogger({ service: 'api', version: '1', level: 'fatal' }),
+    );
+
+    await audit.record({
+      action: 'entity.command',
+      resourceType: 'entity',
+      result: 'success',
+      identity: undefined,
+      traceId: 't',
+      details,
+    });
+    expect(JSON.stringify(written)).not.toContain('1234');
+    expect(JSON.stringify(written)).not.toContain('t-1');
   });
 });

@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 import '@/i18n/instance';
 
 import { App } from '@/app';
+import { reportCrash } from '@/lib/report-crash';
 import '@/styles/globals.css';
 
 const RELOADED_AT_KEY = 'nebula.chunk-reload-at';
@@ -27,6 +28,14 @@ window.addEventListener('vite:preloadError', () => {
   }
 
   window.location.reload();
+});
+
+// What no component caught: an event handler's failure, a promise nobody waited for.
+window.addEventListener('error', (event) => {
+  reportCrash(event.error);
+});
+window.addEventListener('unhandledrejection', (event) => {
+  reportCrash(event.reason);
 });
 
 const container = document.querySelector('#root');

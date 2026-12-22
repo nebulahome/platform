@@ -53,6 +53,5 @@ describe('subjectMatches', () => {
     expect(subjectMatches(BUS_PATTERNS.allPackageEvents, busSubjects.packageEvent('started'))).toBe(
       true,
     );
-    expect(subjectMatches(BUS_PATTERNS.allLogs, busSubjects.log('core', 'warn'))).toBe(true);
   });
 });

@@ -232,6 +232,9 @@ RUN addgroup -S -g 1000 nebula && adduser -S -D -H -u 1000 -G nebula nebula && \
 # firewall's rules. In the `nebula` group, to read the packages' folders.
 RUN addgroup -S -g 1001 nebula-api && adduser -S -D -H -u 1001 -G nebula-api nebula-api && \
     addgroup nebula-api nebula
+# So does `logger`, and the files the services' lines wait in: until it takes them out, a line may
+# hold a secret no integration or package should read.
+RUN addgroup -S -g 1002 nebula-logger && adduser -S -D -H -u 1002 -G nebula-logger nebula-logger
 
 # The dependencies first: a release leaves this layer as it was, and the next holds its own code.
 COPY --from=dependencies /app /app

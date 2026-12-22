@@ -7,6 +7,7 @@ import { and, count, eq, gt, inArray, isNull, or, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 
 import {
+  type AuditAction,
   busSubjects,
   ConflictError,
   firewallOffSchema,
@@ -414,7 +415,7 @@ export function registerFirewallRuleRoutes(
   const update = async (
     route: Parameters<typeof auditOrigin>[0],
     id: string,
-    action: string,
+    action: AuditAction,
     change: (row: typeof rules.$inferSelect) => Partial<typeof rules.$inferInsert>,
   ): Promise<FirewallRule> => {
     const [row] = await context.db.select().from(rules).where(eq(rules.id, id));

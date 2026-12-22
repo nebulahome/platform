@@ -13,11 +13,11 @@ import { Link } from 'react-router';
 import type { EntityView } from '@nebulahome/contracts';
 import { Button, Disclosure, Modal } from '@nebulahome/ui';
 
+import { Fact } from '@/components/fact';
 import { dateTimeFormat } from '@/i18n/formatters';
 import { defineMessage, type Message, text } from '@/i18n/messages';
 import type { ActivityLine } from '@/library/device-activity';
 import { entityPath } from '@/routes/library/entity/entity-path';
-import { Fact } from '@/routes/library/entity/fact';
 
 /** The words for each cause of a change, as the entity's recent changes say them. */
 const CAUSES: Readonly<Record<string, Message>> = {

@@ -31,7 +31,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import type { BusConnection } from '@nebulahome/bus';
-import { BusClient } from '@nebulahome/bus';
+import { BusClient, followLogPolicy } from '@nebulahome/bus';
 import { resolveDataLayout } from '@nebulahome/config';
 import {
   BLUETOOTH_VENDOR,
@@ -144,7 +144,7 @@ import { databaseThreadStore } from './persistence/thread.js';
 import { loadVendorSettings } from './persistence/vendors.js';
 import { SerialBroker } from './serial/broker.js';
 import { createLinuxSerialHost } from './serial/host.js';
-import { withAccountLookups } from './services/account-lookups.js';
+import { vendorOfTransport, withAccountLookups } from './services/account-lookups.js';
 import { AccountService } from './services/accounts.js';
 import { serveBluetooth } from './services/bluetooth-management.js';
 import { BrokerEvents } from './services/broker-events.js';
@@ -191,6 +191,7 @@ import { serveSerial } from './services/serial-management.js';
 import { SessionPool } from './services/sessions.js';
 import { serveThread } from './services/thread-management.js';
 import { VendorContainersService } from './services/vendor-containers.js';
+import { followVendors, vendorLoggerOf } from './services/vendor-loggers.js';
 import { ThreadBroker } from './thread/broker.js';
 import { createLinuxThreadHost } from './thread/host.js';
 import { createBluetoothTransport } from './transports/bluetooth.js';
@@ -242,6 +243,9 @@ type RunningInstance = {
 
   /** Publishes and answers as the instance, which is who `core` expects to hear from. */
   readonly client: BusClient;
+
+  /** Says which device a line is about, and whose. */
+  readonly logger: PlatformLogger;
 
   readonly subscriptions: { unsubscribe: () => void }[];
 };
@@ -1175,6 +1179,14 @@ export class HubService {
            */
           taken: async () => loadTakenDevices(db),
         }),
+        followLogPolicy(
+          this.#client,
+          logger,
+          { kind: 'service', id: SERVICE_NAME },
+          (isEveryStepOf, usual) => {
+            followVendors(logger, usual, isEveryStepOf);
+          },
+        ),
         this.#client.subscribe(
           busSubjects.deviceEvent('removed'),
           deviceEventSchema,
@@ -2063,7 +2075,7 @@ export class HubService {
         // eslint-disable-next-line no-await-in-loop -- see above
         await this.reloadInstance(instance.id);
       } catch (error: unknown) {
-        this.#options.logger.warn(
+        vendorLoggerOf(this.#options.logger, vendorId).warn(
           { err: error, instanceId: instance.id, why },
           'Could not start an instance again',
         );
@@ -2157,6 +2169,8 @@ export class HubService {
     await this.#stopListening([id]);
     this.#setUps.drop(id);
 
+    const logger = this.#running.get(id)?.logger ?? this.#options.logger;
+
     if (!(await this.#dropRunning(id))) {
       return;
     }
@@ -2164,7 +2178,7 @@ export class HubService {
     await this.#recordStatus(id, 'stopped');
     // A blaster stopped: its remotes' buttons cannot be sent.
     void this.#infrared.refresh();
-    this.#options.logger.info({ instanceId: id }, 'Integration instance stopped');
+    logger.info('Integration instance stopped');
   }
 
   /**
@@ -2208,7 +2222,10 @@ export class HubService {
    * @returns A promise that settles once it is running or recorded as failed.
    */
   async #startInstance(stored: IntegrationInstance): Promise<void> {
-    const { db, logger } = this.#options;
+    const { db } = this.#options;
+    const vendorId = vendorOfTransport(stored.kind);
+    // Every line about the device says which one it is, and whose.
+    const logger = vendorLoggerOf(this.#options.logger, vendorId).child({ instanceId: stored.id });
 
     try {
       if (!stored.isEnabled) {
@@ -2235,6 +2252,7 @@ export class HubService {
         instance.transport,
         instance.transportConfig,
         instance.id,
+        vendorId,
       );
 
       const book = new DeviceBook();
@@ -2264,6 +2282,7 @@ export class HubService {
         book,
         session: connection,
         client,
+        logger,
         subscriptions,
       });
 
@@ -2287,7 +2306,7 @@ export class HubService {
         // A blaster runs: its remotes' buttons can be sent.
         void this.#infrared.refresh();
         logger.info(
-          { instanceId: instance.id, kind: instance.kind, externalId: restored.externalId },
+          { kind: instance.kind, externalId: restored.externalId },
           'Integration instance started',
         );
 
@@ -2296,12 +2315,12 @@ export class HubService {
 
       if (restored.status === 'unrestorable') {
         logger.warn(
-          { instanceId: instance.id, externalId: restored.externalId, reason: restored.reason },
+          { externalId: restored.externalId, reason: restored.reason },
           'The device could not be bound from its row and will be identified again',
         );
       } else if (restored.status === 'adopted') {
         logger.info(
-          { instanceId: instance.id, externalId: restored.externalId },
+          { externalId: restored.externalId },
           'Listening for the device it was adopted as',
         );
       } else if (restored.status === 'missing') {
@@ -2341,7 +2360,7 @@ export class HubService {
 
       // A blaster that failed cannot send, whatever its row said before the hub started.
       void this.#infrared.refresh();
-      logger.error({ instanceId: stored.id, kind: stored.kind }, message);
+      logger.error({ kind: stored.kind }, message);
     }
   }
 
@@ -2393,10 +2412,7 @@ export class HubService {
       .catch((error: unknown) => {
         // Only a failure to record a failure gets here - the database is down - and nobody else
         // waits on this promise to be told.
-        this.#options.logger.error(
-          { err: error, instanceId: id },
-          'Could not record why the device was not identified',
-        );
+        running.logger.error({ err: error }, 'Could not record why the device was not identified');
       })
       .finally(() => {
         if (this.#listening.get(id)?.abort === abort) {
@@ -2856,8 +2872,8 @@ export class HubService {
       try {
         this.#ingestOne(running, message);
       } catch (error: unknown) {
-        this.#options.logger.warn(
-          { err: error, instanceId: running.instance.id, deviceKey: message.deviceKey },
+        running.logger.warn(
+          { err: error, deviceKey: message.deviceKey },
           'An integration could not read a message from its device; dropped',
         );
       }
@@ -2881,6 +2897,13 @@ export class HubService {
 
     if (reports.length > 0) {
       publishReports(running.client, reports);
+    }
+
+    if (running.logger.isLevelEnabled('debug')) {
+      running.logger.debug(
+        { deviceKey: message.deviceKey, entities: reports.map((report) => report.entityId) },
+        reports.length > 0 ? 'The device said how it is' : 'The device said nothing new',
+      );
     }
 
     const info = running.book.infoOf(running.integration, running.instance.options, message);

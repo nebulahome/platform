@@ -88,6 +88,7 @@ import type { ApiContext } from '../context.js';
 import { collectionSchema } from '../http/collection.js';
 import { requireSession } from '../http/guard.js';
 import { defineRoute, type RouteEnvironment } from '../http/route.js';
+import { readRoleChange } from '../services/audit-trail.js';
 import { auditOrigin } from '../services/audit.js';
 import { syncAutomationOnCore } from '../services/automations-core.js';
 import { deleteAvatar, readAvatarUrl, readAvatarUrls, writeAvatar } from '../services/avatars.js';
@@ -805,6 +806,10 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
       }
 
       const hasOtherFields = Object.keys(values).length > 1;
+      const roleChanges =
+        route.body.role === undefined
+          ? []
+          : [await readRoleChange(context.db, route.params.userId, route.body.role)];
       const profileFromDirectory = route.body.profileFromDirectory;
 
       if (route.body.isActive === false) {
@@ -855,7 +860,7 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
             resourceId: route.params.userId,
             result: 'success',
             ...auditOrigin(route),
-            details: { role: route.body.role },
+            details: { role: route.body.role, changes: roleChanges },
           });
         }
 
@@ -911,7 +916,7 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
             resourceId: route.params.userId,
             result: 'success',
             ...auditOrigin(route),
-            details: { role: route.body.role },
+            details: { role: route.body.role, changes: roleChanges },
           });
         }
 
@@ -958,7 +963,9 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
           result: 'success',
           ...auditOrigin(route),
           details: {
-            ...(route.body.role === undefined ? {} : { role: route.body.role }),
+            ...(route.body.role === undefined
+              ? {}
+              : { role: route.body.role, changes: roleChanges }),
             ...(profileFromDirectory === undefined ? {} : { profileFromDirectory }),
           },
         });
@@ -1280,6 +1287,13 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
 
       await revokeSession(context.db, route.params.id, 'logout', context.now());
       context.reauth.clear(route.params.id);
+      await context.audit.record({
+        action: 'auth.session_end',
+        resourceType: 'session',
+        resourceId: route.params.id,
+        result: 'success',
+        ...auditOrigin(route),
+      });
       void route.reply.status(204);
     },
   );
@@ -1777,6 +1791,13 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
       }
 
       await deleteAvatar(context.db, route.params.userId);
+      await context.audit.record({
+        action: 'user.avatar_remove',
+        resourceType: 'user',
+        resourceId: route.params.userId,
+        result: 'success',
+        ...auditOrigin(route),
+      });
 
       void route.reply.status(204);
     },

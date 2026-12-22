@@ -111,7 +111,8 @@ describe('the vocabularies the database constrains', () => {
 
 /**
  * Reads the rows the migrations seed into `system.settings`: what each inserts, less what a later
- * one deletes (0006 split two settings into one per component).
+ * one deletes (0006 split two settings into one per component), as a later one leaves it (0030 moved
+ * the level lines are saved from).
  *
  * @returns Each seeded key with the value it is seeded with.
  */
@@ -122,6 +123,14 @@ function seededSettings(): { key: string; value: unknown }[] {
     ].flatMap((match) => [...(match[1] ?? '').matchAll(/'([^']+)'/g)].map((key) => key[1] ?? '')),
   );
 
+  const moved = new Map(
+    [
+      ...ALL_MIGRATIONS.matchAll(
+        /^UPDATE system\.settings SET value = '(.*?)'::jsonb\s+WHERE key = '([^']+)' AND value = /gm,
+      ),
+    ].map((match) => [match[2] ?? '', JSON.parse(match[1] ?? 'null') as unknown]),
+  );
+
   return [
     ...ALL_MIGRATIONS.matchAll(
       /INSERT INTO system\.settings \(key, value, schema_ref\) VALUES([\s\S]*?);/g,
@@ -130,7 +139,9 @@ function seededSettings(): { key: string; value: unknown }[] {
     .flatMap((block) => [...(block[1] ?? '').matchAll(/\('([a-z0-9_.]+)',\s*'(.*?)'::jsonb/g)])
     .map((match) => ({
       key: match[1] ?? '',
-      value: JSON.parse(match[2] ?? 'null') as unknown,
+      value: moved.has(match[1] ?? '')
+        ? moved.get(match[1] ?? '')
+        : (JSON.parse(match[2] ?? 'null') as unknown),
     }))
     .filter((row) => !deleted.has(row.key));
 }

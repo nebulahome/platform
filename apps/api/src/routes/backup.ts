@@ -903,6 +903,13 @@ export function registerBackupRoutes(environment: RouteEnvironment, context: Api
         { runId: route.params.runId },
         BACKUP_REPLIES.acknowledgement,
       );
+      await context.audit.record({
+        action: 'backup.cancel',
+        resourceType: 'backup_run',
+        resourceId: route.params.runId,
+        result: 'success',
+        ...auditOrigin(route),
+      });
     },
   );
 

@@ -2,6 +2,9 @@
 # The packet-manager: installs, runs and removes packages (PACKAGES.md 4). A package's process is
 # its child, as `nebula`, with the package's own folder and the bus; a package's containers are
 # the supervisor's to run.
+
+# Both outputs go to the service's own files, which `logger` reads (s6-rc.d/logger).
+exec 2>&1
 . /etc/s6-overlay/scripts/nebula-env
 nebula_ready_file packet-manager
 

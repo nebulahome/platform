@@ -54,3 +54,30 @@ export function failureReason(error: unknown): string {
 
   return error instanceof Error ? error.message : String(error);
 }
+
+/**
+ * Whether an error is the database refusing the rows themselves rather than failing to take them.
+ *
+ * Only SQLSTATE classes 22 (data exception, such as a `\u0000` inside jsonb) and 23 (integrity
+ * violation, such as a foreign key to a deleted entity) count: those fail the same way on every
+ * retry. Anything else - a lost connection, a timeout, a full disk - is worth waiting out, so
+ * its rows are never dropped. Drizzle wraps the driver's error, hence the walk down `cause`.
+ *
+ * @param error - What `write` rejected with.
+ * @returns True when retrying the same rows cannot succeed.
+ */
+export function isRefusedRowsError(error: unknown): boolean {
+  let current: unknown = error;
+
+  for (let depth = 0; depth < 5 && typeof current === 'object' && current !== null; depth += 1) {
+    const code: unknown = (current as { readonly code?: unknown }).code;
+
+    if (typeof code === 'string' && /^2[23][0-9A-Z]{3}$/.test(code)) {
+      return true;
+    }
+
+    current = (current as { readonly cause?: unknown }).cause;
+  }
+
+  return false;
+}

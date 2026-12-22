@@ -9,7 +9,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
-import { BusClient, connectBus } from '@nebulahome/bus';
+import { BusClient, connectBus, followLogPolicy } from '@nebulahome/bus';
 import { loadConfigOrExit, notifyReady, resolveDataLayout } from '@nebulahome/config';
 import { ERROR_CODES, EXIT_CODES, isNebulaError } from '@nebulahome/contracts';
 import { assertSchemaVersion, createDatabase, secretsKeyFrom } from '@nebulahome/db';
@@ -25,6 +25,7 @@ import {
   packetManagerEnvSchema,
   SERVICE_NAME,
 } from './config.js';
+import { createLineRelay } from './domain/line-relay.js';
 import { IntegrationManager } from './integrations/integration-manager.js';
 import { PackageManager } from './packages/package-manager.js';
 import { databaseHubInstallationStore } from './persistence/hub-installations.js';
@@ -99,6 +100,9 @@ async function start(): Promise<void> {
     signal: startupAbort.signal,
   });
   const client = new BusClient({ transport: bus.transport, source: SERVICE_NAME, logger });
+
+  followLogPolicy(client, logger, { kind: 'service', id: SERVICE_NAME });
+
   const layout = resolveDataLayout(config);
   const localPackagesFolder = localPackagesDirectory(config);
   const localPackages = new LocalPackageReleases(localPackagesFolder, logger);
@@ -132,6 +136,30 @@ async function start(): Promise<void> {
   });
   const packages = new PackageManager({
     config,
+    // In development this service's output is a terminal somebody reads, not what `logger` follows.
+    ...(config.NODE_ENV === 'development'
+      ? {}
+      : {
+          /**
+           * Makes what takes a package's lines.
+           *
+           * @param packageId - The package.
+           * @returns It.
+           */
+          relayOf: (packageId: string) =>
+            createLineRelay({
+              packageId,
+
+              /**
+               * Writes a line where this service writes its own.
+               *
+               * @param line - The line.
+               */
+              write: (line) => {
+                process.stdout.write(`${line}\n`);
+              },
+            }),
+        }),
     store: databasePackageStore(database.db),
     client,
     logger,

@@ -1,9 +1,10 @@
 import { Writable } from 'node:stream';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createLogger, withTraceId, type PlatformLogger } from './create-logger.js';
 import { REDACTION_PLACEHOLDER } from './redaction.js';
+import { currentTraceId, runWithTrace } from './trace.js';
 
 /**
  * Collects the newline-delimited JSON a logger writes.
@@ -165,5 +166,100 @@ describe('withTraceId', () => {
     expect(records()).toHaveLength(2);
     expect(records()[0]?.['traceId']).toBe('01JD8Z4K2P9QF3M7X1V6R8T2NB');
     expect(records()[1]?.['traceId']).toBe('01JD8Z4K2P9QF3M7X1V6R8T2NB');
+  });
+});
+
+describe('the trace id of the work', () => {
+  it('is on every line written inside it, by whichever logger, and on none outside', async () => {
+    const lines: Record<string, unknown>[] = [];
+    const logger = createLogger(
+      { service: 'hub', version: '1', level: 'info' },
+      { write: (line: string) => lines.push(JSON.parse(line) as Record<string, unknown>) },
+    );
+    const device = logger.child({ instanceId: 'garage' });
+
+    /** Writes a line well after the work began, from a logger made before it. */
+    const work = async (): Promise<void> => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 5);
+      });
+      device.info('late');
+    };
+
+    await Promise.all([runWithTrace('one', work), runWithTrace('two', work)]);
+    logger.info('outside');
+    runWithTrace('three', () => {
+      logger.info({ traceId: 'its own' }, 'named');
+    });
+
+    expect(lines.map((line) => line['traceId'])).toEqual(['one', 'two', undefined, 'its own']);
+    expect(lines[0]).toMatchObject({ instanceId: 'garage' });
+  });
+
+  it('ends with the work, and not with what the work left running', async () => {
+    vi.useFakeTimers();
+
+    const seen: (string | undefined)[] = [];
+
+    /** Asks a device how it is, again and again. */
+    const poll = async (): Promise<void> => {
+      for (let turn = 0; turn < 3; turn += 1) {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 20_000);
+        });
+        seen.push(currentTraceId());
+      }
+    };
+
+    // A device added in a request: the request is over in a moment, its polling goes on for weeks.
+    await runWithTrace('adding', async () => {
+      void poll();
+      await Promise.resolve();
+    });
+    await vi.advanceTimersByTimeAsync(60_000);
+    vi.useRealTimers();
+
+    expect(seen).toEqual(['adding', undefined, undefined]);
+  });
+
+  it('holds until the end it is given, for work that goes on after it returned', async () => {
+    vi.useFakeTimers();
+
+    let finish = (): void => undefined;
+    const end = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const late = runWithTrace(
+      'request',
+      async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 120_000);
+        });
+
+        return currentTraceId();
+      },
+      end,
+    );
+
+    await vi.advanceTimersByTimeAsync(120_000);
+    finish();
+    vi.useRealTimers();
+
+    expect(await late).toBe('request');
+  });
+
+  it('leaves a logger bound to another trace its own, once on the line', () => {
+    const lines: string[] = [];
+    const logger = createLogger(
+      { service: 'hub', version: '1', level: 'info' },
+      { write: (line: string) => lines.push(line) },
+    );
+
+    runWithTrace('adding', () => {
+      withTraceId(logger, 'command').child({ instanceId: 'lamp' }).warn('failed');
+    });
+
+    expect(JSON.parse(lines[0] ?? '')).toMatchObject({ traceId: 'command' });
+    expect(lines[0]?.match(/traceId/gu)).toHaveLength(1);
   });
 });

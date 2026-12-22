@@ -23,6 +23,8 @@ import { and, eq, isNotNull, like, or, sql } from 'drizzle-orm';
 
 import type { BusClient } from '@nebulahome/bus';
 import {
+  ERROR_CODES,
+  isNebulaError,
   busSubjects,
   catalogueReplySchema,
   ConflictError,
@@ -54,7 +56,7 @@ import {
   type SetupValueMode,
 } from '@nebulahome/contracts';
 import { maskSealed, schema, sealSecrets, type Database } from '@nebulahome/db';
-import type { PlatformLogger } from '@nebulahome/logging';
+import { looksSecret, type PlatformLogger } from '@nebulahome/logging';
 
 import { listAccountViews, requireConnectionAccount } from './accounts.js';
 import { requireBus } from './ask-service.js';
@@ -111,18 +113,11 @@ export type IntegrationsContext = {
 export const HUB_CALL_TIMEOUT_MS = 15_000;
 
 /**
- * The keys a configuration must not be served with in the clear.
+ * The same configuration, with anything that looks like a secret taken out.
  *
  * By name rather than by bundle, so a row written by hand - or by a transport this service has
- * never heard of - still has its password withheld. Matched case-insensitively and by substring,
- * because the same secret is `password`, `apiKey` and `access_token` depending on who wrote it.
- * A value the bundle declared secret never reaches this check: it is sealed, and served as a
- * flag.
- */
-const SECRET_KEYS = ['password', 'secret', 'token', 'apikey', 'api_key', 'credential'];
-
-/**
- * The same configuration, with anything that looks like a secret taken out.
+ * never heard of - still has its password withheld. A value the bundle declared secret never
+ * reaches this check: it is sealed, and served as a flag.
  *
  * Removed rather than replaced with stars: a placeholder is a value, and a form that sent it
  * back would write the placeholder into the row. What the caller gets is a configuration missing
@@ -133,16 +128,6 @@ const SECRET_KEYS = ['password', 'secret', 'token', 'apikey', 'api_key', 'creden
  */
 export function withoutSecrets(config: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(config).filter(([key]) => !looksSecret(key)));
-}
-
-/**
- * Whether a key is one a secret tends to be stored under.
- *
- * @param key - A configuration key.
- * @returns True when it contains any of {@link SECRET_KEYS}, in any case.
- */
-function looksSecret(key: string): boolean {
-  return SECRET_KEYS.some((secret) => key.toLowerCase().includes(secret));
 }
 
 /**
@@ -532,6 +517,22 @@ export function withCatalogueOnce<TContext extends IntegrationsContext>(
   };
 }
 
+/** How long after this service the hub may take to be up, in seconds. */
+const HUB_START_SECONDS = 60;
+
+/**
+ * How grave it is that the hub did not answer. The two start side by side and the hub, which loads
+ * every integration, is ready last: at each start it is silent for a moment.
+ *
+ * @param error - What the request ended with.
+ * @returns The level to say it at.
+ */
+export function levelOfSilence(error: unknown): 'info' | 'warn' {
+  const isSilence = isNebulaError(error) && error.code === ERROR_CODES.DEVICE_UNAVAILABLE;
+
+  return isSilence && process.uptime() < HUB_START_SECONDS ? 'info' : 'warn';
+}
+
 /**
  * The catalogue, or nothing when the hub is away.
  *
@@ -550,7 +551,10 @@ export async function catalogueIfUp(context: IntegrationsContext): Promise<Integ
   try {
     return await listCatalogue(context);
   } catch (error: unknown) {
-    context.logger.warn({ err: error }, 'The hub did not answer for its catalogue');
+    context.logger[levelOfSilence(error)](
+      { err: error },
+      'The hub did not answer for its catalogue',
+    );
 
     return [];
   }

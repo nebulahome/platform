@@ -21,6 +21,7 @@ import { IdempotencyStore } from '../http/idempotency.js';
 import { buildServer } from '../server.js';
 import { AuditLog } from '../services/audit.js';
 import { EventFanout } from '../services/events.js';
+import { LogPolicyKeeper } from '../services/log-policy.js';
 import { MaintenanceMonitor } from '../services/maintenance.js';
 import { sha256Hex } from '../services/sso/crypto.js';
 import { createSsoContext } from '../services/sso/runtime.js';
@@ -215,6 +216,7 @@ async function createTestApp(
     now,
   });
   const context: ApiContext = {
+    logPolicy: new LogPolicyKeeper({ db, bus: undefined, logger }),
     config,
     db,
     bus: undefined,

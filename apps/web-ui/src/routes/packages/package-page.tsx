@@ -51,7 +51,7 @@ import {
 import { listed } from '@/extensions/package-health';
 import { packageAppPath } from '@/extensions/package-paths';
 import { text } from '@/i18n/messages';
-import { toMessage } from '@/lib/error-message';
+import { toMessage, whyFailed } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import { useTab } from '@/lib/use-tab';
 import { fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
@@ -272,7 +272,7 @@ export function PackagePage() {
         title: t('packages.packagePage.controlFailed', 'Couldn’t control {{name}}', {
           name: shownName,
         }),
-        message: toMessage(error),
+        ...whyFailed(error),
       });
     },
   });
@@ -325,7 +325,7 @@ export function PackagePage() {
         title: t('packages.packagePage.updateFailed', 'Couldn’t update {{name}}', {
           name: shownName,
         }),
-        message: toMessage(error),
+        ...whyFailed(error),
       });
     },
   });

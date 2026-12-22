@@ -14,5 +14,6 @@ export * from './migrate.js';
 export * from './quiet-time.js';
 export * from './schema-version.js';
 export * from './sealed.js';
+export * from './system-audit.js';
 export * from './target-house-rows.js';
 export * as schema from './schema/index.js';

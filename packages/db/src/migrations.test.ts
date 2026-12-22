@@ -77,6 +77,7 @@ describe('the migration set', () => {
       '0027_sso.sql',
       '0028_backup_archives.sql',
       '0029_entity_display.sql',
+      '0030_logs.sql',
     ]);
   });
 
@@ -109,6 +110,8 @@ describe('the brokers migrations', () => {
     '0027_sso.sql',
     // The backup catalog: written by backup alone.
     '0028_backup_archives.sql',
+    // The log lines: written by `logger` alone.
+    '0030_logs.sql',
   ];
   const later = files.slice(1).filter(({ name }) => !CORE_MIGRATIONS.includes(name));
 
@@ -184,6 +187,36 @@ describe('the brokers migrations', () => {
       }
     },
   );
+});
+
+describe('the logs migration', () => {
+  const logs = files.find(({ name }) => name === '0030_logs.sql')?.sql ?? '';
+
+  it('refuses to drop a table that has rows', () => {
+    expect(logs.indexOf('RAISE EXCEPTION')).toBeLessThan(logs.indexOf('DROP TABLE history.logs;'));
+  });
+
+  it('lets logger add lines and never change one', () => {
+    expect(logs).toContain('GRANT INSERT, SELECT ON history.logs TO nebula_logger;');
+    expect(logs).not.toMatch(/GRANT [^;]*(UPDATE|DELETE)[^;]*TO nebula_logger/);
+  });
+
+  it('moves the policy of every duration there is, and lets only api ask for it', () => {
+    for (const { key } of SETTINGS.filter((setting) => /_?retention_days$/.test(setting.key))) {
+      expect(logs).toContain(`WHEN '${key}'`);
+    }
+
+    expect(logs).toContain('REVOKE EXECUTE ON FUNCTION system.apply_retention(text) FROM PUBLIC;');
+    expect(logs.match(/GRANT EXECUTE ON FUNCTION[^;]*;/g)).toEqual([
+      'GRANT EXECUTE ON FUNCTION system.apply_retention(text) TO nebula_api;',
+    ]);
+  });
+
+  it('applies the logs and the audit trail at once, and nothing that would delete history', () => {
+    expect(
+      [...logs.matchAll(/^SELECT system\.apply_retention\('([^']+)'\);/gm)].map(([, key]) => key),
+    ).toEqual(['history.logs.retention_days', 'system.audit_log.retention_days']);
+  });
 });
 
 describe('the firewall migration', () => {

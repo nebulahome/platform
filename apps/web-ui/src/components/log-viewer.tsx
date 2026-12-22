@@ -18,10 +18,10 @@
  * the viewer knows nothing of containers.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { ContainerLogLine, ContainerLogsReply } from '@nebulahome/contracts';
+import type { ContainerLogLine, ContainerLogsReply, LogSource } from '@nebulahome/contracts';
 import {
   AppIcon,
   cn,
@@ -33,10 +33,10 @@ import {
   SelectField,
 } from '@nebulahome/ui';
 
-import { dateTimeFormat } from '@/i18n/formatters';
+import { LogRow } from '@/components/log-row';
 import { translate } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
-import { readLine, type LogLevel, type LogTone, type ReadLine } from '@/lib/log-lines';
+import { readLine, type LogLevel, type ReadLine } from '@/lib/log-lines';
 import { saveTextFile } from '@/lib/save-text-file';
 
 /** How often the log is read again, in seconds; 0 is never. */
@@ -79,8 +79,16 @@ function levelOptions(): readonly { readonly value: LevelFilter; readonly label:
   ];
 }
 
+/** A line as the viewer reads it: with who wrote it, for a log that is of many. */
+export type ViewedLogLine = ContainerLogLine & { readonly source?: LogSource };
+
+/** What a read of the log answers. */
+export type ViewedLogs = Omit<ContainerLogsReply, 'lines'> & {
+  readonly lines: readonly ViewedLogLine[];
+};
+
 /** One line kept, read once. */
-type KeptLine = { readonly key: number; readonly line: ContainerLogLine; readonly read: ReadLine };
+type KeptLine = { readonly key: number; readonly line: ViewedLogLine; readonly read: ReadLine };
 
 /** What a read of the log has gathered so far. */
 type LogBuffer = {
@@ -89,37 +97,6 @@ type LogBuffer = {
   readonly isTruncated: boolean;
   readonly nextKey: number;
 };
-
-/** The classes of each tone a program's colour stands for. */
-const TONE_CLASSES: Readonly<Record<LogTone, string>> = {
-  danger: 'text-danger',
-  warning: 'text-warning',
-  success: 'text-success',
-  accent: 'text-primary',
-  subtle: 'text-foreground-subtle',
-};
-
-/** How each level is shown in its column. */
-const LEVEL_STYLE: Readonly<
-  Record<LogLevel, { readonly label: string; readonly className: string }>
-> = {
-  error: { label: 'ERR', className: 'text-danger' },
-  warning: { label: 'WRN', className: 'text-warning' },
-  info: { label: 'INF', className: 'text-primary' },
-  debug: { label: 'DBG', className: 'text-foreground-subtle' },
-};
-
-/** A time as the table shows it: the viewer's hours, minutes, seconds and milliseconds. */
-const TIME: Intl.DateTimeFormatOptions = {
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  fractionalSecondDigits: 3,
-  hour12: false,
-};
-
-/** A time in full, for the tooltip. */
-const FULL_TIME: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'medium' };
 
 /**
  * Reads what the viewer remembers, or where it starts.
@@ -197,131 +174,6 @@ function levelOf(kept: KeptLine): LogLevel | null {
   return kept.read.level ?? (kept.line.stream === 'stderr' ? 'warning' : null);
 }
 
-/**
- * A message, with what was searched for marked.
- *
- * @param props - The line and the search.
- * @param props.read - The line, read.
- * @param props.search - What was searched for; empty for nothing.
- * @returns The message.
- */
-function Message(props: { readonly read: ReadLine; readonly search: string }) {
-  const { read, search } = props;
-  const needle = search.trim().toLowerCase();
-
-  return (
-    <>
-      {read.segments.map((segment, index) => {
-        const className = cn(
-          segment.tone === null ? undefined : TONE_CLASSES[segment.tone],
-          segment.isBold && 'font-medium',
-        );
-
-        if (needle === '') {
-          return (
-            // eslint-disable-next-line react/no-array-index-key -- stretches of one line never move
-            <span key={index} className={className}>
-              {segment.text}
-            </span>
-          );
-        }
-
-        const parts: ReactNode[] = [];
-        const lower = segment.text.toLowerCase();
-        let from = 0;
-        let at = lower.indexOf(needle);
-
-        while (at !== -1) {
-          parts.push(segment.text.slice(from, at));
-          parts.push(
-            <mark key={at} className="rounded-chip bg-warning/30 text-foreground">
-              {segment.text.slice(at, at + needle.length)}
-            </mark>,
-          );
-          from = at + needle.length;
-          at = lower.indexOf(needle, from);
-        }
-
-        parts.push(segment.text.slice(from));
-
-        return (
-          // eslint-disable-next-line react/no-array-index-key -- stretches of one line never move
-          <span key={index} className={className}>
-            {parts}
-          </span>
-        );
-      })}
-    </>
-  );
-}
-
-/**
- * One row of the table.
- *
- * @param props - The line, the search, and whether long lines wrap.
- * @param props.kept - The line.
- * @param props.search - What was searched for.
- * @param props.isWrapped - Whether a long line wraps rather than scrolls.
- * @returns The row.
- */
-function LogRow(props: {
-  readonly kept: KeptLine;
-  readonly search: string;
-  readonly isWrapped: boolean;
-}) {
-  const { kept, search, isWrapped } = props;
-  const [isOpen, setOpen] = useState(false);
-  const { line, read } = kept;
-  const level = read.level === null ? null : LEVEL_STYLE[read.level];
-
-  return (
-    <li
-      className={cn(
-        'grid grid-cols-[auto_2.25rem_minmax(0,1fr)] gap-x-3 border-l-2 px-3 py-0.5 hover:bg-surface-raised',
-        line.stream === 'stderr' ? 'border-danger/60' : 'border-transparent',
-      )}
-    >
-      <span
-        className="text-foreground-subtle tabular select-none"
-        title={line.at === null ? undefined : dateTimeFormat(FULL_TIME).format(line.at)}
-      >
-        {line.at === null ? '—' : dateTimeFormat(TIME).format(line.at)}
-      </span>
-      <span className={cn('font-medium select-none', level?.className ?? 'text-transparent')}>
-        {level?.label ?? '·'}
-      </span>
-      <span
-        className={cn(
-          'min-w-0 text-foreground',
-          isWrapped ? 'break-words whitespace-pre-wrap' : 'whitespace-pre',
-        )}
-      >
-        <Message read={read} search={search} />
-        {read.json === null ? null : (
-          <>
-            {' '}
-            <button
-              type="button"
-              className="rounded-chip px-1 text-foreground-subtle hover:text-foreground"
-              aria-expanded={isOpen}
-              onClick={() => {
-                setOpen(!isOpen);
-              }}
-            >
-              {isOpen ? '{−}' : '{…}'}
-            </button>
-            {isOpen ? (
-              <pre className="mt-1 mb-1.5 overflow-x-auto rounded-field bg-surface-raised px-2.5 py-1.5 text-foreground-muted">
-                {JSON.stringify(read.json, null, 2)}
-              </pre>
-            ) : null}
-          </>
-        )}
-      </span>
-    </li>
-  );
-}
-
 /** What the viewer needs. */
 export type LogViewerProps = {
   /** What the panel is called. */
@@ -342,7 +194,16 @@ export type LogViewerProps = {
     tail: number,
     since: string | undefined,
     signal: AbortSignal,
-  ) => Promise<ContainerLogsReply>;
+  ) => Promise<ViewedLogs>;
+
+  /**
+   * What a line's source is called, for a log that is of many: asked as each line is drawn, since
+   * the names can come after the lines.
+   *
+   * @param source - The source.
+   * @returns Its name.
+   */
+  readonly nameSource?: (source: LogSource) => string;
 
   /** What the downloaded file is called, without `.log`. */
   readonly fileName: string;
@@ -482,7 +343,7 @@ export function LogViewer(props: LogViewerProps) {
     shown
       .map(
         ({ line }) =>
-          `${line.at === null ? '' : line.at.toISOString()} ${line.stream} ${line.text}`,
+          `${line.at === null ? '' : line.at.toISOString()} ${line.source?.id ?? line.stream} ${line.text}`,
       )
       .join('\n');
 
@@ -665,7 +526,13 @@ export function LogViewer(props: LogViewerProps) {
                 {shown.map((kept) => (
                   <LogRow
                     key={kept.key}
-                    kept={kept}
+                    line={kept.line}
+                    read={kept.read}
+                    source={
+                      kept.line.source === undefined
+                        ? undefined
+                        : (props.nameSource?.(kept.line.source) ?? kept.line.source.id)
+                    }
                     search={search}
                     isWrapped={preferences.isWrapped}
                   />

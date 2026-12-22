@@ -17,7 +17,6 @@
 import { capabilityNameSchema, type CapabilityName } from './capabilities.js';
 import { type DiscoveryEvent } from './discovery.js';
 import { isEntityId, type EntityId } from './entity-id.js';
-import { type LogLevel } from './log-level.js';
 import { type DeviceEvent } from './registration.js';
 
 /**
@@ -216,14 +215,11 @@ export const busSubjects = {
     `${BUS_SUBJECT_PREFIX}.svc.${service}.${method}`,
 
   /**
-   * Shipping a log record to `logger`.
+   * How much the services write (`logPolicySchema`), said by `api` on every change and every minute.
    *
-   * @param service - The service the record came from.
-   * @param level - Its severity.
-   * @returns The subject to publish the record on.
+   * @returns The fan-out subject.
    */
-  log: (service: string, level: LogLevel): string =>
-    `${BUS_SUBJECT_PREFIX}.log.${service}.${level}`,
+  logPolicy: (): string => `${BUS_SUBJECT_PREFIX}.sys.log_policy`,
 
   /**
    * Announcing a package lifecycle event.
@@ -309,9 +305,6 @@ export const BUS_PATTERNS = {
 
   /** Every command, for any entity and capability. */
   allCommands: `${BUS_SUBJECT_PREFIX}.cmd.>`,
-
-  /** Every log record from every service, at every level. */
-  allLogs: `${BUS_SUBJECT_PREFIX}.log.>`,
 
   /** Every package lifecycle event. */
   allPackageEvents: `${BUS_SUBJECT_PREFIX}.pkg.*`,

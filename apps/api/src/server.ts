@@ -32,6 +32,7 @@ import { createErrorHandler, handleNotFound, loggedPath } from './http/errors.js
 import { RouteRegistry, type RouteEnvironment } from './http/route.js';
 import { registerActivityRoutes } from './routes/activity.js';
 import { registerAreaRoutes } from './routes/areas.js';
+import { registerAuditRoutes } from './routes/audit.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerBackupRoutes } from './routes/backup.js';
 import { registerBluetoothRoutes } from './routes/bluetooth.js';
@@ -59,6 +60,7 @@ import { registerInfraredRoutes } from './routes/infrared.js';
 import { registerIngressRoutes, registerIngressSessionRoute } from './routes/ingress.js';
 import { registerIntegrationRoutes, registerVendorFileRoutes } from './routes/integrations.js';
 import { registerLinkRoutes } from './routes/links.js';
+import { registerLogRoutes } from './routes/logs.js';
 import { registerMapRoutes } from './routes/map.js';
 import { registerMetaRoutes } from './routes/meta.js';
 import { registerModbusRoutes } from './routes/modbus.js';
@@ -205,6 +207,27 @@ function isPublicPath(url: string): boolean {
     // A container's page: its cookie is checked by the route (`routes/ingress.ts`).
     path.startsWith(INGRESS_PREFIX)
   );
+}
+
+/** How long an answer may take before its line is worth keeping. */
+const SLOW_REQUEST_MS = 1000;
+
+/**
+ * How much the line of an answered request matters.
+ *
+ * Reading something, quickly and without a refusal, is what a page does all day - the Logs page,
+ * once a second - and one line each would drown the rest. What changes something, is refused or is
+ * slow is kept. A container's page asks for every file of its own through here.
+ *
+ * @param request - What was asked.
+ * @param reply - What was answered.
+ * @returns The level of its line.
+ */
+function requestLevel(request: FastifyRequest, reply: FastifyReply): 'debug' | 'info' {
+  const isReading = request.method === 'GET' || request.method === 'HEAD';
+  const isOrdinary = reply.statusCode < 400 && reply.elapsedTime < SLOW_REQUEST_MS;
+
+  return request.url.startsWith(INGRESS_PREFIX) || (isReading && isOrdinary) ? 'debug' : 'info';
 }
 
 /**
@@ -379,8 +402,7 @@ export async function buildServer(context: ApiContext): Promise<FastifyInstance>
      * @param done - Called to let the response continue.
      */
     (request: FastifyRequest, reply: FastifyReply, done: () => void): void => {
-      // A container's page asks for every file of its own: one line each would drown the rest.
-      context.logger[request.url.startsWith(INGRESS_PREFIX) ? 'debug' : 'info'](
+      context.logger[requestLevel(request, reply)](
         {
           traceId: request.traceId,
           method: request.method,
@@ -462,6 +484,8 @@ export async function buildServer(context: ApiContext): Promise<FastifyInstance>
   registerUserRoutes(environment, context);
   registerRoleRoutes(environment, context);
   registerSettingsRoutes(environment, context);
+  registerAuditRoutes(environment, context);
+  registerLogRoutes(environment, context);
   registerFirewallRoutes(environment, context);
   registerFirewallAddressRoutes(environment, context);
   registerFirewallRuleRoutes(environment, context);

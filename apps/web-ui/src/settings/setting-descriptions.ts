@@ -39,7 +39,7 @@ const DESCRIPTIONS: Readonly<Record<string, Message>> = {
   ),
   'history.logs.min_level': defineMessage(
     'settings.descriptions.historyLogsMinLevel',
-    'Records below this pino level are dropped at ingest, not stored',
+    'Which lines are kept in the log',
   ),
   'system.audit_log.retention_days': defineMessage(
     'settings.descriptions.systemAuditLogRetentionDays',

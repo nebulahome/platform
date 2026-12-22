@@ -7,7 +7,7 @@ import type { SceneApplyResult } from '@nebulahome/contracts';
 import { toast } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
-import { toMessage } from '@/lib/error-message';
+import { whyFailed } from '@/lib/error-message';
 
 /**
  * Says how applying went.
@@ -61,6 +61,6 @@ export function toastSceneApplied(
 export function toastSceneFailed(error: unknown, name: string): void {
   toast.error({
     title: translate('library.sceneApply.failed', 'Couldn’t apply {{name}}', { name }),
-    message: toMessage(error),
+    ...whyFailed(error),
   });
 }

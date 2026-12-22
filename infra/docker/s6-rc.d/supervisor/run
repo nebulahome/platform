@@ -2,6 +2,9 @@
 # The supervisor: the one process given Docker's socket, which is root on the host, so it runs as
 # root and nothing else here reaches Docker (ARCHITECTURE.md 4.10). Without the socket it runs
 # all the same, and says Docker cannot be seen.
+
+# Both outputs go to the service's own files, which `logger` reads (s6-rc.d/logger).
+exec 2>&1
 . /etc/s6-overlay/scripts/nebula-env
 nebula_ready_file supervisor
 

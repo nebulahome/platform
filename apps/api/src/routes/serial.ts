@@ -30,6 +30,7 @@ import {
 import { requirePermission } from '../auth/permissions.js';
 import type { ApiContext } from '../context.js';
 import { defineRoute, type RouteEnvironment } from '../http/route.js';
+import { readAuditName } from '../services/audit-trail.js';
 import { auditOrigin } from '../services/audit.js';
 import {
   closeSerialConsole,
@@ -324,6 +325,8 @@ export function registerSerialRoutes(environment: RouteEnvironment, context: Api
     async (route): Promise<void> => {
       requirePermission(route.identity, 'device:delete');
 
+      const name = await readAuditName(context.db, 'serial', route.params.portId);
+
       await forgetSerialPort(forRequest(context, route.request.traceId), route.params.portId);
       await context.audit.record({
         action: 'serial.port.forget',
@@ -331,7 +334,7 @@ export function registerSerialRoutes(environment: RouteEnvironment, context: Api
         resourceId: route.params.portId,
         result: 'success',
         ...auditOrigin(route),
-        details: {},
+        details: { name },
       });
     },
   );

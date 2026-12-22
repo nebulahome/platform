@@ -19,6 +19,7 @@ import {
   PermissionError,
   SSO_REAUTH_GRACE_SECONDS,
   ValidationError,
+  type AuditAction,
   type Identity,
 } from '@nebulahome/contracts';
 import { schema } from '@nebulahome/db';
@@ -38,7 +39,7 @@ const GRACE_TTL_MS = SSO_REAUTH_GRACE_SECONDS * 1_000;
 /** Audit metadata recorded when password confirmation is refused. */
 export type ReauthAttempt = {
   /** The audit action being attempted. */
-  readonly action: string;
+  readonly action: AuditAction;
 
   /** The resource type the action targets. */
   readonly resourceType: string;

@@ -30,6 +30,7 @@ import {
 } from '@nebulahome/contracts';
 
 import { apiBlob, apiRequest } from '@/lib/api-client';
+import { queryOf } from '@/lib/query-of';
 import { saveTextFile } from '@/lib/save-text-file';
 
 /** Where TanStack Query keeps the firewall's answers. */
@@ -46,21 +47,6 @@ export const FIREWALL_QUERY_KEYS = {
   trusted: ['firewall', 'trusted'] as const,
   proxySuggestion: ['firewall', 'proxy-suggestion'] as const,
 };
-
-/**
- * A query string from the values given, leaving out the empty ones.
- *
- * @param values - The values.
- * @returns `?a=1&b=2`, or nothing.
- */
-function queryOf(values: Readonly<Record<string, string | number | undefined>>): string {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(values)) {
-    if (value !== undefined && value !== '') params.set(key, String(value));
-  }
-  const text = params.toString();
-  return text === '' ? '' : `?${text}`;
-}
 
 /**
  * Reads the addresses of a period.

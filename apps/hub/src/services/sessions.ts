@@ -21,6 +21,9 @@ import type {
   TransportStatus,
 } from '@nebulahome/package-runtime';
 
+import { vendorOfTransport } from './account-lookups.js';
+import { vendorLoggerOf } from './vendor-loggers.js';
+
 /** What the pool needs. */
 export type SessionPoolOptions = {
   /** The transports available to open. */
@@ -54,6 +57,9 @@ type Entry = {
   readonly opening: Promise<TransportSession>;
   connection?: TransportSession;
   readonly holders: Set<string>;
+
+  /** What the connection writes with: named after its device while it has only one. */
+  readonly logger: PlatformLogger;
 };
 
 /** The connections `hub` holds open, shared between the instances that need them. */
@@ -76,6 +82,7 @@ export class SessionPool {
    * @param transportId - Which transport.
    * @param config - The owner's connection settings, straight from the registry.
    * @param holder - The instance asking, which is what releases it later.
+   * @param vendorId - The integration the instance is of, for the connection's lines.
    * @returns The connection.
    * @throws {NotFoundError} When no such transport is registered.
    * @throws {Error} When the settings are not what the transport accepts. Validating here means a
@@ -86,6 +93,7 @@ export class SessionPool {
     transportId: string,
     config: JsonObject,
     holder: string,
+    vendorId: string | null = vendorOfTransport(transportId),
   ): Promise<TransportSession> {
     const transport = this.#options.transports.require(transportId);
     const key = transport.sessionKey(config);
@@ -94,14 +102,21 @@ export class SessionPool {
     if (existing !== undefined) {
       existing.holders.add(holder);
 
+      if (existing.holders.size === 2) {
+        // Its lines are about no single device from here on.
+        existing.logger.setBindings({ instanceId: null });
+      }
+
       return existing.opening;
     }
 
     // Registered before the first await: instances started together on one broker would
     // otherwise each open their own connection, and every message would be taken in once per copy.
+    const logger = vendorLoggerOf(this.#options.logger, vendorId).child({ instanceId: holder });
     const entry: Entry = {
-      opening: this.#open(transport, transportId, config, key),
+      opening: this.#open(transport, transportId, config, key, logger),
       holders: new Set([holder]),
+      logger,
     };
 
     this.#entries.set(key, entry);
@@ -126,6 +141,7 @@ export class SessionPool {
    * @param transportId - Its id, whose vendor an account is looked up under.
    * @param config - The owner's connection settings.
    * @param key - What the connection is shared under.
+   * @param logger - What it writes with.
    * @returns The connection.
    * @throws {Error} When it cannot be opened.
    */
@@ -134,10 +150,9 @@ export class SessionPool {
     transportId: string,
     config: JsonObject,
     key: string,
+    logger: PlatformLogger,
   ): Promise<TransportSession> {
-    const vendorId = transportId.includes('/')
-      ? transportId.slice(0, transportId.indexOf('/'))
-      : null;
+    const vendorId = vendorOfTransport(transportId);
     const accountId = config['account'];
     const account =
       vendorId === null || typeof accountId !== 'string'
@@ -145,7 +160,7 @@ export class SessionPool {
         : await this.#options.accountOf?.(vendorId, accountId);
 
     return transport.open(config, {
-      logger: this.#options.logger,
+      logger,
       ...(account === undefined ? {} : { account }),
 
       /**
@@ -159,7 +174,7 @@ export class SessionPool {
         try {
           this.#options.onInbound?.(message);
         } catch (error: unknown) {
-          this.#options.logger.error(
+          logger.error(
             { err: error, sessionKey: key },
             'A message from a device could not be taken in and was dropped',
           );

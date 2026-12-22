@@ -23,6 +23,7 @@ import {
 import { requirePermission } from '../auth/permissions.js';
 import type { ApiContext } from '../context.js';
 import { defineRoute, type RouteEnvironment } from '../http/route.js';
+import { readAuditName } from '../services/audit-trail.js';
 import { auditOrigin } from '../services/audit.js';
 
 /** Which icon a request is about. */
@@ -153,6 +154,8 @@ export function registerIconRoutes(environment: RouteEnvironment, context: ApiCo
     async (route): Promise<void> => {
       requirePermission(route.identity, 'settings:write');
 
+      const name = await readAuditName(context.db, 'icon', route.params.iconId);
+
       await context.icons.remove(route.params.iconId);
 
       await context.audit.record({
@@ -161,7 +164,7 @@ export function registerIconRoutes(environment: RouteEnvironment, context: ApiCo
         resourceId: route.params.iconId,
         result: 'success',
         ...auditOrigin(route),
-        details: {},
+        details: { name },
       });
     },
   );

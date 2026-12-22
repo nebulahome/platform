@@ -13,16 +13,12 @@
  * Reading needs `settings:read` and writing needs `settings:write`. Somebody with only the first
  * sees every value and no controls, which is the shape the permissions describe.
  *
- * The note at the foot of the last panel is not decoration and should not be removed until it
- * stops being true. Nothing in the platform re-reads these values at runtime yet: retention is
- * enforced by TimescaleDB policies fixed when the database was built, the log level comes from
- * the environment, and how long a session lasts is a constant in `@nebulahome/contracts`. So a
- * change here is recorded, audited and durable, and it changes no behaviour until the service
- * that owns each one learns to read it. A settings page that quietly did nothing would be worse
- * than no settings page. It used to be a banner above everything; the pages open on what they
- * hold now, and the caveat sits where the values end.
+ * A duration is the database's to apply, and it does from the moment it is saved: what is older is
+ * deleted within the day. So a shorter one is asked about first, since nothing brings it back.
+ *
+ * How long a session lasts is still a constant in `@nebulahome/contracts`: that row is recorded and
+ * changes nothing until the service that owns it reads it.
  */
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -31,30 +27,35 @@ import {
   LOCALE_NAMES,
   SUPPORTED_LOCALES,
   type JsonValue,
-  type SettingsResponse,
 } from '@nebulahome/contracts';
-import { Button, cn, FormMessage, SaveBar, Segmented, SelectField } from '@nebulahome/ui';
+import {
+  Button,
+  cn,
+  ConfirmDialog,
+  FormMessage,
+  SaveBar,
+  Segmented,
+  SelectField,
+} from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { defineMessage, text, type Message } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
 import { absoluteTime, relativeTime } from '@/lib/format-time';
-import { signalled } from '@/lib/signalled';
 import { BROWSER_ZONE, TIME_ZONES, zoneName } from '@/lib/time-zones';
 import { SettingsPage, SettingsRow, SettingsSection } from '@/routes/settings/settings-ui';
-import { SETTINGS_QUERY_KEYS, fetchServerSettings, updateServerSettings } from '@/settings/api';
 import { RETENTION_RUNGS, ladderProblem } from '@/settings/retention';
 import {
   asWord,
   decodeNumberChoice,
   durationLabel,
   encodeChoice,
-  logLevelChoices,
   retentionChoices,
   sessionLifetimeChoices,
   type Choice,
 } from '@/settings/setting-choices';
 import { settingDescription } from '@/settings/setting-descriptions';
+import { useSettingsDraft } from '@/settings/use-settings-draft';
 
 /**
  * The other durations, with a short name for each.
@@ -110,6 +111,28 @@ const TIME_ZONE_CHOICES: readonly Choice[] = TIME_ZONES.map((zone) => ({
 }));
 
 /**
+ * The durations a set of changes makes shorter: saving them deletes history.
+ *
+ * @param draft - The changes.
+ * @param stored - What the server holds.
+ * @returns Each with its name and the days it keeps from now on.
+ */
+function shortenedBy(
+  draft: Readonly<Record<string, JsonValue>>,
+  stored: ReadonlyMap<string, { readonly value: JsonValue }>,
+): { readonly key: string; readonly label: Message; readonly days: number }[] {
+  return [...RETENTION_RUNGS, ...HISTORY_ROWS].flatMap(({ key, label }) => {
+    const days = draft[key];
+    const before = stored.get(key)?.value;
+
+    // Null is for good: anything is shorter than that.
+    return typeof days === 'number' && (typeof before !== 'number' || days < before)
+      ? [{ key, label, days }]
+      : [];
+  });
+}
+
+/**
  * Renders the server settings page.
  *
  * @returns The page.
@@ -118,79 +141,19 @@ export function DataAndRetention() {
   const { t } = useTranslation();
   const can = useSession((state) => state.can);
   const refreshUser = useSession((state) => state.refreshUser);
-  const queryClient = useQueryClient();
   const canWrite = can('settings:write');
-
-  const [draft, setDraft] = useState<Readonly<Record<string, JsonValue>>>({});
-  const [error, setError] = useState<string | undefined>(undefined);
-  const [isBusy, setBusy] = useState(false);
-
-  const settings = useQuery({
-    queryKey: SETTINGS_QUERY_KEYS.server,
-    queryFn: signalled(fetchServerSettings),
-  });
-
-  const stored = new Map((settings.data?.items ?? []).map((item) => [item.key, item]));
-  const effective = new Map<string, JsonValue>(
-    [...stored].map(([key, item]) => [key, key in draft ? (draft[key] ?? null) : item.value]),
-  );
-  const isDirty = Object.keys(draft).length > 0;
-  const problem = settings.isSuccess ? ladderProblem(effective) : null;
-
-  /**
-   * Records an edit, or forgets it when the value goes back to what the server holds.
-   *
-   * Keeping the draft to genuinely changed keys is what makes "unsaved changes" mean something:
-   * a person who opens a dropdown and picks the value that was already there has changed
-   * nothing, and the page should agree with them.
-   *
-   * @param key - Which setting.
-   * @param value - Its new value.
-   */
-  const edit = (key: string, value: JsonValue): void => {
-    setError(undefined);
-
-    const next = { ...draft };
-
-    if (stored.get(key)?.value === value) {
-      /* eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- the keys are the
-         settings catalogue's, not caller input, and the alternative is carrying a sentinel
-         through every comparison below. */
-      delete next[key];
-    } else {
-      next[key] = value;
-    }
-
-    setDraft(next);
-  };
-
-  /**
-   * Sends the draft.
-   */
-  const save = (): void => {
-    setError(undefined);
-    setBusy(true);
-
-    void (async (): Promise<void> => {
-      try {
-        const answer = await updateServerSettings(draft);
-
-        queryClient.setQueryData<SettingsResponse>(SETTINGS_QUERY_KEYS.server, answer);
-
-        // The house language and its units come with the session: read it back, so this page
-        // switches at once.
-        if (Object.keys(draft).some((key) => key === 'house.locale' || key.startsWith('units.'))) {
-          await refreshUser();
-        }
-
-        setDraft({});
-      } catch (cause: unknown) {
-        setError(toMessage(cause));
-      } finally {
-        setBusy(false);
+  const [isAsking, setAsking] = useState(false);
+  const { isPending, loadError, stored, effective, draft, error, isBusy, edit, discard, save } =
+    useSettingsDraft(async (changes) => {
+      // The house language and its units come with the session: read it back, so this page
+      // switches at once.
+      if (Object.keys(changes).some((key) => key === 'house.locale' || key.startsWith('units.'))) {
+        await refreshUser();
       }
-    })();
-  };
+    });
+  const isDirty = Object.keys(draft).length > 0;
+  const problem = isPending || loadError !== null ? null : ladderProblem(effective);
+  const shortened = shortenedBy(draft, stored);
 
   /**
    * Says who last changed a setting, when anybody has.
@@ -258,7 +221,7 @@ export function DataAndRetention() {
     />
   );
 
-  if (settings.isPending) {
+  if (isPending) {
     return (
       <SettingsPage path="/settings/data/retention">
         <p className="text-ui text-foreground-subtle">
@@ -268,10 +231,10 @@ export function DataAndRetention() {
     );
   }
 
-  if (settings.isError) {
+  if (loadError !== null) {
     return (
       <SettingsPage path="/settings/data/retention">
-        <FormMessage>{toMessage(settings.error)}</FormMessage>
+        <FormMessage>{toMessage(loadError)}</FormMessage>
       </SettingsPage>
     );
   }
@@ -340,13 +303,6 @@ export function DataAndRetention() {
             retentionChoices(HISTORY_MINIMUM_DAYS),
             decodeNumberChoice,
           ),
-        )}
-
-        {choiceRow(
-          'history.logs.min_level',
-          t('settings.data.logLevel', 'Log level'),
-          logLevelChoices(),
-          (encoded) => Number(encoded),
         )}
       </SettingsSection>
 
@@ -505,15 +461,46 @@ export function DataAndRetention() {
         <SaveBar
           count={Object.keys(draft).length}
           error={error}
-          onDiscard={() => {
-            setDraft({});
-            setError(undefined);
+          onDiscard={discard}
+          onSave={() => {
+            if (shortened.length === 0) {
+              save();
+            } else {
+              setAsking(true);
+            }
           }}
-          onSave={save}
           isBusy={isBusy}
           isSaveDisabled={problem !== null}
         />
       ) : null}
+
+      <ConfirmDialog
+        isOpen={isAsking}
+        onClose={() => {
+          setAsking(false);
+        }}
+        title={t('settings.data.shorten.title', 'Delete what is older?')}
+        description={t(
+          'settings.data.shorten.text',
+          'What was kept longer than this is deleted within the day, and cannot be brought back.',
+        )}
+        confirmLabel={t('settings.data.shorten.confirm', 'Save and delete')}
+        onConfirm={() => {
+          setAsking(false);
+          save();
+        }}
+      >
+        <ul className="flex flex-col gap-1 text-ui text-foreground">
+          {shortened.map(({ key, label, days }) => (
+            <li key={key}>
+              {t('settings.data.shorten.line', '{{what}}: older than {{span}}', {
+                what: text(label),
+                span: durationLabel(days),
+              })}
+            </li>
+          ))}
+        </ul>
+      </ConfirmDialog>
     </SettingsPage>
   );
 }

@@ -6,7 +6,7 @@
 import { toast } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
-import { toMessage } from '@/lib/error-message';
+import { whyFailed } from '@/lib/error-message';
 import { triggerAutomation } from '@/library/api';
 
 /**
@@ -45,7 +45,7 @@ export async function runNow(automationId: string): Promise<void> {
   } catch (error: unknown) {
     toast.error({
       title: translate('library.automationEditor.couldNotRun', 'It could not run'),
-      message: toMessage(error),
+      ...whyFailed(error),
     });
   }
 }

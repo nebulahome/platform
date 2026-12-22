@@ -316,15 +316,15 @@ export function dayOf(when: Date, now: Date = new Date()): string {
 /**
  * Groups lines under the day each falls on, keeping their order.
  *
- * @param lines - The lines, newest first.
+ * @param lines - The lines - a device's activity, the audit trail's entries - newest first.
  * @param now - Today, as the reader's clock has it.
  * @returns One group per day, newest first.
  */
-export function byDay(
-  lines: readonly ActivityLine[],
+export function byDay<TLine extends { readonly time: Date }>(
+  lines: readonly TLine[],
   now: Date = new Date(),
-): { readonly day: string; readonly lines: readonly ActivityLine[] }[] {
-  const groups: { day: string; lines: ActivityLine[] }[] = [];
+): { readonly day: string; readonly lines: readonly TLine[] }[] {
+  const groups: { day: string; lines: TLine[] }[] = [];
 
   for (const line of lines) {
     const day = dayOf(line.time, now);

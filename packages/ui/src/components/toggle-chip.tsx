@@ -10,6 +10,8 @@ import { cn } from '../lib/cn.js';
 /** The ring and the fill of each dot colour. */
 const DOT_CLASSES = {
   primary: { ring: 'border-primary', fill: 'bg-primary' },
+  danger: { ring: 'border-danger', fill: 'bg-danger' },
+  warning: { ring: 'border-warning', fill: 'bg-warning' },
   cyan: { ring: 'border-cyan', fill: 'bg-cyan' },
   'tag-teal': { ring: 'border-tag-teal', fill: 'bg-tag-teal' },
   'tag-cyan': { ring: 'border-tag-cyan', fill: 'bg-tag-cyan' },

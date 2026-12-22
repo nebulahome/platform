@@ -51,6 +51,7 @@ import {
   withCatalogueOnce,
   type IntegrationsContext,
   type SetupValues,
+  levelOfSilence,
 } from './integrations.js';
 
 /** The driver and connection a candidate is adopted through, and the model it is added as. */
@@ -305,7 +306,10 @@ export async function listDiscovered(context: IntegrationsContext): Promise<Disc
   try {
     return (await discoveredOn(context)).filter((candidate) => candidate.isListed);
   } catch (error: unknown) {
-    context.logger.warn({ err: error }, 'The hub did not answer for what it discovered');
+    context.logger[levelOfSilence(error)](
+      { err: error },
+      'The hub did not answer for what it discovered',
+    );
 
     return [];
   }

@@ -5,7 +5,7 @@
  * the work. No database: it has none. It runs as root in the container, the one process given
  * Docker's socket, which is root on the host; nothing else in the platform may reach Docker.
  */
-import { BusClient, connectBus } from '@nebulahome/bus';
+import { BusClient, connectBus, followLogPolicy } from '@nebulahome/bus';
 import { loadConfigOrExit, notifyReady } from '@nebulahome/config';
 import { EXIT_CODES } from '@nebulahome/contracts';
 import { armShutdownTimeout, createLogger, guardProcess } from '@nebulahome/logging';
@@ -51,6 +51,9 @@ async function start(): Promise<void> {
     signal: startupAbort.signal,
   });
   const client = new BusClient({ transport: bus.transport, source: SERVICE_NAME, logger });
+
+  followLogPolicy(client, logger, { kind: 'service', id: SERVICE_NAME });
+
   const service = new SupervisorService({ config, client, logger });
   const subscriptions = serveSupervisor(client, service);
 

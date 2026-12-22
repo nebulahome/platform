@@ -82,15 +82,17 @@ In order, each once the one before is ready:
    the instance keys `NEBULA_SECRETS_KEY` and `API_TOTP_ENCRYPTION_KEY`, `API_JWT_SECRET`, the
    PostgreSQL and NATS passwords, one password per service role, and the proxy's
    self-signed certificate. A variable set in `infra/.env` wins over its file.
-3. `postgres` - on `127.0.0.1:5433`, passwords required over TCP.
-4. `init-db` - waits for PostgreSQL (asked every 0.2 s, for three minutes at most), migrates the
+3. `logger` - before everything that writes, and stopped after it: see "Where the lines go" below.
+   The database it writes to comes later, and counts as away until then.
+4. `postgres` - on `127.0.0.1:5433`, passwords required over TCP.
+5. `init-db` - waits for PostgreSQL (asked every 0.2 s, for three minutes at most), migrates the
    database and gives each service role its password. An upgrade is "build, start": the new
    migrations apply here.
-5. `nats` - on `127.0.0.1:4223`, with a password; its monitor on `8223`.
-6. `core`, `hub`, `api` (`127.0.0.1:4100`), `backup`, `supervisor`, `proxy` (`8080`, `8443`),
+6. `nats` - on `127.0.0.1:4223`, with a password; its monitor on `8223`.
+7. `core`, `hub`, `api` (`127.0.0.1:4100`), `backup`, `supervisor`, `proxy` (`8080`, `8443`),
    `packet-manager`. Each connects to the database as its own role (DATABASE.md §12); `backup`
    runs as root, for the mounts, and `supervisor` as root, the one process given Docker's socket.
-7. The packages, run by `packet-manager`. The house's MQTT broker is the hub's own: it listens on
+8. The packages, run by `packet-manager`. The house's MQTT broker is the hub's own: it listens on
    `1883` of every address of the container (`HUB_MQTT_PORT`): devices on the network connect to
    it with a username added on Brokers → MQTT, the containers an integration runs reach it as
    `nebulahome:1883` with one of their own, and the hub on loopback with its own. For now the image carries what the local folders,
@@ -103,7 +105,26 @@ machine's ports, and must not collide with the development stack.
 
 A service that exits with code 78 (bad configuration), 79 (schema mismatch) or 80 (bus version)
 is not restarted: the container stops with that code, since starting again would fail the same
-way. `docker:logs` says why.
+way. `docker:logs` says why. `logger` is the exception: a house runs without it, so it is started again.
+
+### Where the lines go
+
+Each service has an `s6-log` of its own, which keeps what it writes in `/data/logs/<service>/`: `current`
+and a few older files, at most 4 MB, each line with the time it came. `logger` follows the files, takes
+the passwords and tokens out, and writes to the database (**Settings › System › Logs**) and to the
+container's output. So `docker logs` shows what the owner chose there: errors and warnings, at first.
+
+When `logger` itself is down nothing is lost, and the files can be read:
+
+```bash
+docker exec <container> tail -f /data/logs/hub/current
+```
+
+They are read before the secrets are taken out, so only `root` and `nebula-logger` may open them.
+s6's own lines and those of the init steps go straight to the container's output.
+
+What happens to the lines when something breaks is tested against a built image, without a network:
+`apps/logger/test/container/run.sh <image>`.
 
 ### Volumes
 

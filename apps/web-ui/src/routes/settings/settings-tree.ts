@@ -128,6 +128,13 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
         permission: null,
         ownerOnly: true,
       },
+      {
+        path: '/settings/people/audit',
+        label: defineMessage('audit.title', 'Audit trail'),
+        description: defineMessage('audit.pageLine', 'Who did what in this house, and when.'),
+        icon: 'list-checks',
+        permission: 'audit:read',
+      },
     ],
   },
   {
@@ -156,6 +163,16 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
         ),
         icon: 'activity',
         permission: 'system:read',
+      },
+      {
+        path: '/settings/system/logs',
+        label: defineMessage('logs.title', 'Logs'),
+        description: defineMessage(
+          'logs.pageLine',
+          'What Nebula, the integrations and the packages wrote.',
+        ),
+        icon: 'file-text',
+        permission: 'logs:read',
       },
       {
         path: '/settings/system/backup',

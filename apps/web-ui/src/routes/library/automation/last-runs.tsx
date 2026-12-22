@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import type { AutomationRun, TraceStep } from '@nebulahome/contracts';
 import { AppIcon, cn, Collapse, Panel, StatusDot } from '@nebulahome/ui';
 
+import { StepList, type StepTone } from '@/components/step-list';
 import { translate } from '@/i18n/messages';
 import { formatDuration } from '@/lib/duration';
 import { absoluteTime, runMoment } from '@/lib/format-time';
@@ -192,16 +193,16 @@ export function triggerLine(run: AutomationRun): string {
   }
 }
 
-/** The colour of a step's mark. */
-const STEP_TONE: Readonly<Record<TraceStep['result'], string>> = {
-  ok: 'text-success',
-  true: 'text-success',
-  false: 'text-warning',
-  failed: 'text-danger',
-  timeout: 'text-warning',
-  cancelled: 'text-foreground-subtle',
-  skipped: 'text-foreground-subtle',
-  partial: 'text-warning',
+/** The tone of a step's mark. */
+const STEP_TONE: Readonly<Record<TraceStep['result'], StepTone>> = {
+  ok: 'success',
+  true: 'success',
+  false: 'warning',
+  failed: 'danger',
+  timeout: 'warning',
+  cancelled: 'neutral',
+  skipped: 'neutral',
+  partial: 'warning',
 };
 
 /**
@@ -226,27 +227,23 @@ function Trace(props: { readonly steps: readonly TraceStep[] }) {
   }
 
   return (
-    <ol className="flex flex-col gap-1.5 px-5.5 pb-3.5">
-      {steps.map((step, index) => {
-        const firstEntity = step.entities?.[0];
-        const name =
-          firstEntity === undefined
-            ? undefined
-            : (step.entities?.length ?? 0) > 1
-              ? `${house.names.entity(firstEntity.entityId) ?? firstEntity.entityId} +${String((step.entities?.length ?? 0) - 1)}`
-              : (house.names.entity(firstEntity.entityId) ?? firstEntity.entityId);
+    <div className="px-5.5 pb-3.5">
+      <StepList
+        steps={steps.map((step, index) => {
+          const firstEntity = step.entities?.[0];
+          const name =
+            firstEntity === undefined
+              ? undefined
+              : (step.entities?.length ?? 0) > 1
+                ? `${house.names.entity(firstEntity.entityId) ?? firstEntity.entityId} +${String((step.entities?.length ?? 0) - 1)}`
+                : (house.names.entity(firstEntity.entityId) ?? firstEntity.entityId);
+          const detail = step.error ?? step.detail;
 
-        return (
-          <li
-            key={`${step.path}-${String(index)}`}
-            className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2"
-          >
-            <span
-              aria-hidden="true"
-              className={cn('mt-1.5 size-1.5 rounded-full bg-current', STEP_TONE[step.result])}
-            />
-            <span className="flex min-w-0 flex-col">
-              <span className="text-caption text-foreground">
+          return {
+            key: `${step.path}-${String(index)}`,
+            tone: STEP_TONE[step.result],
+            line: (
+              <>
                 <span className="font-mono text-mono-caption text-foreground-subtle uppercase">
                   {step.kind === 'trigger'
                     ? t('automation.lastRuns.when', 'When')
@@ -264,21 +261,15 @@ function Trace(props: { readonly steps: readonly TraceStep[] }) {
                 )}
                 {name === undefined ? '' : ` · ${name}`}
                 <span className="text-foreground-subtle"> · {step.result}</span>
-              </span>
-              {step.detail === undefined && step.error === undefined ? null : (
-                <span
-                  className={cn(
-                    'text-caption break-words',
-                    step.error === undefined ? 'text-foreground-subtle' : 'text-danger',
-                  )}
-                >
-                  {step.error ?? step.detail}
-                </span>
-              )}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
+              </>
+            ),
+            detail:
+              detail === undefined
+                ? undefined
+                : { text: detail, isFailure: step.error !== undefined },
+          };
+        })}
+      />
+    </div>
   );
 }

@@ -5,9 +5,10 @@
  * gone, and the aliases reading one of them, which hold it back. One that runs containers takes them
  * with it, and what they kept - a Zigbee network's pairings - only when the owner says so.
  *
- * Only for a vendor the platform installed, and only for who may install: a copy under
+ * Those only for a vendor the platform installed, and only for who may install: a copy under
  * development - read from the hub's development folder - has nothing to update or take away
- * here, and its hero says "In development" instead.
+ * here, and its hero says "In development" instead. Its log, and recording every step of it, are
+ * there for who may read the log.
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,6 +29,7 @@ import { useSession } from '@/auth/session-store';
 import { toMessage } from '@/lib/error-message';
 import { useIntegrationRemove, useVendorUpdate } from '@/library/use-integration-install';
 import { RemovalBody, useRemovalPreview } from '@/routes/library/device-removal';
+import { useRecording } from '@/routes/settings/logs/recording';
 
 /** What the menu needs. */
 export type VendorInstallMenuProps = {
@@ -41,7 +43,7 @@ export type VendorInstallMenuProps = {
  * Renders the ⋮ and the confirmation removing opens.
  *
  * @param props - See {@link VendorInstallMenuProps}.
- * @returns The menu, or nothing for who may not install and for a vendor built in.
+ * @returns The menu, or nothing for who may do none of it.
  */
 export function VendorInstallMenu(props: VendorInstallMenuProps) {
   const { t } = useTranslation();
@@ -49,6 +51,9 @@ export function VendorInstallMenu(props: VendorInstallMenuProps) {
   const { vendor, deviceIds } = props;
   const deviceCount = deviceIds.length;
   const canInstall = useSession((state) => state.can('integration:install'));
+  const canReadLog = useSession((state) => state.can('logs:read'));
+  const canRecord = useSession((state) => state.can('settings:write'));
+  const recording = useRecording();
   const navigate = useNavigate();
   const [isConfirming, setConfirming] = useState(false);
   const [isDataRemoved, setDataRemoved] = useState(false);
@@ -64,15 +69,47 @@ export function VendorInstallMenu(props: VendorInstallMenuProps) {
     void navigate('/integrations');
   });
 
-  if (!canInstall || vendor.origin === 'development') {
-    return null;
-  }
-
   const update = vendor.update;
   const accounts = vendor.accounts.length;
   const containers = vendor.containers.length;
+  const isInstalled = canInstall && vendor.origin !== 'development';
   const items: MenuItem[] = [
-    ...(update?.hasUpdate === true && update.latestVersion !== null
+    ...(canReadLog
+      ? [
+          {
+            label: t('logs.see', 'See the log'),
+            icon: 'file-text' as const,
+            /** Opens the log on this integration alone. */
+            onSelect: () => {
+              void navigate(`/settings/system/logs?view=lines&source=integration:${vendor.id}`);
+            },
+          },
+        ]
+      : []),
+    ...(canReadLog && canRecord
+      ? [
+          {
+            label: t('logs.recording.menu', 'Record every step for 30 min'),
+            icon: 'circle-dot' as const,
+            disabled: recording.start.isPending,
+            /** Starts it, and opens the log where its lines come in. */
+            onSelect: () => {
+              recording.start.mutate(
+                { kind: 'integration', id: vendor.id },
+                {
+                  /** Shows its lines as they come. */
+                  onSuccess: () => {
+                    void navigate(
+                      `/settings/system/logs?view=live&source=integration:${vendor.id}`,
+                    );
+                  },
+                },
+              );
+            },
+          },
+        ]
+      : []),
+    ...(isInstalled && update?.hasUpdate === true && update.latestVersion !== null
       ? [
           {
             label: t(
@@ -92,7 +129,7 @@ export function VendorInstallMenu(props: VendorInstallMenuProps) {
           },
         ]
       : []),
-    ...(update?.hasNewBuild === true
+    ...(isInstalled && update?.hasNewBuild === true
       ? [
           {
             label: t('library.vendorInstallActions.reinstall', 'Reinstall'),
@@ -109,18 +146,26 @@ export function VendorInstallMenu(props: VendorInstallMenuProps) {
           },
         ]
       : []),
-    {
-      label: t('common.remove', 'Remove'),
-      icon: 'trash-2',
-      tone: 'danger',
-      /** Asks first: removing takes the devices with it. */
-      onSelect: () => {
-        remove.reset();
-        setDataRemoved(false);
-        setConfirming(true);
-      },
-    },
+    ...(isInstalled
+      ? [
+          {
+            label: t('common.remove', 'Remove'),
+            icon: 'trash-2' as const,
+            tone: 'danger' as const,
+            /** Asks first: removing takes the devices with it. */
+            onSelect: () => {
+              remove.reset();
+              setDataRemoved(false);
+              setConfirming(true);
+            },
+          },
+        ]
+      : []),
   ];
+
+  if (items.length === 0) {
+    return null;
+  }
 
   return (
     <>

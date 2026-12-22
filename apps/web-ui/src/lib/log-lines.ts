@@ -14,6 +14,11 @@
  *   viewer draws with the theme's own tones, never inserted as markup; every other escape
  *   sequence is removed.
  */
+import {
+  logLevelInLine,
+  logLevelOfWord,
+  type LogLevel as ContractLevel,
+} from '@nebulahome/contracts';
 
 /** How grave a line is, as far as it says. */
 export type LogLevel = 'error' | 'warning' | 'info' | 'debug';
@@ -68,27 +73,15 @@ const TONES: Readonly<Record<number, LogTone>> = {
   96: 'accent',
 };
 
-/** A level's word, in the spellings programs use. */
-const LEVEL_WORDS: Readonly<Record<string, LogLevel>> = {
+/** The four levels the viewer tells apart, for each there is. */
+const SHOWN_LEVELS: Readonly<Record<ContractLevel, LogLevel>> = {
   fatal: 'error',
-  panic: 'error',
-  crit: 'error',
-  critical: 'error',
-  err: 'error',
   error: 'error',
   warn: 'warning',
-  warning: 'warning',
-  notice: 'info',
   info: 'info',
-  information: 'info',
   debug: 'debug',
   trace: 'debug',
-  verbose: 'debug',
 };
-
-/** A level word near the start of a line: `[WARN]`, `] info:`, `ERROR `, `level=debug`. */
-const LEVEL_NEAR_START =
-  /(?:^|[\s[\]|:(])(?:level=)?(fatal|panic|crit(?:ical)?|err(?:or)?|warn(?:ing)?|notice|info(?:rmation)?|debug|trace|verbose)(?=$|[\s\]:|,)])/iu;
 
 /**
  * A level, from pino's number.
@@ -115,7 +108,9 @@ function levelOfNumber(value: number): LogLevel {
  * @returns The level, or null for a word that is none.
  */
 function levelOfWord(word: string): LogLevel | null {
-  return LEVEL_WORDS[word.toLowerCase()] ?? null;
+  const level = logLevelOfWord(word);
+
+  return level === null ? null : SHOWN_LEVELS[level];
 }
 
 /**
@@ -228,10 +223,10 @@ export function readLine(text: string): ReadLine {
     return { level, message, segments: [{ text: message, tone: null, isBold: false }], json };
   }
 
-  const near = LEVEL_NEAR_START.exec(plain.slice(0, 64));
+  const level = logLevelInLine(plain);
 
   return {
-    level: near?.[1] === undefined ? null : levelOfWord(near[1]),
+    level: level === null ? null : SHOWN_LEVELS[level],
     message: plain,
     segments: segmentsOf(text),
     json: null,

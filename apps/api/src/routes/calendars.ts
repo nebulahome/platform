@@ -12,6 +12,7 @@
 import { z } from 'zod';
 
 import {
+  type AuditAction,
   CALENDAR_ICS_MAXIMUM_BYTES,
   calendarCreateSchema,
   calendarEditorsSchema,
@@ -100,7 +101,7 @@ export function coreLinkOf(context: ApiContext, traceId: string): CoreLink {
 export async function settleCalendarWrite(
   context: ApiContext,
   route: AuditRoute,
-  action: string,
+  action: AuditAction,
   resourceId: string,
   details: Record<string, unknown> = {},
 ): Promise<void> {

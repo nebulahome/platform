@@ -42,6 +42,14 @@ chown nebula-api:nebula-api "$data/cache/transfers/in"
 # The firewall's (HANDOFF_FIREWALL.md §7): root holds `firewall/`, so nobody else can rename what is
 # in it; the location data in it is the api's to write and everybody's to read, since `netwatch`
 # turns it into the kernel's rules. `netwatch/` keeps the rules last applied, root's alone.
+# What the services write, before the secrets are taken out of it: `nebula`, which runs the
+# integrations and the packages, may not read it.
+for folder in "$data/logs" "$data/logs-state"; do
+  mkdir -p "$folder"
+  chown nebula-logger:nebula-logger "$folder"
+  chmod 0750 "$folder"
+done
+
 mkdir -p "$data/firewall/geoip" "$data/netwatch"
 chown root:root "$data/firewall" "$data/netwatch"
 chmod 0755 "$data/firewall"
@@ -53,12 +61,13 @@ chmod 0755 "$data/firewall/geoip"
 # starts with an empty one; a folder for root, one for `nebula` and one for `nebula-api`, as none
 # can write into what another made.
 for folder in /var/cache/nebula-node /var/cache/nebula-node/root /var/cache/nebula-node/nebula \
-  /var/cache/nebula-node/api; do
+  /var/cache/nebula-node/api /var/cache/nebula-node/logger; do
   mkdir -p "$folder"
 done
 
 chown nebula:nebula /var/cache/nebula-node/nebula
 chown nebula-api:nebula-api /var/cache/nebula-node/api
+chown nebula-logger:nebula-logger /var/cache/nebula-node/logger
 
 # Where each service says that it serves (nebula-env): of several users, so writable by all, and
 # sticky, so none removes another's.

@@ -8,6 +8,9 @@
 # and INFRA_IF are taken, each checked against a strict pattern, and a file that fails leaves the
 # border router waiting, with the reason in the log, instead of starting it on a value nobody
 # checked.
+
+# Both outputs go to the service's own files, which `logger` reads (s6-rc.d/logger).
+exec 2>&1
 set -eu
 
 conf="${NEBULA_DATA_DIR:-/data}/hub/thread/otbr.conf"

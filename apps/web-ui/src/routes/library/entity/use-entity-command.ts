@@ -20,7 +20,7 @@ import type { CapabilityName, JsonObject } from '@nebulahome/contracts';
 import { toast } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
-import { toMessage } from '@/lib/error-message';
+import { toMessage, whyFailed } from '@/lib/error-message';
 import { commandEntity, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { useLive } from '@/live/live-store';
 
@@ -103,7 +103,7 @@ export function useEntityCommand(entityId: string): EntityCommander {
         setProblem(toMessage(error));
         toast.error({
           title: translate('entity.command.failed', 'The command didn’t go through'),
-          message: toMessage(error),
+          ...whyFailed(error),
         });
       })
       .finally(() => {

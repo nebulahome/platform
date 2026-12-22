@@ -216,7 +216,12 @@ export function registerRoleRoutes(environment: RouteEnvironment, context: ApiCo
         resourceId: role.id,
         result: 'success',
         ...auditOrigin(route),
-        details: { key: role.key, movedTo: route.query.moveTo ?? null, people: role.userCount },
+        details: {
+          key: role.key,
+          name: role.name,
+          movedTo: route.query.moveTo ?? null,
+          people: role.userCount,
+        },
       });
     },
   );

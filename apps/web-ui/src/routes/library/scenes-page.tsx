@@ -34,7 +34,7 @@ import {
 import { useSession } from '@/auth/session-store';
 import { NO_AREA } from '@/lib/area-tree';
 import { DOCS_LINKS } from '@/lib/docs-links';
-import { toMessage } from '@/lib/error-message';
+import { toMessage, whyFailed } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import { useListState } from '@/lib/use-list-state';
 import { usePaging } from '@/lib/use-paging';
@@ -242,7 +242,7 @@ export function ScenesPage() {
     onError: (error: unknown) => {
       toast.error({
         title: t('library.sceneDialog.notRemoved', 'The scene was not removed'),
-        message: toMessage(error),
+        ...whyFailed(error),
       });
     },
 

@@ -44,6 +44,9 @@ export type ChoiceChipsProps = {
   /** Whether a chosen chip shows a tick, as the board's rooms do. */
   readonly hasCheck?: boolean;
 
+  /** Whether the chips only show what is on, for somebody who may not change it. */
+  readonly isDisabled?: boolean;
+
   /** Whether one chip at most is on: an event's model. */
   readonly isSingle?: boolean;
 
@@ -66,6 +69,7 @@ export function ChoiceChips(props: ChoiceChipsProps) {
     className,
     hasCheck = false,
     isSingle = false,
+    isDisabled = false,
     tone = 'neutral',
   } = props;
   const isExclude = tone === 'exclude';
@@ -80,7 +84,8 @@ export function ChoiceChips(props: ChoiceChipsProps) {
             key={option.value}
             title={option.title}
             className={cn(
-              'press flex h-control-sm cursor-pointer items-center rounded-chip border px-3 text-ui',
+              'flex h-control-sm items-center rounded-chip border px-3 text-ui',
+              isDisabled ? 'cursor-default opacity-60' : 'press cursor-pointer',
               option.leading !== undefined && 'gap-1.75 pl-1.25',
               isChosen
                 ? isExclude
@@ -92,6 +97,7 @@ export function ChoiceChips(props: ChoiceChipsProps) {
           >
             <input
               type="checkbox"
+              disabled={isDisabled}
               checked={isChosen}
               className="sr-only"
               onChange={() => {

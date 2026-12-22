@@ -49,7 +49,7 @@ import {
 import { useSession } from '@/auth/session-store';
 import { text } from '@/i18n/messages';
 import { DOCS_LINKS } from '@/lib/docs-links';
-import { toMessage } from '@/lib/error-message';
+import { toMessage, whyFailed } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import { useListState } from '@/lib/use-list-state';
 import { usePaging } from '@/lib/use-paging';
@@ -298,7 +298,7 @@ export function AutomationsPage() {
     onError: (error) => {
       toast.error({
         title: t('library.automations.notChanged', 'The automation was not changed'),
-        message: toMessage(error),
+        ...whyFailed(error),
       });
     },
 
@@ -365,7 +365,7 @@ export function AutomationsPage() {
     onError: (error) => {
       toast.error({
         title: t('library.automations.notRemoved', 'The automation was not removed'),
-        message: toMessage(error),
+        ...whyFailed(error),
       });
     },
 
@@ -444,7 +444,7 @@ export function AutomationsPage() {
     } catch (error: unknown) {
       toast.error({
         title: t('automationList.notDuplicated', 'Could not duplicate automation'),
-        message: toMessage(error),
+        ...whyFailed(error),
       });
     }
   };

@@ -10,6 +10,7 @@ import { Checkbox } from './checkbox.js';
 import { FilterChips } from './filter-chips.js';
 import { HealthCard, HealthStrip } from './health-strip.js';
 import { HoldButton } from './hold-button.js';
+import { ListRow } from './list-row.js';
 import { OverflowMenu } from './overflow-menu.js';
 import { pageSlots, TableFooter } from './pagination.js';
 import { TabPanel, Tabs } from './tabs.js';
@@ -188,5 +189,32 @@ describe('filters', () => {
 
     const box = screen.getByRole<HTMLInputElement>('checkbox', { name: /Status/u });
     expect(box.indeterminate).toBe(true);
+  });
+});
+
+describe('a row that opens in place', () => {
+  it('is a button that says whether it is open, over its detail', () => {
+    const onToggle = vi.fn();
+    const row = (isOpen: boolean) => (
+      <ListRow title="Socket did not open" isOpen={isOpen} onToggle={onToggle}>
+        <p>Nothing answered in time</p>
+      </ListRow>
+    );
+    const { rerender } = render(row(false));
+    const button = screen.getByRole('button', { name: /Socket did not open/u });
+
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(button);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    rerender(row(true));
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('Nothing answered in time')).toBeDefined();
+  });
+
+  it('leaves a row that opens nothing as it was', () => {
+    render(<ListRow title="Kitchen" />);
+
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });

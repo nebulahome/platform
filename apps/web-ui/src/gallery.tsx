@@ -115,6 +115,7 @@ import { BrokerGallery } from '@/gallery-brokers';
 import { FirewallSample, FirewallTilesSample } from '@/gallery-firewall';
 import { FloatingSample } from '@/gallery-floating';
 import { IntegrationCardsGallery } from '@/gallery-integration-cards';
+import { AuditGallery, LogSettingsGallery, LogsGallery } from '@/gallery-logs';
 import * as PickerKit from '@/gallery-picker-kit';
 import {
   TagFieldSamples,
@@ -1999,6 +2000,27 @@ function Gallery() {
           note="System › Firewall over samples: the page with a country rule, nothing from the internet, and a server in bridge mode that does not measure sizes; the location data of its settings under it."
         >
           <FirewallSample />
+        </Section>
+
+        <Section
+          title="Logs"
+          note="The real page over a cache holding its answers: what went wrong with a problem open, every line, and a quiet house where a source is being recorded."
+        >
+          <LogsGallery />
+        </Section>
+
+        <Section
+          title="Log settings"
+          note="The real page: how much is written, and what goes out to docker logs, with made-up lines that follow the choices."
+        >
+          <LogSettingsGallery />
+        </Section>
+
+        <Section
+          title="Audit trail"
+          note="The real page over a cache holding its answers: what people did, what Nebula did on its own, a sign-in that failed and something refused. A row opens in place."
+        >
+          <AuditGallery />
         </Section>
 
         <Section

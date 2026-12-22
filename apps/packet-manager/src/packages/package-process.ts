@@ -13,6 +13,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 
 import type { PlatformLogger } from '@nebulahome/logging';
 
+import type { LineRelay } from '../domain/line-relay.js';
 import { LogRing } from '../domain/log-ring.js';
 import { RestartPolicy } from '../domain/restart-policy.js';
 
@@ -51,12 +52,15 @@ export type ProcessOptions = {
   readonly onState: (state: ProcessState) => void;
   readonly policy?: RestartPolicy;
   readonly spawn?: typeof spawn;
+
+  /** Takes every line it writes, beside its Log tab. */
+  readonly relay?: LineRelay | undefined;
 };
 
 /** One package's process. */
 export class PackageProcess {
   /** What it wrote. */
-  public readonly logs = new LogRing();
+  public readonly logs: LogRing;
 
   readonly #spec: ProcessSpec;
   readonly #options: ProcessOptions;
@@ -77,6 +81,7 @@ export class PackageProcess {
     this.#spec = spec;
     this.#options = options;
     this.#policy = options.policy ?? new RestartPolicy();
+    this.logs = new LogRing(undefined, options.relay);
   }
 
   /**

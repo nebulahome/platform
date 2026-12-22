@@ -28,6 +28,7 @@ import type { AuditLog } from './audit.js';
 import { rehomeBrokerDevices } from './brokers.js';
 import type { DevicesContext } from './devices.js';
 import { adoptDiscovered, listDiscovered } from './discovery.js';
+import { levelOfSilence } from './integrations.js';
 import { offerTwins } from './links.js';
 
 /** How often the list is read without being told it changed. */
@@ -222,11 +223,17 @@ export class AutoAdoption {
       rehomed = await rehome(context);
       this.#failures.delete(REHOME_FAILURE);
     } catch (error: unknown) {
-      const reason = error instanceof Error ? error.message : String(error);
+      const level = levelOfSilence(error);
+      // With its level: said as an ordinary line while the hub starts, it is said again as a
+      // problem when the hub still does not answer.
+      const reason = `${level}: ${error instanceof Error ? error.message : String(error)}`;
 
       if (this.#failures.get(REHOME_FAILURE) !== reason) {
         this.#failures.set(REHOME_FAILURE, reason);
-        context.logger.warn({ err: error }, 'Could not hand Matter devices to their integrations');
+        context.logger[level](
+          { err: error },
+          'Could not hand Matter devices to their integrations',
+        );
       }
 
       return;

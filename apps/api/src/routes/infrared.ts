@@ -32,6 +32,7 @@ import {
 import { requirePermission } from '../auth/permissions.js';
 import type { ApiContext } from '../context.js';
 import { defineRoute, type RouteEnvironment } from '../http/route.js';
+import { readAuditName } from '../services/audit-trail.js';
 import { auditOrigin } from '../services/audit.js';
 import {
   cancelInfraredLearn,
@@ -275,7 +276,21 @@ function registerButtonRoutes(environment: RouteEnvironment, context: ApiContext
     async (route) => {
       requirePermission(route.identity, 'device:write');
 
-      return saveInfraredButton(forRequest(context, route.request.traceId), route.body);
+      const button = await saveInfraredButton(
+        forRequest(context, route.request.traceId),
+        route.body,
+      );
+
+      await context.audit.record({
+        action: 'infrared.button.save',
+        resourceType: 'infrared',
+        resourceId: button.id,
+        result: 'success',
+        ...auditOrigin(route),
+        details: { name: button.name },
+      });
+
+      return button;
     },
   );
 
@@ -328,6 +343,8 @@ function registerButtonRoutes(environment: RouteEnvironment, context: ApiContext
     async (route): Promise<void> => {
       requirePermission(route.identity, 'device:delete');
 
+      const name = await readAuditName(context.db, 'infrared', route.params.id);
+
       await removeInfraredButton(forRequest(context, route.request.traceId), route.params.id);
       await context.audit.record({
         action: 'infrared.button.remove',
@@ -335,7 +352,7 @@ function registerButtonRoutes(environment: RouteEnvironment, context: ApiContext
         resourceId: route.params.id,
         result: 'success',
         ...auditOrigin(route),
-        details: {},
+        details: { name },
       });
     },
   );

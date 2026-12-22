@@ -221,7 +221,7 @@ export class VendorContainersService {
           return declaredContainers(vendor, await this.#options.settings(vendor.manifest.id));
         } catch (error: unknown) {
           this.#options.logger.error(
-            { err: error, vendor: vendor.manifest.id },
+            { err: error, vendorId: vendor.manifest.id },
             'The containers this vendor needs cannot be made with its settings',
           );
 

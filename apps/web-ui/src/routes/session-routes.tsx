@@ -30,6 +30,7 @@ import { SetupSteps } from '@nebulahome/ui';
 
 import { useSession, type SessionStatus } from '@/auth/session-store';
 import { defineMessage, text, type Message } from '@/i18n/messages';
+import { setPathOpener } from '@/lib/open-path';
 import { AuthLayout } from '@/routes/auth-layout';
 import { ChangePasswordFooter, ChangePasswordForm } from '@/routes/change-password';
 import {
@@ -243,6 +244,17 @@ const SsoAccessPage = lazy(async () =>
     default: module.SsoAccessPage,
   })),
 );
+const LogsPage = lazy(async () =>
+  import('@/routes/settings/logs/logs-page').then((module) => ({ default: module.LogsPage })),
+);
+const LogSettingsPage = lazy(async () =>
+  import('@/routes/settings/logs/log-settings-page').then((module) => ({
+    default: module.LogSettingsPage,
+  })),
+);
+const AuditPage = lazy(async () =>
+  import('@/routes/settings/audit/audit-page').then((module) => ({ default: module.AuditPage })),
+);
 const SsoActivityPage = lazy(async () =>
   import('@/routes/settings/sso/sso-activity-page').then((module) => ({
     default: module.SsoActivityPage,
@@ -411,6 +423,13 @@ function useAddressFollowsSession(
 ): void {
   const navigate = useNavigate();
   const location = useLocation();
+
+  // What is drawn outside the router - a toast - opens a page through it all the same.
+  useEffect(() => {
+    setPathOpener((path) => {
+      void navigate(path);
+    });
+  }, [navigate]);
 
   useEffect(() => {
     if (status === 'starting') {
@@ -863,6 +882,14 @@ export function SessionRoutes() {
             }
           />
           <Route
+            path="people/audit"
+            element={
+              <RequiresPermission permission="audit:read" section={t('audit.title', 'Audit trail')}>
+                <AuditPage />
+              </RequiresPermission>
+            }
+          />
+          <Route
             path="people/sso"
             element={
               <RequiresOwner section={t('settings.sso.label', 'Single sign-on')}>
@@ -918,6 +945,25 @@ export function SessionRoutes() {
                 section={t('settings.sections.monitor', 'Monitor')}
               >
                 <SystemMonitor />
+              </RequiresPermission>
+            }
+          />
+          <Route
+            path="system/logs"
+            element={
+              <RequiresPermission permission="logs:read" section={t('logs.title', 'Logs')}>
+                <LogsPage />
+              </RequiresPermission>
+            }
+          />
+          <Route
+            path="system/logs/settings"
+            element={
+              <RequiresPermission
+                permission="settings:read"
+                section={t('logs.settings.title', 'Log settings')}
+              >
+                <LogSettingsPage />
               </RequiresPermission>
             }
           />

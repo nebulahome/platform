@@ -12,8 +12,9 @@ import { pino, type DestinationStream, type Logger, type LoggerOptions } from 'p
 
 import type { LogLevel } from '@nebulahome/contracts';
 
-import { formatLogContext, formatLogLine, type RenderableLogRecord } from './format.js';
+import { formatLogRecord, type RenderableLogRecord } from './format.js';
 import { REDACTED_PATHS, REDACTION_PLACEHOLDER } from './redaction.js';
+import { currentTraceId } from './trace.js';
 
 /**
  * Renders the severity of a record as its name.
@@ -27,6 +28,24 @@ import { REDACTED_PATHS, REDACTION_PLACEHOLDER } from './redaction.js';
 function formatLevelAsName(label: string): { level: string } {
   return { level: label };
 }
+
+/**
+ * The trace id of the work a line is written in, for the line to carry.
+ *
+ * @param line - What the line carries.
+ * @param level - How grave it is.
+ * @param logger - The logger that writes it.
+ * @returns The field; none outside `runWithTrace`. A line that names a trace itself keeps its own,
+ * and so does a logger bound to one: a failure is of the request that failed, wherever it is told.
+ */
+function traceOfTheWork(line: object, level: number, logger: object): { traceId?: string } {
+  const traceId = BOUND in logger ? undefined : currentTraceId();
+
+  return traceId === undefined ? {} : { traceId };
+}
+
+/** Marks a logger bound to one trace; the loggers made from it inherit the mark. */
+const BOUND = Symbol('bound to a trace');
 
 /** A configured platform logger. */
 export type PlatformLogger = Logger;
@@ -89,9 +108,7 @@ function createRenderingStream(output: NodeJS.WritableStream): DestinationStream
 
         try {
           const record = JSON.parse(line) as RenderableLogRecord & Record<string, unknown>;
-          const context = formatLogContext(record);
-
-          output.write(`${formatLogLine(record)}${context === '' ? '' : ` ${context}`}\n`);
+          output.write(`${formatLogRecord(record)}\n`);
         } catch {
           // Not JSON, so something wrote to this stream that did not come from pino. Passing it
           // through unchanged is better than swallowing it: whatever it is, it is still output
@@ -109,8 +126,8 @@ function createRenderingStream(output: NodeJS.WritableStream): DestinationStream
  * Builds the root logger for a service.
  *
  * The returned logger already carries `service`, `version` and, for a package, `packageId`.
- * `traceId` is not set here because it belongs to one unit of work rather than to the process -
- * attach it per request with {@link withTraceId}.
+ * `traceId` belongs to one unit of work rather than to the process: every line written inside
+ * `runWithTrace` carries it, whichever logger writes the line.
  *
  * @param options - Service identity, severity threshold and output format.
  * @param destination - Where records are written. Defaults to stdout; tests pass a stream.
@@ -131,6 +148,7 @@ export function createLogger(
     base,
     formatters: { level: formatLevelAsName },
     timestamp: pino.stdTimeFunctions.isoTime,
+    mixin: traceOfTheWork,
 
     redact: { paths: [...REDACTED_PATHS], censor: REDACTION_PLACEHOLDER },
   };
@@ -157,5 +175,5 @@ export function createLogger(
  * @returns A child logger that stamps `traceId` on every record it emits.
  */
 export function withTraceId(logger: PlatformLogger, traceId: string): PlatformLogger {
-  return logger.child({ traceId });
+  return Object.assign(logger.child({ traceId }), { [BOUND]: true });
 }

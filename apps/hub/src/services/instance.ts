@@ -13,19 +13,20 @@
 import type { BusClient, BusSubscription } from '@nebulahome/bus';
 import {
   ADAPTER_COMMAND_METHOD,
+  type AdapterAck,
+  type AdapterCommand,
+  adapterCommandSchema,
   AdapterError,
   BLUETOOTH_COMMAND_TIMEOUT_MS,
   BLUETOOTH_TRANSPORT,
-  adapterCommandSchema,
   busSubjects,
+  commandNameOf,
   ConflictError,
   DeviceUnavailableError,
-  NotFoundError,
-  resyncRequestSchema,
-  type AdapterAck,
-  type AdapterCommand,
   type JsonObject,
+  NotFoundError,
   type ResyncReply,
+  resyncRequestSchema,
   type StateReport,
 } from '@nebulahome/contracts';
 import type { PlatformLogger } from '@nebulahome/logging';
@@ -167,6 +168,13 @@ export function startInstanceServices(options: InstanceServicesOptions): BusSubs
           capability: command.capability,
           command: command.command,
         };
+
+        // Its name alone: what a lock or a text is sent can be a code.
+        options.logger.debug(
+          { ...target, command: commandNameOf(command.command) },
+          'A command for the device',
+        );
+
         const context = options.book.contextFor(binding, options.options);
         const deadline = {
           signal: AbortSignal.timeout(options.commandTimeoutMs),
@@ -193,7 +201,7 @@ export function startInstanceServices(options: InstanceServicesOptions): BusSubs
           } catch (error: unknown) {
             // The device did what it was asked: a driver misreading the answer does not undo that.
             options.logger.warn(
-              { err: error, instanceId: options.instanceId, entityId: command.entityId },
+              { err: error, entityId: command.entityId },
               'An integration could not read what its device answered; the command goes on',
             );
           }
@@ -203,6 +211,8 @@ export function startInstanceServices(options: InstanceServicesOptions): BusSubs
           publishReports(options.client, options.book.record(reports));
           request = options.integration.continueCommand?.(target, step, context) ?? null;
         }
+
+        options.logger.debug({ entityId: command.entityId }, 'The device took the command');
 
         return { acceptedAt: new Date() };
       },

@@ -19,6 +19,7 @@ import { requirePermission } from '../auth/permissions.js';
 import type { ApiContext } from '../context.js';
 import { collectionSchema } from '../http/collection.js';
 import { defineRoute, type RouteEnvironment } from '../http/route.js';
+import { askedChanges, readAuditName } from '../services/audit-trail.js';
 import { auditOrigin } from '../services/audit.js';
 import { createTag, deleteTag, listTags, updateTag } from '../services/tags.js';
 
@@ -114,6 +115,7 @@ export function registerTagRoutes(environment: RouteEnvironment, context: ApiCon
     async (route): Promise<TagView> => {
       requirePermission(route.identity, 'tag:write');
 
+      const nameBefore = await readAuditName(context.db, 'tag', route.params.tagId);
       const tag = await updateTag(context.db, context.icons, route.params.tagId, route.body);
 
       await context.audit.record({
@@ -122,7 +124,7 @@ export function registerTagRoutes(environment: RouteEnvironment, context: ApiCon
         resourceId: tag.id,
         result: 'success',
         ...auditOrigin(route),
-        details: { changed: Object.keys(route.body) },
+        details: { changes: askedChanges(route.body, nameBefore) },
       });
 
       return tag;
@@ -149,6 +151,8 @@ export function registerTagRoutes(environment: RouteEnvironment, context: ApiCon
     async (route): Promise<void> => {
       requirePermission(route.identity, 'tag:write');
 
+      const name = await readAuditName(context.db, 'tag', route.params.tagId);
+
       await deleteTag(context.db, route.params.tagId);
 
       await context.audit.record({
@@ -157,7 +161,7 @@ export function registerTagRoutes(environment: RouteEnvironment, context: ApiCon
         resourceId: route.params.tagId,
         result: 'success',
         ...auditOrigin(route),
-        details: {},
+        details: { name },
       });
     },
   );

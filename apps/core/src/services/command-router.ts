@@ -9,11 +9,12 @@
 import type { BusSubscription, MessageContext } from '@nebulahome/bus';
 import {
   BUS_PATTERNS,
+  type CapabilityCommandRequest,
   capabilityCommandRequestSchema,
+  type CommandAck,
+  commandNameOf,
   parseCommandSubject,
   ValidationError,
-  type CapabilityCommandRequest,
-  type CommandAck,
 } from '@nebulahome/contracts';
 
 import {
@@ -81,6 +82,16 @@ export function startCommandRouter(options: CommandRouterOptions): BusSubscripti
           details: { subject: context.subject },
         });
       }
+
+      context.logger.debug(
+        {
+          entityId: target.entityId,
+          capability: target.capability,
+          // Its name alone: what a lock or a text is sent can be a code.
+          command: commandNameOf(request.command),
+        },
+        'A command for an entity',
+      );
 
       return dispatcher.dispatch({
         entityId: target.entityId,

@@ -126,14 +126,26 @@ export const GEOIP_DIRECTORY = 'geoip';
 export const NETWATCH_DIRECTORY = 'netwatch';
 
 /**
+ * What the services write, one folder of rotated files each, before `logger` takes the secrets out:
+ * readable by `nebula-logger` alone, and never in a backup.
+ */
+export const LOGS_DIRECTORY = 'logs';
+
+/** How far `logger` has got in those files, for each place it hands the lines to. */
+export const LOGS_STATE_DIRECTORY = 'logs-state';
+
+/**
  * What a backup of the data directory leaves out: its own output, which would otherwise contain
- * every earlier backup; the cache, which is fetched again; and the keys, which belong in a backup
- * only when it is encrypted, since next to a database dump they open everything sealed in it.
+ * every earlier backup; the cache, which is fetched again; the keys, which belong in a backup
+ * only when it is encrypted, since next to a database dump they open everything sealed in it; and
+ * the services' lines, which may hold secrets and are in the database once they do not.
  */
 export const BACKUP_EXCLUDES: readonly string[] = [
   BACKUPS_DIRECTORY,
   CACHE_DIRECTORY,
   SECRETS_DIRECTORY,
+  LOGS_DIRECTORY,
+  LOGS_STATE_DIRECTORY,
 ];
 
 /**
@@ -200,6 +212,12 @@ export type DataLayout = {
 
   /** The rules `netwatch` last applied. */
   readonly netwatch: string;
+
+  /** What the services write, one folder each. */
+  readonly logs: string;
+
+  /** How far `logger` has got in them. */
+  readonly logsState: string;
 };
 
 /**
@@ -233,5 +251,7 @@ export function resolveDataLayout(config: {
     backups: path.join(root, BACKUPS_DIRECTORY),
     geoip: path.join(root, FIREWALL_DIRECTORY, GEOIP_DIRECTORY),
     netwatch: path.join(root, NETWATCH_DIRECTORY),
+    logs: path.join(root, LOGS_DIRECTORY),
+    logsState: path.join(root, LOGS_STATE_DIRECTORY),
   };
 }

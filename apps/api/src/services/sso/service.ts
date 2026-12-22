@@ -59,6 +59,7 @@ import { hashPassword } from '../../auth/password.js';
 import type { ApiContext } from '../../context.js';
 /* eslint-disable-next-line no-restricted-imports -- Node ESM runtime and unit vitest do not resolve @/ in apps/api */
 import { decodeCursor, encodeCursor } from '../../http/pagination.js';
+import { sanitizeAuditDetails } from '../audit.js';
 import {
   deactivateUserInTx,
   finalizeDeactivation,
@@ -106,29 +107,6 @@ const storedLastSyncResultSchema = z.object({
   reverifyCount: z.int().min(0).optional(),
   error: z.string().nullable().optional(),
 });
-
-/** Sensitive audit-detail keys stripped defensively before returning entries to the UI. */
-const SENSITIVE_DETAIL_KEYS = new Set([
-  'password',
-  'confirmpassword',
-  'newpassword',
-  'onetimepassword',
-  'onetimepasswords',
-  'secret',
-  'clientsecret',
-  'bindpassword',
-  'refreshtoken',
-  'providerrefreshtoken',
-  'directorypasswordhash',
-  'passwordhash',
-  'accesstoken',
-  'idtoken',
-  'token',
-  'code',
-  'state',
-  'nonce',
-  'codeverifier',
-]);
 
 /** Non-`sso.*` audit actions included in the SSO activity feed. */
 const EXTRA_ACTIVITY_ACTIONS = [
@@ -2381,30 +2359,6 @@ export async function linkExistingUserToSso(
   });
 
   return { userId: txOutcome.userId, identityId: txOutcome.identityId };
-}
-
-/**
- * Scrubs any potentially sensitive keys from an audit details object before serving it to clients.
- *
- * @param raw - Raw `system.audit_log.details` value.
- * @returns Shallow sanitized record safe for API output.
- */
-function sanitizeAuditDetails(raw: unknown): Record<string, unknown> {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    return {};
-  }
-
-  const output: Record<string, unknown> = {};
-
-  for (const [key, value] of Object.entries(raw)) {
-    if (SENSITIVE_DETAIL_KEYS.has(key.toLowerCase())) {
-      continue;
-    }
-
-    output[key] = value;
-  }
-
-  return output;
 }
 
 /**

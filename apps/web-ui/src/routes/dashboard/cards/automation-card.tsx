@@ -17,7 +17,7 @@ import { kindName } from '@/dashboard/card-options';
 import { NO_AUTOMATION } from '@/dashboard/new-cards';
 import { text, translate } from '@/i18n/messages';
 import { SUN_EVENTS } from '@/lib/block-summary';
-import { toMessage } from '@/lib/error-message';
+import { whyFailed } from '@/lib/error-message';
 import { runMoment } from '@/lib/format-time';
 import { clockText, startOfDay } from '@/lib/format-time';
 import { LIBRARY_QUERY_KEYS, triggerAutomation, updateAutomation } from '@/library/api';
@@ -148,7 +148,7 @@ export function AutomationCard(props: AutomationCardProps) {
         title: t('dashboard.cards.automationCard.couldNotSwitch', 'Could not switch {{name}}', {
           name: title,
         }),
-        message: toMessage(error),
+        ...whyFailed(error),
       });
     },
   });
@@ -178,7 +178,7 @@ export function AutomationCard(props: AutomationCardProps) {
         title: t('dashboard.cards.automationCard.couldNotRun', 'Could not run {{name}}', {
           name: title,
         }),
-        message: toMessage(error),
+        ...whyFailed(error),
       });
     },
   });

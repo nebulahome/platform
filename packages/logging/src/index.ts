@@ -7,5 +7,7 @@
 
 export * from './create-logger.js';
 export * from './format.js';
+export * from './masking.js';
 export * from './process-guards.js';
 export * from './redaction.js';
+export * from './trace.js';

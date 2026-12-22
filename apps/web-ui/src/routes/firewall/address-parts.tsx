@@ -12,8 +12,9 @@ import type {
   FirewallAddressDetail,
   FirewallRequestItem,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, useNow, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, Button, cn, EventBars, useNow, type UiIconId } from '@nebulahome/ui';
 
+import { RepeatCount } from '@/components/repeat-count';
 import { eventText, requestResultText, serviceName } from '@/firewall/firewall-text';
 import { clockText, durationText, shortTime } from '@/lib/format-time';
 import { regionName } from '@/lib/region-names';
@@ -383,46 +384,21 @@ export function AddressStatusCard(props: {
  */
 export function AddressBars(props: { readonly bars: FirewallAddressDetail['bars'] }) {
   const { bars } = props;
-  const max = Math.max(1, ...bars.map((bar) => bar.connections + bar.stopped));
-  const first = bars.at(0);
-  const middle = bars.at(Math.floor(bars.length / 2));
-  const last = bars.at(-1);
+
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex h-14 items-end gap-0.5" aria-hidden="true">
-        {bars.map((bar) => {
-          const total = bar.connections + bar.stopped;
-          return (
-            <div
-              key={bar.at.getTime()}
-              className="flex h-full flex-1 flex-col justify-end overflow-hidden rounded-t-[3px]"
-            >
-              {total === 0 ? (
-                <div className="h-0.5 bg-border-strong" />
-              ) : (
-                <>
-                  <div
-                    className="bg-tag-orange"
-                    // eslint-disable-next-line react/forbid-dom-props -- the height is the count
-                    style={{ height: `${String((bar.stopped / max) * 100)}%` }}
-                  />
-                  <div
-                    className="bg-primary"
-                    // eslint-disable-next-line react/forbid-dom-props -- the height is the count
-                    style={{ height: `${String((bar.connections / max) * 100)}%` }}
-                  />
-                </>
-              )}
-            </div>
-          );
-        })}
-      </div>
-      <div className="flex justify-between font-mono text-caption text-foreground-subtle">
-        <span>{first === undefined ? '' : clockText(first.at)}</span>
-        <span>{middle === undefined ? '' : clockText(middle.at)}</span>
-        <span>{last === undefined ? '' : clockText(last.at)}</span>
-      </div>
-    </div>
+    <EventBars
+      bars={bars.map((bar) => ({
+        key: bar.at.toISOString(),
+        label: clockText(bar.at),
+        parts: [
+          { tone: 'tag-orange', count: bar.stopped },
+          { tone: 'primary', count: bar.connections },
+        ],
+      }))}
+      axis={[bars.at(0), bars.at(Math.floor(bars.length / 2)), bars.at(-1)].map((bar) =>
+        bar === undefined ? '' : clockText(bar.at),
+      )}
+    />
   );
 }
 
@@ -449,21 +425,6 @@ export function RequestMethod(props: { readonly method: string }) {
   return (
     <span className="rounded-check bg-surface-raised px-1.5 font-mono text-caption text-foreground-muted">
       {props.method}
-    </span>
-  );
-}
-
-/**
- * How many times the same thing happened in a row, as "×12".
- *
- * @param props - The count.
- * @param props.count - The times, more than one.
- * @returns The count.
- */
-export function RepeatCount(props: { readonly count: number }) {
-  return (
-    <span className="rounded-pill bg-primary/12 px-1.5 font-mono text-caption text-foreground">
-      ×{props.count.toLocaleString()}
     </span>
   );
 }

@@ -17,6 +17,7 @@ import {
   ensureTelemetryStream,
   newTraceId,
   BusClient,
+  followLogPolicy,
   type BusConnection,
   type BusSubscription,
 } from '@nebulahome/bus';
@@ -239,6 +240,7 @@ export class CoreService {
     });
 
     this.#client = client;
+    followLogPolicy(client, logger, { kind: 'service', id: SERVICE_NAME });
 
     const probes = createSystemProbes({ netDevPath: config.CORE_NET_DEV_PATH, logger });
     const host = probes.readHost();

@@ -28,7 +28,7 @@ import {
 
 import { BACKUP_QUERY_KEYS, testBackupLocation, updateBackupLocation } from '@/backup/api';
 import { formOf, targetOf } from '@/backup/location-form';
-import { toMessage, toastFailure } from '@/lib/error-message';
+import { toastFailure, whyFailed } from '@/lib/error-message';
 import { formatBytes } from '@/lib/format-bytes';
 import { relativeTime } from '@/lib/format-time';
 import { ArchiveTable } from '@/routes/settings/backup/archive-table';
@@ -178,7 +178,7 @@ export function LocationCard(props: LocationCardProps) {
         title: t('backup.card.stillUnreachable', '{{name}} is still not reachable', {
           name: location.name,
         }),
-        message: toMessage(error),
+        ...whyFailed(error),
       });
     },
   });

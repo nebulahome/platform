@@ -15,6 +15,7 @@
 import { z } from 'zod';
 
 import {
+  type AuditAction,
   composeDefinitionSchema,
   composeDocumentSchema,
   composeProjectNameSchema,
@@ -216,7 +217,7 @@ export function registerContainerRoutes(environment: RouteEnvironment, context: 
     async (route): Promise<void> => {
       requirePermission(route.identity, 'container:control');
 
-      await audited(context, route, 'update', route.params.name, async () =>
+      await audited(context, route, 'container.update', route.params.name, async () =>
         updateContainer(supervisorContext(context, route.request.traceId), route.params.name),
       );
     },
@@ -344,7 +345,7 @@ export function registerContainerRoutes(environment: RouteEnvironment, context: 
     async (route): Promise<void> => {
       requirePermission(route.identity, 'container:install');
 
-      await audited(context, route, 'install', route.body.name, async () =>
+      await audited(context, route, 'container.install', route.body.name, async () =>
         installContainer(supervisorContext(context, route.request.traceId), route.body),
       );
     },
@@ -395,7 +396,7 @@ export function registerContainerRoutes(environment: RouteEnvironment, context: 
     async (route): Promise<void> => {
       requirePermission(route.identity, 'container:install');
 
-      await audited(context, route, 'remove', route.params.name, async () =>
+      await audited(context, route, 'container.remove', route.params.name, async () =>
         removeContainer(
           supervisorContext(context, route.request.traceId),
           route.params.name,
@@ -451,13 +452,8 @@ export function registerContainerRoutes(environment: RouteEnvironment, context: 
     async (route): Promise<void> => {
       requirePermission(route.identity, 'container:install');
 
-      await audited(
-        context,
-        route,
-        'deploy',
-        route.body.project,
-        async () => deployCompose(supervisorContext(context, route.request.traceId), route.body),
-        'compose_project',
+      await audited(context, route, 'compose_project.deploy', route.body.project, async () =>
+        deployCompose(supervisorContext(context, route.request.traceId), route.body),
       );
     },
   );
@@ -508,17 +504,11 @@ export function registerContainerRoutes(environment: RouteEnvironment, context: 
     async (route): Promise<void> => {
       requirePermission(route.identity, 'container:install');
 
-      await audited(
-        context,
-        route,
-        'deploy',
-        route.params.project,
-        async () =>
-          deployCompose(supervisorContext(context, route.request.traceId), {
-            project: route.params.project,
-            ...route.body,
-          }),
-        'compose_project',
+      await audited(context, route, 'compose_project.deploy', route.params.project, async () =>
+        deployCompose(supervisorContext(context, route.request.traceId), {
+          project: route.params.project,
+          ...route.body,
+        }),
       );
     },
   );
@@ -550,18 +540,12 @@ export function registerContainerRoutes(environment: RouteEnvironment, context: 
           action === 'pull' ? 'container:install' : 'container:control',
         );
 
-        await audited(
-          context,
-          route,
-          action,
-          route.params.project,
-          async () =>
-            controlCompose(
-              supervisorContext(context, route.request.traceId),
-              route.params.project,
-              action,
-            ),
-          'compose_project',
+        await audited(context, route, `compose_project.${action}`, route.params.project, async () =>
+          controlCompose(
+            supervisorContext(context, route.request.traceId),
+            route.params.project,
+            action,
+          ),
         );
       },
     );
@@ -588,19 +572,13 @@ export function registerContainerRoutes(environment: RouteEnvironment, context: 
     async (route): Promise<void> => {
       requirePermission(route.identity, 'container:install');
 
-      await audited(
-        context,
-        route,
-        'remove',
-        route.params.project,
-        async () =>
-          removeCompose(
-            supervisorContext(context, route.request.traceId),
-            route.params.project,
-            route.query.volumes,
-            route.query.files,
-          ),
-        'compose_project',
+      await audited(context, route, 'compose_project.remove', route.params.project, async () =>
+        removeCompose(
+          supervisorContext(context, route.request.traceId),
+          route.params.project,
+          route.query.volumes,
+          route.query.files,
+        ),
       );
     },
   );
@@ -640,7 +618,7 @@ function registerAction(
     async (route): Promise<ContainerSummary> => {
       requirePermission(route.identity, 'container:control');
 
-      return audited(context, route, action, route.params.name, async () =>
+      return audited(context, route, `container.${action}`, route.params.name, async () =>
         controlContainer(
           supervisorContext(context, route.request.traceId),
           route.params.name,
@@ -660,10 +638,9 @@ function registerAction(
  * @param route.request - The request, for its address and trace id.
  * @param route.request.ip - Where from.
  * @param route.request.traceId - Its trace id.
- * @param action - What was asked.
- * @param name - Which container, or which compose project.
+ * @param action - What was asked, which says what `name` names: a container or a compose project.
+ * @param name - Which one.
  * @param work - The work.
- * @param resourceType - What `name` names.
  * @returns What the work returned.
  */
 async function audited<TResult>(
@@ -672,17 +649,16 @@ async function audited<TResult>(
     readonly identity: Parameters<ApiContext['audit']['record']>[0]['identity'];
     readonly request: { readonly ip: string; readonly traceId: string };
   },
-  action: string,
+  action: AuditAction,
   name: string,
   work: () => Promise<TResult>,
-  resourceType: 'container' | 'compose_project' = 'container',
 ): Promise<TResult> {
   try {
     const result = await work();
 
     await context.audit.record({
-      action: `${resourceType}.${action}`,
-      resourceType,
+      action,
+      resourceType: action.slice(0, action.indexOf('.')),
       resourceId: name,
       result: 'success',
       ...auditOrigin(route),
@@ -691,8 +667,8 @@ async function audited<TResult>(
     return result;
   } catch (error: unknown) {
     await context.audit.record({
-      action: `${resourceType}.${action}`,
-      resourceType,
+      action,
+      resourceType: action.slice(0, action.indexOf('.')),
       resourceId: name,
       result: isNebulaError(error) && error.code === 'CONFLICT' ? 'denied' : 'failure',
       ...auditOrigin(route),

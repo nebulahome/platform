@@ -9,7 +9,7 @@
  * deliberately not a foreign key, so that a record survives the deletion of the person it names.
  * An audit trail that forgets who did the thing when the account is closed is not one.
  */
-import { isNebulaError, type Identity } from '@nebulahome/contracts';
+import { isNebulaError, type AuditAction, type Identity } from '@nebulahome/contracts';
 import { schema, type Database } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
 
@@ -40,7 +40,7 @@ export type AuditResult = (typeof AUDIT_RESULTS)[number];
 /** One thing worth remembering that somebody did. */
 export type AuditEntry = {
   /** What happened, in `resource.verb` form, e.g. `auth.login`. */
-  readonly action: string;
+  readonly action: AuditAction;
 
   /** What kind of thing it happened to. */
   readonly resourceType: string;
@@ -76,7 +76,11 @@ export type AuditEntry = {
 /** Who asked and from where, as a route has it. */
 export type AuditRoute = {
   readonly identity: Identity | undefined;
-  readonly request: { readonly ip: string; readonly traceId: string };
+  readonly request: {
+    readonly ip: string;
+    readonly traceId: string;
+    readonly headers?: { readonly 'user-agent'?: string | undefined };
+  };
 };
 
 /**
@@ -87,11 +91,14 @@ export type AuditRoute = {
  */
 export function auditOrigin(
   route: AuditRoute,
-): Pick<AuditEntry, 'identity' | 'ipAddress' | 'traceId'> {
+): Pick<AuditEntry, 'identity' | 'ipAddress' | 'traceId' | 'userAgent'> {
+  const userAgent = route.request.headers?.['user-agent'];
+
   return {
     identity: route.identity,
     ipAddress: route.request.ip,
     traceId: route.request.traceId,
+    ...(userAgent === undefined ? {} : { userAgent: userAgent.slice(0, 500) }),
   };
 }
 
@@ -112,7 +119,11 @@ export function auditOrigin(
 export async function audited<TResult>(
   audit: Pick<AuditLog, 'record'>,
   route: AuditRoute,
-  entry: { readonly action: string; readonly resourceType: string; readonly resourceId: string },
+  entry: {
+    readonly action: AuditAction;
+    readonly resourceType: string;
+    readonly resourceId: string;
+  },
   work: () => Promise<TResult>,
   detailsOf?: (result: TResult) => Record<string, unknown>,
 ): Promise<TResult> {
@@ -210,7 +221,7 @@ export class AuditLog {
         ipAddress: entry.ipAddress ?? null,
         userAgent: entry.userAgent ?? null,
         traceId: entry.traceId,
-        details: entry.details ?? {},
+        details: sanitizeAuditDetails(entry.details ?? {}),
       });
     } catch (error: unknown) {
       this.#logger.error(
@@ -225,4 +236,60 @@ export class AuditLog {
       this.#logger.warn({ err: error, action: entry.action }, 'Could not announce an audit entry');
     }
   }
+}
+
+/** Sensitive audit-detail keys stripped defensively before returning entries to the UI. */
+const SENSITIVE_DETAIL_KEYS = new Set([
+  'password',
+  'confirmpassword',
+  'newpassword',
+  'onetimepassword',
+  'onetimepasswords',
+  'secret',
+  'clientsecret',
+  'bindpassword',
+  'refreshtoken',
+  'providerrefreshtoken',
+  'directorypasswordhash',
+  'passwordhash',
+  'accesstoken',
+  'idtoken',
+  'token',
+  'code',
+  'state',
+  'nonce',
+  'codeverifier',
+]);
+
+/**
+ * Takes the sensitive keys out of a value, at any depth.
+ *
+ * @param value - The value.
+ * @returns A copy, without them.
+ */
+function withoutSensitive(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => withoutSensitive(item));
+  }
+
+  return typeof value === 'object' && value !== null && !(value instanceof Date)
+    ? Object.fromEntries(
+        Object.entries(value)
+          .filter(([key]) => !SENSITIVE_DETAIL_KEYS.has(key.toLowerCase()))
+          .map(([key, inner]) => [key, withoutSensitive(inner)]),
+      )
+    : value;
+}
+
+/**
+ * Scrubs any potentially sensitive keys from an audit details object, however deep: before it is
+ * written, so that no search finds them, and before it is served, for what was written earlier.
+ *
+ * @param raw - Raw `system.audit_log.details` value.
+ * @returns A sanitized record safe to keep and to serve.
+ */
+export function sanitizeAuditDetails(raw: unknown): Record<string, unknown> {
+  return typeof raw !== 'object' || raw === null || Array.isArray(raw)
+    ? {}
+    : (withoutSensitive(raw) as Record<string, unknown>);
 }

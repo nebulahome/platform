@@ -34,7 +34,8 @@ PGOPTIONS='-c client_min_messages=warning' psql -X -q -v ON_ERROR_STOP=1 -h "$so
 
 DATABASE_URL="$(nebula_database_url nebula)" node /app/packages/db/dist/bin/migrate.js
 
-for role in nebula_core nebula_api nebula_hub nebula_backup nebula_packet_manager nebula_netwatch; do
+for role in nebula_core nebula_api nebula_hub nebula_backup nebula_packet_manager nebula_netwatch \
+  nebula_logger; do
   password="$(nebula_secret "db-password-$role")"
   psql -q -v ON_ERROR_STOP=1 -h "$socket" -p "$port" -U nebula -d nebula <<SQL
 DO \$\$
@@ -46,5 +47,10 @@ END
 \$\$;
 SQL
 done
+
+# `logger` writes thousands of rows in a statement. When one fails, the statement would go into
+# Postgres's own log, which `logger` reads: the reason is enough.
+psql -q -v ON_ERROR_STOP=1 -h "$socket" -p "$port" -U nebula -d nebula \
+  -c "ALTER ROLE nebula_logger SET log_min_error_statement = 'panic'"
 
 echo "init-db: the database is ready"

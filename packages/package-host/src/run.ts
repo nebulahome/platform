@@ -14,7 +14,7 @@ import { pathToFileURL } from 'node:url';
 
 import { z } from 'zod';
 
-import { BusClient, connectBus } from '@nebulahome/bus';
+import { BusClient, connectBus, followLogPolicy } from '@nebulahome/bus';
 import { loadConfigOrExit } from '@nebulahome/config';
 import {
   busSubjects,
@@ -97,6 +97,7 @@ async function run(): Promise<void> {
   const env = loadConfigOrExit(runnerEnvSchema);
   const logger = createLogger({
     service: `pkg-${env.NEBULA_PACKAGE_ID}`,
+    packageId: env.NEBULA_PACKAGE_ID,
     version: env.NEBULA_PACKAGE_VERSION,
     level: env.LOG_LEVEL,
   });
@@ -118,6 +119,8 @@ async function run(): Promise<void> {
     source: env.NEBULA_PACKAGE_ID,
     logger,
   });
+
+  followLogPolicy(client, logger, { kind: 'package', id: env.NEBULA_PACKAGE_ID });
 
   // The release's own module, from the folder the packet-manager unpacked it to.
   const loaded: unknown = await import(pathToFileURL(path.resolve(entry)).href);

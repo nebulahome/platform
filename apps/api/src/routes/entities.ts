@@ -10,22 +10,23 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
 import {
-  IDEMPOTENCY_KEY_HEADER,
-  NotFoundError,
-  ValidationError,
+  type CapabilityName,
   capabilityNameSchema,
+  commandNameOf,
   entityCommandRequestSchema,
+  type EntityCommandResponse,
   entityCommandResponseSchema,
   entityQuerySchema,
   entityUpdateSchema,
+  type EntityView,
   entityViewSchema,
+  IDEMPOTENCY_KEY_HEADER,
+  NotFoundError,
+  type Page,
   pageQuerySchema,
   pageSchema,
   parseEntityId,
-  type CapabilityName,
-  type EntityCommandResponse,
-  type EntityView,
-  type Page,
+  ValidationError,
 } from '@nebulahome/contracts';
 
 import { requirePermission } from '../auth/permissions.js';
@@ -339,7 +340,8 @@ export function registerEntityRoutes(environment: RouteEnvironment, context: Api
             ipAddress: route.request.ip,
             userAgent: route.request.headers['user-agent'] ?? null,
             traceId: route.request.traceId,
-            details: { capability, command: route.body.command },
+            // Its name alone: the rest can be a lock's code.
+            details: { capability, command: commandNameOf(route.body.command) },
           });
         }
 

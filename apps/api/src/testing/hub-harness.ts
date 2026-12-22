@@ -215,6 +215,7 @@ import { buildServer } from '../server.js';
 import { AuditLog } from '../services/audit.js';
 import { EventFanout } from '../services/events.js';
 import type { FirewallGate } from '../services/firewall-gate.js';
+import { LogPolicyKeeper } from '../services/log-policy.js';
 import { MaintenanceMonitor } from '../services/maintenance.js';
 import { createSsoContext } from '../services/sso/runtime.js';
 import { WsRegistry } from '../services/ws-registry.js';
@@ -1934,6 +1935,7 @@ export async function buildTestServer(
   });
 
   const context: ApiContext = {
+    logPolicy: new LogPolicyKeeper({ db, bus: undefined, logger }),
     config,
     db,
     bus,

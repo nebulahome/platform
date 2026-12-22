@@ -25,6 +25,7 @@ import {
 import { requirePermission } from '../auth/permissions.js';
 import type { ApiContext } from '../context.js';
 import { defineRoute, type RouteEnvironment } from '../http/route.js';
+import { askedChanges, readAuditName } from '../services/audit-trail.js';
 import { auditOrigin } from '../services/audit.js';
 import { previewRemoval } from '../services/device-removal.js';
 import {
@@ -206,6 +207,7 @@ export function registerDeviceRoutes(environment: RouteEnvironment, context: Api
     async (route): Promise<DeviceView> => {
       requirePermission(route.identity, 'device:write');
 
+      const nameBefore = await readAuditName(context.db, 'device', route.params.deviceId);
       const device = await updateDevice(
         forRequest(context, route.request.traceId),
         route.params.deviceId,
@@ -218,7 +220,7 @@ export function registerDeviceRoutes(environment: RouteEnvironment, context: Api
         resourceId: device.id,
         result: 'success',
         ...auditOrigin(route),
-        details: { changed: Object.keys(route.body) },
+        details: { changes: askedChanges(route.body, nameBefore) },
       });
 
       return device;

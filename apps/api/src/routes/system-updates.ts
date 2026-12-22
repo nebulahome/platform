@@ -63,7 +63,7 @@ function updatesContext(context: ApiContext, traceId: string): SystemUpdatesCont
 async function audited<TResult>(
   context: ApiContext,
   route: Route,
-  action: string,
+  action: 'dismiss_update' | 'restart' | 'shutdown' | 'update',
   work: () => Promise<TResult>,
   details?: Record<string, unknown>,
 ): Promise<TResult> {

@@ -185,10 +185,7 @@ export class AccountService {
         await signOut(stored.session, { signal: AbortSignal.timeout(STEP_TIMEOUT_MS) });
       } catch (error: unknown) {
         // Forgotten here all the same: the cloud's token lapses on its own.
-        this.#options.logger.warn(
-          { err: error, vendor: vendorId },
-          'Signing out at the cloud failed',
-        );
+        this.#options.logger.warn({ err: error, vendorId }, 'Signing out at the cloud failed');
       }
     }
 
@@ -435,7 +432,7 @@ export class AccountService {
        * @returns Once it is recorded.
        */
       needsSignIn: async (message: string): Promise<void> => {
-        logger.warn({ vendor: account.vendorId }, message);
+        logger.warn({ vendorId: account.vendorId }, message);
 
         if (await store.saveStatus(account.vendorId, account.id, 'needs-sign-in', message)) {
           this.#announce(account.vendorId);

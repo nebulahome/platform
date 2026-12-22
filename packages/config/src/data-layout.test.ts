@@ -7,6 +7,8 @@ import {
   BACKUPS_DIRECTORY,
   CACHE_DIRECTORY,
   DEVELOPMENT_DATA_DIR,
+  LOGS_DIRECTORY,
+  LOGS_STATE_DIRECTORY,
   resolveDataLayout,
   SECRETS_DIRECTORY,
 } from './data-layout.js';
@@ -34,6 +36,8 @@ describe('resolveDataLayout', () => {
       backups: path.join(root, 'backups'),
       geoip: path.join(root, 'firewall', 'geoip'),
       netwatch: path.join(root, 'netwatch'),
+      logs: path.join(root, 'logs'),
+      logsState: path.join(root, 'logs-state'),
     });
   });
 
@@ -58,9 +62,15 @@ describe('resolveDataLayout', () => {
 });
 
 describe('BACKUP_EXCLUDES', () => {
-  it('leaves out the backups themselves, the cache and the keys, and nothing else', () => {
+  it('leaves out the backups, the cache, the keys and the lines not cleaned yet, and nothing else', () => {
     expect([...BACKUP_EXCLUDES].sort()).toEqual(
-      [BACKUPS_DIRECTORY, CACHE_DIRECTORY, SECRETS_DIRECTORY].sort(),
+      [
+        BACKUPS_DIRECTORY,
+        CACHE_DIRECTORY,
+        SECRETS_DIRECTORY,
+        LOGS_DIRECTORY,
+        LOGS_STATE_DIRECTORY,
+      ].sort(),
     );
   });
 });

@@ -25,6 +25,7 @@ import { auditOrigin } from '../services/audit.js';
 import { syncHouseOnCore } from '../services/automations-core.js';
 import { askBackup, BACKUP_REPLIES } from '../services/backup.js';
 import { syncCalendarsOnCore } from '../services/calendar-core.js';
+import { LOG_LEVEL_SETTING } from '../services/log-policy.js';
 import {
   auditableChanges,
   readSettingValues,
@@ -110,7 +111,7 @@ export function registerSettingsRoutes(environment: RouteEnvironment, context: A
         resourceType: 'settings',
         result: 'success',
         ...auditOrigin(route),
-        details: { changes: auditableChanges(accepted) },
+        details: { changes: auditableChanges(accepted, current) },
       });
 
       // The backup schedule is the backup service's to run: it reads its settings again now, so
@@ -126,6 +127,11 @@ export function registerSettingsRoutes(environment: RouteEnvironment, context: A
         ).catch((error: unknown) => {
           context.logger.warn({ err: error }, 'The backup service did not reload its settings');
         });
+      }
+
+      // How much is written is every service's to follow, from now rather than from the next minute.
+      if (accepted.has(LOG_LEVEL_SETTING)) {
+        await context.logPolicy.announce();
       }
 
       // The automatic updates are the packet-manager's to plan, in the house's zone too.

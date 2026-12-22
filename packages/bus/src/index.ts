@@ -14,6 +14,7 @@ export * from './client.js';
 export * from './codec.js';
 export * from './connection.js';
 export * from './error-mapping.js';
+export * from './log-policy.js';
 export * from './telemetry-stream.js';
 export * from './transport.js';
 export * from './ulid.js';
