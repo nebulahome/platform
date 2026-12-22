@@ -27,7 +27,7 @@ import { IntegrationsPage } from './integrations-page';
 
 vi.mock('@/library/integration-catalogue-api', () => ({
   searchIntegrationCatalogue: vi.fn(async () =>
-    Promise.resolve({ items: [], nextCursor: null, hubError: null }),
+    Promise.resolve({ items: [], nextCursor: null, hubNotice: null }),
   ),
   fetchIntegrationDetail: vi.fn(),
   installIntegration: vi.fn(),

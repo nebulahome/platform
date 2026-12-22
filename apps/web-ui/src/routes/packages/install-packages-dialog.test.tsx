@@ -98,7 +98,7 @@ beforeEach(() => {
       aListing({ id: 'mqtt', name: 'MQTT', installedVersion: '1.0.0', hasNewBuild: true }),
     ],
     nextCursor: null,
-    hubError: null,
+    hubNotice: null,
   });
 });
 
@@ -132,16 +132,31 @@ describe('InstallPackagesDialog', () => {
     vi.mocked(searchCatalogue).mockResolvedValue({
       items: [aListing({ id: 'music-player', name: 'Music Player', origin: 'local' })],
       nextCursor: null,
-      hubError: 'No Community Hub is set: COMMUNITY_HUB_URL',
+      hubNotice: {
+        state: 'unset',
+        reason: 'No Community Hub is set: COMMUNITY_HUB_URL',
+      },
     });
     renderDialog();
 
     expect(
-      await screen.findByText(
-        "No Community Hub is set: COMMUNITY_HUB_URL. The local folder's files are listed still.",
-      ),
+      await screen.findByText('Meanwhile you can install the files of this machine.'),
     ).toBeTruthy();
+    // Nothing to try again: there is nobody to ask.
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(screen.getByText('Music Player')).toBeTruthy();
+  });
+
+  it('says of a Hub under maintenance that it is, and still that nothing matches', async () => {
+    vi.mocked(searchCatalogue).mockResolvedValue({
+      items: [],
+      nextCursor: null,
+      hubNotice: { state: 'maintenance', message: null, plannedEndAt: null },
+    });
+    renderDialog();
+
+    expect(await screen.findByText('The Community Hub is under maintenance')).toBeTruthy();
+    expect(screen.getByText('No package to offer yet.')).toBeTruthy();
   });
 
   it('installs a package picked, saying what else goes in with it', async () => {
@@ -263,7 +278,7 @@ describe('InstallPackagesDialog', () => {
     vi.mocked(searchCatalogue).mockResolvedValue({
       items: [aListing({ id: 'mqtt', name: 'MQTT', installedVersion: '1.4.0' })],
       nextCursor: null,
-      hubError: null,
+      hubNotice: null,
     });
     renderDialog();
 

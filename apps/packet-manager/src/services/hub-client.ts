@@ -21,12 +21,21 @@ import {
   UpstreamError,
   type HubItemKind,
   type HubLogoReply,
+  type HubNotice,
   type UpdateChannel,
 } from '@nebulahome/contracts';
 import type { PlatformLogger } from '@nebulahome/logging';
 
+import { messageOf } from '../domain/listing.js';
+
 /** How long one call to the Hub may take: the owner is waiting on a search. */
 const HUB_TIMEOUT_MS = 8000;
+
+/** How long it may take to say how it is: a search never waits longer for that. */
+const STATUS_TIMEOUT_MS = 2000;
+
+/** How long what it said of itself is trusted: a search is asked at every pause in typing. */
+const STATUS_TTL_MS = 60_000;
 
 /** How many logo digests a client remembers handing out. */
 const KNOWN_LOGOS_LIMIT = 1024;
@@ -102,6 +111,15 @@ const hubChallengeSchema = z.looseObject({
 const hubRegistrationSchema = z.looseObject({
   id: z.uuid(),
   token: z.string().min(1).max(512),
+});
+
+/** `GET /v1/status`, as far as it is read: whether the Hub is under maintenance. */
+const hubStatusSchema = z.looseObject({
+  maintenance: z.looseObject({
+    active: z.boolean(),
+    message: z.string().nullable().optional(),
+    plannedEndAt: z.iso.datetime({ offset: true }).nullable().optional(),
+  }),
 });
 
 /** A Hub error body: `{ error: { code, message } }`. */
@@ -192,6 +210,9 @@ type CallOptions = {
   readonly accept: string;
   readonly body?: unknown;
   readonly token?: string;
+
+  /** How long it may take; {@link HUB_TIMEOUT_MS} when not said. */
+  readonly timeoutMs?: number;
 };
 
 /**
@@ -225,6 +246,12 @@ function segmentOf(kind: HubItemKind): string {
   return kind === 'package' ? 'packages' : 'integrations';
 }
 
+/** This house has no Hub to ask. */
+class NoHubError extends UpstreamError {}
+
+/** Nobody answered at the Hub's address. */
+class UnreachableError extends UpstreamError {}
+
 /** The Hub no longer takes the house's token: revoked, or of another Hub's database. */
 class TokenRefusedError extends UpstreamError {}
 
@@ -237,6 +264,24 @@ class RefusedError extends UpstreamError {}
  */
 export class SwitchedOffError extends UpstreamError {}
 
+/**
+ * Why a search failed, as the interface tells it apart.
+ *
+ * @param error - What the search threw.
+ * @returns The notice.
+ */
+function noticeOf(error: unknown): HubNotice {
+  return {
+    state:
+      error instanceof NoHubError
+        ? 'unset'
+        : error instanceof UnreachableError
+          ? 'unreachable'
+          : 'failing',
+    reason: messageOf(error),
+  };
+}
+
 /** The Community Hub, as the packet-manager asks it. */
 export class CommunityHubClient {
   readonly #options: HubClientOptions;
@@ -246,6 +291,10 @@ export class CommunityHubClient {
 
   /** Logos fetched, by digest, oldest first. */
   readonly #logos = new Map<string, HubLogoReply>();
+
+  /** Whether it is under maintenance, as it last said, and when it was asked. */
+  #maintenance: { readonly askedAt: number; readonly notice: Promise<HubNotice | null> } | null =
+    null;
 
   /**
    * Makes a client that has asked nothing yet.
@@ -263,6 +312,27 @@ export class CommunityHubClient {
    */
   public get url(): string | undefined {
     return this.#options.url;
+  }
+
+  /**
+   * Searches the Hub for an install dialog: one that cannot be searched, or is under maintenance,
+   * is said in the reply, as there may be files of this machine to list all the same.
+   *
+   * @param kind - Which the Hub lists.
+   * @param query - What to look for; see {@link CommunityHubClient.search}.
+   * @returns The page, null when the search failed, and what there is to know of the Hub.
+   */
+  public async searchWithNotice(
+    kind: HubItemKind,
+    query: Parameters<CommunityHubClient['search']>[1],
+  ): Promise<{ readonly page: HubSearchPage | null; readonly notice: HubNotice | null }> {
+    const maintenance = this.#askMaintenance();
+
+    try {
+      return { page: await this.search(kind, query), notice: await maintenance };
+    } catch (error: unknown) {
+      return { page: null, notice: noticeOf(error) };
+    }
   }
 
   /**
@@ -559,6 +629,48 @@ export class CommunityHubClient {
   }
 
   /**
+   * Whether the Hub is under maintenance, asked at most once a minute.
+   *
+   * @returns The notice; null when it is not, or does not say.
+   */
+  async #askMaintenance(): Promise<HubNotice | null> {
+    const now = Date.now();
+
+    if (this.#maintenance === null || now - this.#maintenance.askedAt > STATUS_TTL_MS) {
+      this.#maintenance = { askedAt: now, notice: this.#readMaintenance() };
+    }
+
+    return this.#maintenance.notice;
+  }
+
+  /**
+   * Reads the Hub's status. A Hub that does not answer it is not held against the search.
+   *
+   * @returns The notice; null when it is not under maintenance, or does not say.
+   */
+  async #readMaintenance(): Promise<HubNotice | null> {
+    try {
+      const response = await this.#call('/v1/status', {
+        accept: 'application/json',
+        timeoutMs: STATUS_TIMEOUT_MS,
+      });
+      const { maintenance } = hubStatusSchema.parse(await response.json());
+
+      return maintenance.active
+        ? {
+            state: 'maintenance',
+            message: maintenance.message == null ? null : clip(maintenance.message, 1024),
+            plannedEndAt: dateOf(maintenance.plannedEndAt),
+          }
+        : null;
+    } catch (error: unknown) {
+      this.#options.logger.debug({ err: error }, 'The Community Hub did not say how it is');
+
+      return null;
+    }
+  }
+
+  /**
    * The channel the house follows for a kind, as a query parameter.
    *
    * @param kind - Packages or integrations.
@@ -622,7 +734,7 @@ export class CommunityHubClient {
     const { url } = this.#options;
 
     if (url === undefined) {
-      throw new UpstreamError('No Community Hub is set: COMMUNITY_HUB_URL');
+      throw new NoHubError('No Community Hub is set: COMMUNITY_HUB_URL');
     }
 
     const headers: Record<string, string> = { accept: options.accept };
@@ -642,12 +754,12 @@ export class CommunityHubClient {
         method: options.method ?? 'GET',
         headers,
         ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-        signal: AbortSignal.timeout(HUB_TIMEOUT_MS),
+        signal: AbortSignal.timeout(options.timeoutMs ?? HUB_TIMEOUT_MS),
       });
     } catch (error: unknown) {
       const why = errorMessage(error);
 
-      throw new UpstreamError(
+      throw new UnreachableError(
         `The Community Hub could not be reached at ${url}: ${clip(why, 200)}`,
         { cause: error },
       );

@@ -298,7 +298,7 @@ describe('installing integrations from the Community Hub', () => {
     });
 
     expect(found.statusCode).toBe(200);
-    expect(found.json()).toMatchObject({ items: [{ id: 'zigbee', stars: 14 }], hubError: null });
+    expect(found.json()).toMatchObject({ items: [{ id: 'zigbee', stars: 14 }], hubNotice: null });
     expect(packetManagerRequests).toContainEqual({
       method: 'integration_search',
       payload: { q: 'zig' },

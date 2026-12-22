@@ -22,6 +22,7 @@ import {
   IMAGE_QUERY_KEYS,
   installContainer,
   searchImages,
+  type ImageSearch,
 } from '@/containers/api';
 import {
   applyDescription,
@@ -78,10 +79,17 @@ export function InstallContainerDialog(props: InstallContainerDialogProps) {
   const [edits, setEdits] = useState<Partial<InstallDraft>>({});
   const [errors, setErrors] = useState(NO_ERRORS);
   const typed = typedImageOf(useDebounced(search, 350));
-  const results = useQuery({
+  const results = useQuery<ImageSearch>({
     queryKey: IMAGE_QUERY_KEYS.search(typed.query),
     enabled: isOpen && typed.query.length >= 2,
-    staleTime: REGISTRY_STALE_MS,
+
+    /**
+     * A search Docker Hub did not answer is asked again as soon as the dialog opens again.
+     *
+     * @param cached - The search, as it is cached.
+     * @returns How long it is trusted.
+     */
+    staleTime: (cached) => (cached.state.data?.notice == null ? REGISTRY_STALE_MS : 0),
 
     /**
      * Asks Docker Hub.
@@ -197,7 +205,12 @@ export function InstallContainerDialog(props: InstallContainerDialogProps) {
         <ImageResults
           typed={typed}
           found={results.data?.results}
+          notice={results.data?.notice ?? null}
           error={results.error === null ? null : toMessage(results.error)}
+          isFetching={results.isFetching}
+          onRetry={() => {
+            void results.refetch();
+          }}
           sort={sort}
           onSort={setSort}
           onSearch={setSearch}

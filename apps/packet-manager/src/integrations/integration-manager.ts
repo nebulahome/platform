@@ -50,13 +50,7 @@ import {
 import type { PlatformLogger } from '@nebulahome/logging';
 import type { InstallMarker } from '@nebulahome/package-runtime';
 
-import {
-  clipped,
-  INDEX_RECHECK_MS,
-  LOCAL_LISTINGS_LIMIT,
-  messageOf,
-  sourceOf,
-} from '../domain/listing.js';
+import { clipped, INDEX_RECHECK_MS, LOCAL_LISTINGS_LIMIT, sourceOf } from '../domain/listing.js';
 import type { ArchiveStore } from '../services/archives.js';
 import type { CommunityHubClient, HubItem } from '../services/hub-client.js';
 import type { InstallReporter } from '../services/hub-reporter.js';
@@ -157,16 +151,11 @@ export class IntegrationManager {
   public async search(request: HubSearchRequest): Promise<IntegrationSearchReply> {
     const [first, asked, markers, running] = await Promise.all([
       this.#options.index.read(),
-      this.#options.hub
-        .search('integration', {
-          q: request.q,
-          cursor: request.cursor,
-          limit: HUB_SEARCH_PAGE_SIZE,
-        })
-        .then(
-          (page) => ({ page, error: null }),
-          (error: unknown) => ({ page: null, error: messageOf(error) }),
-        ),
+      this.#options.hub.searchWithNotice('integration', {
+        q: request.q,
+        cursor: request.cursor,
+        limit: HUB_SEARCH_PAGE_SIZE,
+      }),
       readMarkers(this.#options.integrationsDir),
       this.#running(),
     ]);
@@ -224,7 +213,7 @@ export class IntegrationManager {
         ...listed.map((item) => this.#listingOfHub(item, entries.get(item.id), availability)),
       ],
       nextCursor: asked.page?.nextCursor ?? null,
-      hubError: asked.error,
+      hubNotice: asked.notice,
     };
   }
 

@@ -4,6 +4,8 @@
  */
 import { useInfiniteQuery, type InfiniteData } from '@tanstack/react-query';
 
+import type { HubNotice } from '@nebulahome/contracts';
+
 import { useDebounced } from '@/lib/use-debounced';
 
 /** How long a search is trusted while the dialog is open: the Hub changes by the hour. */
@@ -16,7 +18,7 @@ const DEBOUNCE_MS = 350;
 export type CatalogueSearchPage<TItem> = {
   readonly items: readonly TItem[];
   readonly nextCursor: string | null;
-  readonly hubError: string | null;
+  readonly hubNotice: HubNotice | null;
 };
 
 /** What the search needs. */
@@ -39,10 +41,20 @@ export type CatalogueSearchOptions<TItem> = {
 };
 
 /**
+ * Whether a search is the Hub's: under maintenance it still answers.
+ *
+ * @param notice - What there is to know of the Hub.
+ * @returns False when it could not be searched.
+ */
+export function isHubSearched(notice: HubNotice | null): boolean {
+  return notice === null || notice.state === 'maintenance';
+}
+
+/**
  * Searches the Community Hub as the owner types.
  *
  * @param options - What is typed, and how to ask.
- * @returns What was found, page after page, and why the Hub could not be asked.
+ * @returns What was found, page after page, and what there is to know of the Hub.
  */
 export function useCatalogueSearch<TItem>(options: CatalogueSearchOptions<TItem>) {
   const { text, isOpen, keyOf, search } = options;
@@ -57,7 +69,18 @@ export function useCatalogueSearch<TItem>(options: CatalogueSearchOptions<TItem>
     queryKey: keyOf(query),
     enabled: isOpen,
     initialPageParam: undefined,
-    staleTime: SEARCH_STALE_MS,
+
+    /**
+     * A search the Hub did not answer is asked again as soon as the dialog opens again.
+     *
+     * @param cached - The search, as it is cached.
+     * @returns How long it is trusted.
+     */
+    staleTime: (cached) => {
+      const notice = cached.state.data?.pages[0]?.hubNotice ?? null;
+
+      return isHubSearched(notice) ? SEARCH_STALE_MS : 0;
+    },
 
     /**
      * Asks the Hub, through the packet-manager.
@@ -83,12 +106,17 @@ export function useCatalogueSearch<TItem>(options: CatalogueSearchOptions<TItem>
     /** What was asked, once the typing paused. */
     query,
     items: pages.flatMap((page) => page.items),
-    hubError: pages[0]?.hubError ?? null,
+    hubNotice: pages[0]?.hubNotice ?? null,
     isPending: results.isPending,
     isFetching: results.isFetching,
     error: results.error,
     hasMore: results.hasNextPage,
     isLoadingMore: results.isFetchingNextPage,
+
+    /** Asks again, from the first page. */
+    retry: (): void => {
+      void results.refetch();
+    },
 
     /** Reads the next page. */
     loadMore: (): void => {

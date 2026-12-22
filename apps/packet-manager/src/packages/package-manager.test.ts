@@ -938,7 +938,7 @@ describe('the packet-manager', () => {
 
     const found = await manager.search({});
 
-    expect(found.hubError).toBeNull();
+    expect(found.hubNotice).toBeNull();
     expect(found.nextCursor).toBe('page-2');
     expect(found.items.map((item) => [item.id, item.origin])).toEqual([
       ['clock', 'local'],
@@ -978,7 +978,10 @@ describe('the packet-manager', () => {
 
     const found = await manager.search({ q: 'clock' });
 
-    expect(found.hubError).toMatch(/could not be reached at https:\/\/hub\.example/u);
+    expect(found.hubNotice).toMatchObject({
+      state: 'unreachable',
+      reason: expect.stringContaining('could not be reached at https://hub.example') as string,
+    });
     expect(found.items.map((item) => item.id)).toEqual(['clock']);
   });
 
