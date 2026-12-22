@@ -90,4 +90,18 @@ describe('AddTile', () => {
     expect(button.getAttribute('aria-haspopup')).toBe('menu');
     expect(container.querySelector('.add-tile-dots')).toBeNull();
   });
+
+  it('as a row is one line, with its plus and its label alone', () => {
+    const onPress = vi.fn();
+
+    render(<AddTile look="row" label="Add a page" aria-expanded={false} onPress={onPress} />);
+
+    const button = screen.getByRole('button', { name: 'Add a page' });
+
+    fireEvent.click(button);
+
+    expect(onPress).toHaveBeenCalledWith(button);
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(button.querySelector('.add-tile-slot, .add-tile-dots')).toBeNull();
+  });
 });

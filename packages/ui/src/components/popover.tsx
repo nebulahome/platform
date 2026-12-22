@@ -3,7 +3,8 @@
  *
  * Bigger than a dropdown's list and holding more than options - a search field, groups, a footer
  * - so it is its own surface: `surface-raised`, `border-strong`, the `card` radius and the
- * `popover` shadow. It sits under its control (over it when there is no room below), or beside it
+ * `popover` shadow. It sits under its control (over it when there is no room below), over it, when
+ * what is under the control must stay in sight, or beside it
  * - an event's details next to the event, too small to hang anything under - is portalled into
  * the enclosing `<dialog>` for the reason `anchored-list.ts` gives, and follows the control while
  * anything scrolls.
@@ -38,6 +39,9 @@ import { isMotionReduced } from '../lib/motion.js';
 /** The tallest a popover gets before its content scrolls. */
 const MAX_POPOVER_HEIGHT = 520;
 
+/** The room a popover that goes over its control wants there: a picker's list and its footer. */
+const ROOM_ABOVE = 360;
+
 /** The space kept between a popover and the edge of the window. */
 const EDGE = 8;
 
@@ -68,12 +72,13 @@ export type PopoverProps = {
   readonly width?: number;
 
   /**
-   * Where it sits: under the control (over it without room below), or beside it - on its right,
-   * on its left without room there - level with its top and kept inside the window.
+   * Where it sits: under the control (over it without room below), over it (under it without room
+   * there), or beside it - on its right, on its left without room there - level with its top and
+   * kept inside the window.
    */
-  readonly side?: 'below' | 'beside';
+  readonly side?: 'below' | 'above' | 'beside';
 
-  /** Under the control, which of its edges it lines up with: the left, or the right. */
+  /** Under or over the control, which of its edges it lines up with: the left, or the right. */
   readonly align?: 'start' | 'end';
 
   /** What is in it. */
@@ -158,7 +163,7 @@ export function Popover(props: PopoverProps) {
           at:
             side === 'beside'
               ? placeBeside(element, width ?? element.offsetWidth, MAX_POPOVER_HEIGHT)
-              : placeUnder(element, MAX_POPOVER_HEIGHT),
+              : placeUnder(element, MAX_POPOVER_HEIGHT, side === 'above' ? ROOM_ABOVE : undefined),
           host: hostFor(element),
         });
       }
@@ -278,7 +283,7 @@ export function Popover(props: PopoverProps) {
 
   const panelWidth = Math.min(width ?? placement.width, globalThis.innerWidth - EDGE * 2);
   const wanted =
-    side === 'below' && align === 'end'
+    side !== 'beside' && align === 'end'
       ? placement.left + placement.width - panelWidth
       : placement.left;
   const left = Math.max(EDGE, Math.min(wanted, globalThis.innerWidth - panelWidth - EDGE));
