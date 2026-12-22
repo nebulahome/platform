@@ -8,15 +8,16 @@
  * top right, then Overview, Devices, Network and Border routers.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import type { ThreadStatus } from '@nebulahome/contracts';
-import { Button, HeroFact, Note, TabPanel, toast } from '@nebulahome/ui';
+import { Button, HeroFact, Loading, Note, TabPanel, toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { toMessage } from '@/lib/error-message';
+import { loadable } from '@/lib/loadable';
 import { signalled } from '@/lib/signalled';
 import { useTab } from '@/lib/use-tab';
 import { BROKER_QUERY_KEYS, BROKER_REFRESH_MS } from '@/library/brokers-api';
@@ -42,10 +43,9 @@ import {
 import { useAreas } from '@/routes/library/use-areas';
 
 /** The network map, read only when its tab is opened: it brings the graph library with it. */
-const ThreadNetworkView = lazy(async () =>
-  import('@/routes/library/broker-thread/thread-map').then((module) => ({
-    default: module.ThreadNetworkView,
-  })),
+const ThreadNetworkView = loadable(
+  async () => (await import('@/routes/library/broker-thread/thread-map')).ThreadNetworkView,
+  () => <Loading />,
 );
 
 /** The tabs of the page once Thread is set up. */
@@ -252,13 +252,11 @@ export function ThreadBrokerPage() {
               ) : null}
               {tab === 'network' ? (
                 <TabPanel idPrefix="thread" id="network">
-                  <Suspense fallback={null}>
-                    <ThreadNetworkView
-                      devices={devices.data}
-                      borderRouters={borderRouters.data ?? []}
-                      roomOf={roomOf}
-                    />
-                  </Suspense>
+                  <ThreadNetworkView
+                    devices={devices.data}
+                    borderRouters={borderRouters.data ?? []}
+                    roomOf={roomOf}
+                  />
                 </TabPanel>
               ) : null}
               {tab === 'border-routers' ? (

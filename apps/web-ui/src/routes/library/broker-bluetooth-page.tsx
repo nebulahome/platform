@@ -8,14 +8,15 @@
  * Scanners say which, with each one's connections.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { BluetoothScanMode, BluetoothScanner } from '@nebulahome/contracts';
-import { AppIcon, Button, HeroFact, TabPanel, toast } from '@nebulahome/ui';
+import { AppIcon, Button, HeroFact, Loading, TabPanel, toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { toastFailure } from '@/lib/error-message';
+import { loadable } from '@/lib/loadable';
 import { signalled } from '@/lib/signalled';
 import { useTab } from '@/lib/use-tab';
 import {
@@ -50,10 +51,9 @@ import { useVendorsById } from '@/routes/library/transport-marks';
 import { useAreas } from '@/routes/library/use-areas';
 
 /** The map, read only when its tab is opened: it brings the graph library with it. */
-const BluetoothMapView = lazy(async () =>
-  import('@/routes/library/broker-bluetooth/bluetooth-map').then((module) => ({
-    default: module.BluetoothMapView,
-  })),
+const BluetoothMapView = loadable(
+  async () => (await import('@/routes/library/broker-bluetooth/bluetooth-map')).BluetoothMapView,
+  () => <Loading />,
 );
 
 /** The tabs of the page; the first is the page itself. */
@@ -346,14 +346,12 @@ export function BluetoothBrokerPage(props: BluetoothBrokerPageProps) {
 
           {tab === 'map' ? (
             <TabPanel idPrefix="bluetooth" id="map">
-              <Suspense fallback={null}>
-                <BluetoothMapView
-                  map={map.data}
-                  devices={deviceList}
-                  roomOf={roomOf}
-                  onAddProxy={openAddProxy}
-                />
-              </Suspense>
+              <BluetoothMapView
+                map={map.data}
+                devices={deviceList}
+                roomOf={roomOf}
+                onAddProxy={openAddProxy}
+              />
             </TabPanel>
           ) : null}
 

@@ -422,6 +422,7 @@ export function ScenesPage() {
                 <Button
                   size="compact"
                   className="shrink-0"
+                  data-opens="/scenes/new"
                   onClick={() => {
                     void navigate('/scenes/new');
                   }}
@@ -477,6 +478,7 @@ export function ScenesPage() {
           action={
             canWrite ? (
               <Button
+                data-opens="/scenes/new"
                 onClick={() => {
                   void navigate('/scenes/new');
                 }}

@@ -106,15 +106,16 @@ export function DashboardPage() {
         : read,
     [read, canManage, current, navigate],
   );
+  const managePath =
+    current === undefined
+      ? DASHBOARDS_CONFIGURATION_PATH
+      : `${DASHBOARDS_CONFIGURATION_PATH}/${current.id}/edit`;
   const manageLink = canManage ? (
     <Button
       variant="ghost"
+      data-opens={managePath}
       onClick={() => {
-        void navigate(
-          current === undefined
-            ? DASHBOARDS_CONFIGURATION_PATH
-            : `${DASHBOARDS_CONFIGURATION_PATH}/${current.id}/edit`,
-        );
+        void navigate(managePath);
       }}
     >
       <AppIcon id="pencil" size={14} />

@@ -27,6 +27,7 @@ import { useClipboardRow } from '@/palette/use-clipboard-row';
 import { usePaletteItems } from '@/palette/use-palette-items';
 import { usePaletteKeys } from '@/palette/use-palette-keys';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
+import { usePreloadActive } from '@/routes/use-preload';
 
 /** How long a list may take before the search glyph becomes a spinner. */
 const SLOW_LIST_MS = 150;
@@ -75,6 +76,10 @@ export function PalettePanel() {
   const icons = useCatalogueIcons(iconIds);
   const current = Math.min(active, Math.max(0, layout.options.length - 1));
   const option = layout.options[current];
+  const command = option?.kind === 'item' ? option.item.primary.command : undefined;
+
+  usePreloadActive(command?.type === 'go' ? command.to : undefined);
+
   const isLoading = useAfter(
     sources.some((source) => source.isPending),
     SLOW_LIST_MS,

@@ -7,27 +7,17 @@ import { createRoot } from 'react-dom/client';
 import '@/i18n/instance';
 
 import { App } from '@/app';
+import { isOnlyPreloading } from '@/lib/loadable';
+import { reloadForBuild } from '@/lib/reload-for-build';
 import { reportCrash } from '@/lib/report-crash';
 import '@/styles/globals.css';
 
-const RELOADED_AT_KEY = 'nebula.chunk-reload-at';
-
-// A page left open across an update asks for a chunk the new build no longer has. Reading the
-// page again gets the new build; at most once a minute, so a server that is away cannot loop it.
+// A page left open across an update asks for a piece the new build no longer has. One read ahead
+// that is not there is nobody's yet: it is asked for again when it is opened.
 window.addEventListener('vite:preloadError', () => {
-  try {
-    const reloadedAt = Number(sessionStorage.getItem(RELOADED_AT_KEY) ?? 0);
-
-    if (Date.now() - reloadedAt < 60_000) {
-      return;
-    }
-
-    sessionStorage.setItem(RELOADED_AT_KEY, String(Date.now()));
-  } catch {
-    return;
+  if (!isOnlyPreloading()) {
+    reloadForBuild();
   }
-
-  window.location.reload();
 });
 
 // What no component caught: an event handler's failure, a promise nobody waited for.

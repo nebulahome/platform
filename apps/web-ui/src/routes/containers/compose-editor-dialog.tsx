@@ -17,7 +17,7 @@
  * fill - needs `docker compose` to say more than the names of the services, and waits for it.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
@@ -31,6 +31,7 @@ import {
   AppIcon,
   Button,
   GroupLabel,
+  Loading,
   Modal,
   ModalMark,
   Segmented,
@@ -45,10 +46,14 @@ import {
 } from '@/containers/api';
 import { isApiError } from '@/lib/api-error';
 import { toMessage } from '@/lib/error-message';
+import { loadable } from '@/lib/loadable';
 import { composePath } from '@/routes/containers/container-card';
 
 /** The editor, loaded when a dialog that writes a file first opens. */
-const YamlEditor = lazy(async () => import('@/routes/containers/yaml-editor'));
+const YamlEditor = loadable(
+  async () => (await import('@/routes/containers/yaml-editor')).default,
+  () => <Loading className="h-64 bg-surface-raised" />,
+);
 
 /** What the dialog is for: a new project, or a change to one; null while it is shut. */
 export type ComposeTarget =
@@ -391,23 +396,15 @@ function ComposeForm(props: ComposeFormProps) {
                 </span>
               )}
             </div>
-            <Suspense
-              fallback={
-                <div className="h-64 bg-surface-raised px-3 py-2 text-ui text-foreground-subtle">
-                  {t('containers.composeEditorDialog.openingTheEditor', 'Opening the editor…')}
-                </div>
-              }
-            >
-              <YamlEditor
-                label={t('containers.composeEditorDialog.composeFile', 'Compose file')}
-                value={file}
-                problems={problems}
-                onChange={(text) => {
-                  setFile(text);
-                  setChecked(null);
-                }}
-              />
-            </Suspense>
+            <YamlEditor
+              label={t('containers.composeEditorDialog.composeFile', 'Compose file')}
+              value={file}
+              problems={problems}
+              onChange={(text) => {
+                setFile(text);
+                setChecked(null);
+              }}
+            />
           </div>
 
           <div className="flex flex-col gap-2">
@@ -426,19 +423,17 @@ function ComposeForm(props: ComposeFormProps) {
                   : t('containers.composeEditorDialog.showTheEnvFile', 'Show the .env file')}
             </button>
             {isEnvShown ? (
-              <Suspense fallback={null}>
-                <YamlEditor
-                  label={t('containers.composeEditorDialog.envFile', 'The .env file')}
-                  value={env}
-                  minHeight="5rem"
-                  maxHeight="12rem"
-                  placeholder={t('containers.composeEditorDialog.tzEuropeRome', 'TZ=Europe/Rome')}
-                  onChange={(text) => {
-                    setEnv(text);
-                    setChecked(null);
-                  }}
-                />
-              </Suspense>
+              <YamlEditor
+                label={t('containers.composeEditorDialog.envFile', 'The .env file')}
+                value={env}
+                minHeight="5rem"
+                maxHeight="12rem"
+                placeholder={t('containers.composeEditorDialog.tzEuropeRome', 'TZ=Europe/Rome')}
+                onChange={(text) => {
+                  setEnv(text);
+                  setChecked(null);
+                }}
+              />
             ) : null}
           </div>
 

@@ -16,14 +16,15 @@
  * recognise it takes it, and the platform takes the rest. A device is removed from its own page.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { MatterIdentity, MatterNode, MatterStatus } from '@nebulahome/contracts';
-import { AppIcon, Button, HeroFact, Note, TabPanel, toast } from '@nebulahome/ui';
+import { AppIcon, Button, HeroFact, Loading, Note, TabPanel, toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { toMessage } from '@/lib/error-message';
+import { loadable } from '@/lib/loadable';
 import { signalled } from '@/lib/signalled';
 import { useTab } from '@/lib/use-tab';
 import { fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
@@ -48,10 +49,9 @@ import { RestartBroker } from '@/routes/library/restart-broker';
 import { useVendorsById } from '@/routes/library/transport-marks';
 
 /** The network map, read only when its tab is opened: it brings the graph library with it. */
-const NetworkGraph = lazy(async () =>
-  import('@/routes/library/broker-matter/network-graph').then((module) => ({
-    default: module.NetworkGraph,
-  })),
+const NetworkGraph = loadable(
+  async () => (await import('@/routes/library/broker-matter/network-graph')).NetworkGraph,
+  () => <Loading />,
 );
 
 /** The tabs of the page; the first is the page itself. */
@@ -347,9 +347,7 @@ export function MatterBrokerPage() {
 
           {tab === 'network' ? (
             <TabPanel idPrefix="matter" id="network">
-              <Suspense fallback={null}>
-                <NetworkGraph network={network.data} rows={rows} icons={icons} />
-              </Suspense>
+              <NetworkGraph network={network.data} rows={rows} icons={icons} />
             </TabPanel>
           ) : null}
 

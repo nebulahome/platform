@@ -5,7 +5,7 @@
  * Problems that stop it (a wrong shape, a part the type has not got, an entity this house has
  * not got). A file without problems goes into the page's draft, and Save keeps it.
  */
-import { lazy, Suspense, useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -23,10 +23,21 @@ import {
   type AliasTypeDef,
   type AliasView,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, Card, copyText, GroupLabel, TabPanel, Tabs, toast } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  Card,
+  copyText,
+  GroupLabel,
+  Loading,
+  TabPanel,
+  Tabs,
+  toast,
+} from '@nebulahome/ui';
 
 import { useInstalledPackages } from '@/extensions/use-packages';
 import { relativeTime } from '@/lib/format-time';
+import { loadable } from '@/lib/loadable';
 import { codeEntityReads } from '@/library/alias-model';
 import { saveJsonFile } from '@/library/library-file';
 import type { AliasDraft } from '@/routes/library/aliases/alias-page';
@@ -38,7 +49,11 @@ import { useEntityDirectory } from '@/routes/library/entity-picker/use-entity-di
 /** What `device` may be in a file: code, never translated. */
 const FILE_DEVICES = ['aliases', '{ "virtual": name }', '{ "device": name }'];
 
-const JsonEditor = lazy(async () => import('@/routes/containers/yaml-editor'));
+/** The editor, read when the tab is first opened. */
+const JsonEditor = loadable(
+  async () => (await import('@/routes/containers/yaml-editor')).default,
+  () => <Loading className="h-80" />,
+);
 
 /**
  * An alias's file entry, from its draft.
@@ -316,16 +331,14 @@ export function AliasFileTab(props: AliasFileTabProps) {
         </Button>
       </EditorHead>
       <div className="p-3">
-        <Suspense fallback={<div className="h-80" />}>
-          <JsonEditor
-            label={t('library.aliasPage.file', 'File')}
-            value={text}
-            onChange={edit}
-            isReadOnly={!canEdit}
-            minHeight="320px"
-            maxHeight="640px"
-          />
-        </Suspense>
+        <JsonEditor
+          label={t('library.aliasPage.file', 'File')}
+          value={text}
+          onChange={edit}
+          isReadOnly={!canEdit}
+          minHeight="320px"
+          maxHeight="640px"
+        />
       </div>
       {/[Aa]uthorization/u.test(aliasEntryCode(entry ?? savedEntry)) ? (
         <p className="flex items-center gap-1.5 border-t border-border px-4 py-2 text-caption text-warning">

@@ -5,21 +5,24 @@
  * Kept apart from the dialog so the shell does not carry the entity's sheet, a third of the app's
  * first script: the dialog is read the first time an entity is opened.
  */
-import { lazy, Suspense } from 'react';
 import { useSearchParams } from 'react-router';
 
+import { loadable } from '@/lib/loadable';
 import { ENTITY_PARAM, ENTITY_VIEW_PARAM } from '@/routes/library/entity/entity-path';
 
-/**
- * The dialog, read when the first entity is opened.
- *
- * @returns The dialog's module, as `lazy` takes it.
- */
-const EntityDialog = lazy(async () => {
-  const module = await import('@/routes/library/entity/entity-dialog');
+/** The dialog, read when the first entity is opened. */
+const EntityDialog = loadable(
+  async () => (await import('@/routes/library/entity/entity-dialog')).EntityDialog,
+);
 
-  return { default: module.EntityDialog };
-});
+/**
+ * Reads the dialog's code ahead of its being opened.
+ *
+ * @returns Once it is here, or could not be had.
+ */
+export async function preloadEntityDialog(): Promise<void> {
+  return EntityDialog.preload();
+}
 
 /**
  * Opens the dialog of the entity the address names, over whatever page is open.
@@ -51,13 +54,11 @@ export function EntityDialogHost() {
   };
 
   return (
-    <Suspense fallback={null}>
-      <EntityDialog
-        key={`${entityId}:${asked ?? ''}`}
-        entityId={entityId}
-        initialView={asked === 'settings' || asked === 'history' ? asked : undefined}
-        onClose={close}
-      />
-    </Suspense>
+    <EntityDialog
+      key={`${entityId}:${asked ?? ''}`}
+      entityId={entityId}
+      initialView={asked === 'settings' || asked === 'history' ? asked : undefined}
+      onClose={close}
+    />
   );
 }

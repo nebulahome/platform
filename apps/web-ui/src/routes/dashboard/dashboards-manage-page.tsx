@@ -399,6 +399,7 @@ export function DashboardsManagePage() {
                           'Edit the layout of {{name}}',
                           { name: dashboard.name },
                         )}
+                        data-opens={dashboardEditorPath(dashboard.id)}
                         onClick={() => {
                           void navigate(dashboardEditorPath(dashboard.id));
                         }}

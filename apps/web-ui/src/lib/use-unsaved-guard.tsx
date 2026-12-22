@@ -14,6 +14,7 @@ import { useNavigate, type To } from 'react-router';
 
 import { AppIcon, Button, Modal, ModalActions } from '@nebulahome/ui';
 
+import { appLinkAt } from '@/lib/app-link';
 import { holdPaths } from '@/lib/open-path';
 
 /** What the guard needs. */
@@ -58,18 +59,7 @@ function appLinkOf(event: MouseEvent): string | null {
     return null;
   }
 
-  const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
-
-  if (
-    !(anchor instanceof HTMLAnchorElement) ||
-    (anchor.target !== '' && anchor.target !== '_self')
-  ) {
-    return null;
-  }
-
-  const url = new URL(anchor.href, window.location.href);
-
-  return url.origin === window.location.origin ? `${url.pathname}${url.search}${url.hash}` : null;
+  return appLinkAt(event.target);
 }
 
 /**
