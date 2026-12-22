@@ -5,7 +5,7 @@
  * it is there - then the work. It runs as root in the container, and only there does it restore
  * or mount a share; elsewhere it still backs up to a folder, and says what it cannot do.
  */
-import { BusClient, connectBus } from '@nebulahome/bus';
+import { BusClient, connectBus, followLogPolicy } from '@nebulahome/bus';
 import { loadConfigOrExit, notifyReady } from '@nebulahome/config';
 import { ERROR_CODES, EXIT_CODES, isNebulaError } from '@nebulahome/contracts';
 import { assertSchemaVersion, createDatabase } from '@nebulahome/db';
@@ -76,6 +76,9 @@ async function start(): Promise<void> {
     signal: startupAbort.signal,
   });
   const client = new BusClient({ transport: bus.transport, source: SERVICE_NAME, logger });
+
+  followLogPolicy(client, logger, { kind: 'service', id: SERVICE_NAME });
+
   const service = new BackupService({ config, db: database.db, client, logger });
 
   await service.start(() => serveBackup(client, service));

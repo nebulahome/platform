@@ -22,6 +22,7 @@ import type {
 } from '@nebulahome/package-runtime';
 
 import { vendorOfTransport } from './account-lookups.js';
+import { vendorLoggerOf } from './vendor-loggers.js';
 
 /** What the pool needs. */
 export type SessionPoolOptions = {
@@ -111,10 +112,7 @@ export class SessionPool {
 
     // Registered before the first await: instances started together on one broker would
     // otherwise each open their own connection, and every message would be taken in once per copy.
-    const logger = this.#options.logger.child({
-      ...(vendorId === null ? {} : { vendorId }),
-      instanceId: holder,
-    });
+    const logger = vendorLoggerOf(this.#options.logger, vendorId).child({ instanceId: holder });
     const entry: Entry = {
       opening: this.#open(transport, transportId, config, key, logger),
       holders: new Set([holder]),

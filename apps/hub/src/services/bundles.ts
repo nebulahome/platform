@@ -35,6 +35,7 @@ import { createSerialSessions } from '../serial/sessions.js';
 import { createUdpSockets } from '../transports/managed-udp.js';
 
 import { createBundleSdk } from './bundle-sdk.js';
+import { vendorLoggerOf } from './vendor-loggers.js';
 
 export {
   mergeBundleResults,
@@ -141,7 +142,7 @@ function runtimeOptions(options: Omit<LoadBundlesOptions, 'directory'>) {
      */
     createSdk: (manifest: VendorManifest): VendorSdk => {
       // Its lines say whose they are: the Logs page tells one integration from another by it.
-      const vendorLogger = logger.child({ vendorId: manifest.id });
+      const vendorLogger = vendorLoggerOf(logger, manifest.id);
       const udp = createUdpSockets(vendorLogger);
       const modbus = createModbusSessions(options.modbus);
       const serial = createSerialSessions(options.serial, manifest.id);

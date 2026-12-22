@@ -9,7 +9,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
-import { BusClient, connectBus } from '@nebulahome/bus';
+import { BusClient, connectBus, followLogPolicy } from '@nebulahome/bus';
 import { loadConfigOrExit, notifyReady, resolveDataLayout } from '@nebulahome/config';
 import { ERROR_CODES, EXIT_CODES, isNebulaError } from '@nebulahome/contracts';
 import { assertSchemaVersion, createDatabase, secretsKeyFrom } from '@nebulahome/db';
@@ -100,6 +100,9 @@ async function start(): Promise<void> {
     signal: startupAbort.signal,
   });
   const client = new BusClient({ transport: bus.transport, source: SERVICE_NAME, logger });
+
+  followLogPolicy(client, logger, { kind: 'service', id: SERVICE_NAME });
+
   const layout = resolveDataLayout(config);
   const localPackagesFolder = localPackagesDirectory(config);
   const localPackages = new LocalPackageReleases(localPackagesFolder, logger);

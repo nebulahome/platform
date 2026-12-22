@@ -82,6 +82,11 @@ export function startCommandRouter(options: CommandRouterOptions): BusSubscripti
         });
       }
 
+      context.logger.debug(
+        { entityId: target.entityId, capability: target.capability, command: request.command },
+        'A command for an entity',
+      );
+
       return dispatcher.dispatch({
         entityId: target.entityId,
         capability: target.capability,
