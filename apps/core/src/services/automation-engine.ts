@@ -35,7 +35,6 @@ import {
   busSubjects,
   ConflictError,
   isNebulaError,
-  missingOf,
   numericReadingOf,
   referencesOfDefinition,
   stateTokenOf,
@@ -101,7 +100,7 @@ import {
 import { CallCounter, decideWebhook, webhookTargets } from '../domain/automation/webhook.js';
 import type { EntityDirectory } from '../domain/entity-directory.js';
 import type { EntityRegistry, IngestResult } from '../domain/entity-registry.js';
-import type { HouseIndex } from '../domain/house-index.js';
+import { missingWords, type HouseIndex } from '../domain/house-index.js';
 import {
   automationIdByKey,
   insertRun,
@@ -1542,38 +1541,14 @@ export class AutomationEngine {
 
     // An automation naming an entity, area, or tag the house does not have is refused whole rather
     // than run to the step that fails: the list shows it in error until somebody picks one.
-    const references = referencesOfDefinition(record.definition);
-    const missing = missingOf(references, {
-      /**
-       * Checks whether an entity id is registered in the directory.
-       *
-       * @param id - Entity id.
-       * @returns True when registered.
-       */
-      entity: (id) => this.#options.directory.get(id as EntityId) !== undefined,
-      /**
-       * Checks whether an area key exists in the house index.
-       *
-       * @param key - Area key.
-       * @returns True when present.
-       */
-      area: (key) => this.#options.house.house.areas.has(key),
-      /**
-       * Checks whether a tag key exists in the house index.
-       *
-       * @param key - Tag key.
-       * @returns True when present.
-       */
-      tag: (key) => this.#options.house.house.tagKeys.has(key),
-    });
-    const missingList = [
-      ...missing.entities,
-      ...missing.areas.map((key) => `area ${key}`),
-      ...missing.tags.map((key) => `tag ${key}`),
-    ];
+    const missing = missingWords(
+      referencesOfDefinition(record.definition),
+      this.#options.house.house,
+      (id) => this.#options.directory.get(id as EntityId) !== undefined,
+    );
 
-    if (missingList.length > 0) {
-      const reason = `It names things that do not exist: ${missingList.join(', ')}`;
+    if (missing !== '') {
+      const reason = `It names things that do not exist: ${missing}`;
 
       this.#refuse(slot, trigger, reason);
 
@@ -1947,6 +1922,15 @@ export class AutomationEngine {
         return record === undefined ? undefined : new Set(record.capabilities.keys());
       },
       /**
+       * The limits an entity declared for a capability.
+       *
+       * @param entityId - The entity.
+       * @param capability - Which.
+       * @returns Its params, or undefined when it has none.
+       */
+      paramsOf: (entityId, capability) =>
+        this.#options.directory.get(entityId as EntityId)?.capabilities.get(capability),
+      /**
        * Returns an entity's live capability state for rollback.
        *
        * @param entityId - The entity.
@@ -1984,15 +1968,24 @@ export class AutomationEngine {
           const reply = await this.#options.scenes.apply(
             { key: sceneKey },
             {
+              startedBy: scope.startedBy,
               context,
               traceId,
               deadlineMs: Math.max(1_000, scope.remainingMs()),
               signal,
             },
           );
-          const firstError = reply.members.find((member) => member.error !== null)?.error ?? null;
+          const { entities } = reply.outcome;
+          const failed = entities.filter(
+            (entity) => entity.result === 'failed' || entity.result === 'rolled_back',
+          );
 
-          return { found: true, applied: reply.applied, failed: reply.failed, firstError };
+          return {
+            found: true,
+            applied: entities.filter((entity) => entity.result === 'ok').length,
+            failed: failed.length,
+            firstError: failed.find((entity) => entity.error !== undefined)?.error ?? null,
+          };
         } catch (error: unknown) {
           if (isNebulaError(error) && error.code === 'NOT_FOUND') {
             return { found: false };

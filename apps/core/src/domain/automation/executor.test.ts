@@ -151,6 +151,7 @@ function fakePorts(overrides: Partial<ExecutorPorts> = {}): { ports: ExecutorPor
     waitForTrigger: () => Promise.resolve(false),
     membersOf: resolveMembers,
     capabilitiesOf: (entityId) => defaultCaps[entityId],
+    paramsOf: () => undefined,
     snapshot: (entityId) => defaultSnapshots[entityId],
     command: (entityId, capability, params) => {
       world.commands.push({ entityId, params: { ...params, capability } });

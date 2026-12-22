@@ -32,7 +32,6 @@ import {
   type CapabilityName,
   type CapabilityState,
   type ConditionNode,
-  type EntityId,
   type JsonObject,
   type Target,
   type TraceEntity,
@@ -41,12 +40,7 @@ import {
   type TriggerOutcome,
 } from '@nebulahome/contracts';
 
-import {
-  FAN_OUT_CONCURRENCY,
-  forEachConcurrently,
-  rollBack,
-  ROLLED_BACK_DETAIL,
-} from '../fan-out.js';
+import { sendToMembers, type FanOutMember } from '../fan-out.js';
 
 import type { ConditionOutcome } from './conditions.js';
 import type { TraceRecorder } from './trace.js';
@@ -83,6 +77,9 @@ export type ExecutorPorts = {
 
   /** Capabilities registered for an entity, or undefined when it is not registered. */
   readonly capabilitiesOf: (entityId: string) => ReadonlySet<string> | undefined;
+
+  /** The limits an entity declared for one of its capabilities. */
+  readonly paramsOf: (entityId: string, capability: CapabilityName) => JsonObject | undefined;
 
   /** Live capability state of an entity before a command block, for rollback. */
   readonly snapshot: (entityId: string) => CapabilityState | undefined;
@@ -239,18 +236,6 @@ function messageOf(error: unknown): string {
   const message = error instanceof Error && error.message.length > 0 ? error.message : 'Failed';
 
   return message.slice(0, 500);
-}
-
-/**
- * The name of a command body, for a trace line.
- *
- * @param params - The body, `{ command: 'set_level', level: 60 }`.
- * @returns `set_level`, or `a command` when it has none.
- */
-function commandNameOf(params: Readonly<Record<string, unknown>>): string {
-  const name = params['command'];
-
-  return typeof name === 'string' ? name : 'a command';
 }
 
 /**
@@ -737,66 +722,33 @@ export class Executor {
     at: Date,
     signal: AbortSignal,
   ): Promise<void> {
-    /** Working outcome for one member of a command block. */
-    type MemberWork = {
-      readonly entityId: string;
-      readonly present: boolean;
-      readonly before: CapabilityState | undefined;
-      result: 'ok' | 'failed' | 'skipped' | 'rolled_back';
-      detail?: string;
-      error?: string;
-      readonly sentCaps: CapabilityName[];
-    };
-
     /**
-     * Converts a member work item into a bounded trace entity entry.
-     *
-     * @param entry - The member outcome.
-     * @returns The trace entry.
-     */
-    const toTraceEntity = (entry: MemberWork): TraceEntity => ({
-      entityId: entry.entityId,
-      result: entry.result,
-      ...(entry.detail === undefined ? {} : { detail: entry.detail.slice(0, 200) }),
-      ...(entry.error === undefined ? {} : { error: entry.error.slice(0, 500) }),
-    });
-
-    /**
-     * Creates a work entry for a member present in the house.
+     * An entity to send the block's commands to.
      *
      * @param entityId - The entity id.
-     * @returns The work entry.
+     * @returns The member.
      */
-    const presentEntry = (entityId: string): MemberWork => ({
-      entityId,
-      present: true,
-      before: action.onFailure === 'rollback' ? this.#ports.snapshot(entityId) : undefined,
-      result: 'ok',
-      sentCaps: [],
-    });
+    const present = (entityId: string): FanOutMember => ({ entityId, commands: action.commands });
 
     /**
-     * Creates a failed work entry for an explicit target missing from the house.
+     * An entity the block names and the house does not have.
      *
      * @param entityId - The missing entity id.
-     * @returns The failed work entry.
+     * @returns The member, refused.
      */
-    const missingEntry = (entityId: string): MemberWork => ({
+    const absent = (entityId: string): FanOutMember => ({
       entityId,
-      present: false,
-      before: undefined,
-      result: 'failed',
-      error: 'Entity does not exist',
-      sentCaps: [],
+      commands: [],
+      refusal: 'Entity does not exist',
     });
 
-    const work: MemberWork[] = [];
+    const members: FanOutMember[] = [];
 
     if (action.target.kind === 'entity') {
-      const present = this.#ports.membersOf(action.target).length > 0;
+      const { entityId } = action.target;
 
-      work.push(
-        present ? presentEntry(action.target.entityId) : missingEntry(action.target.entityId),
+      members.push(
+        this.#ports.membersOf(action.target).length > 0 ? present(entityId) : absent(entityId),
       );
     } else if (action.target.kind === 'entities') {
       const matched = new Set(this.#ports.membersOf(action.target));
@@ -805,171 +757,83 @@ export class Executor {
         const inHouse = this.#ports.membersOf({ kind: 'entity', entityId }).length > 0;
 
         if (!inHouse) {
-          work.push(missingEntry(entityId));
+          members.push(absent(entityId));
         } else if (matched.has(entityId)) {
-          work.push(presentEntry(entityId));
+          members.push(present(entityId));
         }
       }
     } else {
-      const members = this.#ports.membersOf(action.target);
+      const resolved = this.#ports.membersOf(action.target);
 
-      if (members.length > MAX_TARGET_MEMBERS) {
-        const message = `The target holds ${String(members.length)} entities; a block acts on at most ${String(MAX_TARGET_MEMBERS)}.`;
+      if (resolved.length > MAX_TARGET_MEMBERS) {
+        const message = `The target holds ${String(resolved.length)} entities; a block acts on at most ${String(MAX_TARGET_MEMBERS)}.`;
 
         this.#record(action, path, at, 'failed', { error: message });
         throw new ActionFailed(message, path);
       }
 
-      if (members.length === 0) {
-        this.#record(action, path, at, 'ok', { detail: 'no entity to act on' });
-
-        return;
-      }
-
-      for (const entityId of members) {
-        work.push(presentEntry(entityId));
-      }
+      members.push(...resolved.map(present));
     }
 
-    if (work.length === 0) {
+    if (members.length === 0) {
       this.#record(action, path, at, 'ok', { detail: 'no entity to act on' });
 
       return;
     }
 
-    await forEachConcurrently(work, FAN_OUT_CONCURRENCY, async (entry) => {
-      if (!entry.present) {
-        return;
-      }
-
-      const capabilities = this.#ports.capabilitiesOf(entry.entityId);
-
-      if (capabilities === undefined) {
-        entry.result = 'failed';
-        entry.error = 'Entity is not registered';
-
-        return;
-      }
-
-      const applicable = action.commands.filter((step) => capabilities.has(step.capability));
-      const lacked = [
-        ...new Set(
-          action.commands
-            .filter((step) => !capabilities.has(step.capability))
-            .map((step) => step.capability),
-        ),
-      ];
-
-      if (applicable.length === 0) {
-        entry.result = 'skipped';
-        entry.detail = `lacks ${lacked.join(', ')}`;
-
-        return;
-      }
-
-      const sent: string[] = [];
-
-      for (const step of applicable) {
-        const name = commandNameOf(step.params);
-
-        try {
-          // One after the other per entity; the first refused ends that member.
-          // eslint-disable-next-line no-await-in-loop -- each waits for the one before it
-          await this.#ports.command(
-            entry.entityId,
-            step.capability as CapabilityName,
-            step.params as JsonObject,
-            signal,
-          );
-        } catch (error: unknown) {
-          this.#checkAbort(signal);
-          entry.result = 'failed';
-          entry.error = `${name}: ${messageOf(error)}`;
-
-          if (sent.length > 0) {
-            entry.detail = `sent ${sent.join(', ')}`;
-          }
-
-          return;
-        }
-
-        sent.push(name);
-        entry.sentCaps.push(step.capability as CapabilityName);
-      }
-
-      entry.result = 'ok';
-      entry.detail =
-        lacked.length === 0
-          ? `sent ${sent.join(', ')}`
-          : `sent ${sent.join(', ')}; lacks ${lacked.join(', ')}`;
+    const outcomes = await sendToMembers(members, action.onFailure, {
+      capabilitiesOf: this.#ports.capabilitiesOf,
+      paramsOf: this.#ports.paramsOf,
+      snapshot: this.#ports.snapshot,
+      /**
+       * Sends one command.
+       *
+       * @param entityId - The entity.
+       * @param step - The command.
+       */
+      send: async (entityId, step) => {
+        await this.#ports.command(
+          entityId,
+          step.capability as CapabilityName,
+          step.params as JsonObject,
+          signal,
+        );
+      },
+      /** Ends the run when it was cancelled meanwhile, rather than noting a failure. */
+      onRefused: () => {
+        this.#checkAbort(signal);
+      },
     });
-
-    const failed = work.filter((entry) => entry.result === 'failed');
+    const entities = outcomes.map(({ entityId, result, detail, error }): TraceEntity => ({
+      entityId,
+      result,
+      ...(detail === undefined ? {} : { detail }),
+      ...(error === undefined ? {} : { error }),
+    }));
+    const single = outcomes.length === 1 ? outcomes[0] : undefined;
+    const failed = outcomes.filter((entry) => entry.result === 'failed');
 
     if (failed.length === 0) {
-      const okCount = work.filter((entry) => entry.result === 'ok').length;
-      const single = work.length === 1 ? work[0] : undefined;
+      const okCount = outcomes.filter((entry) => entry.result === 'ok').length;
 
       this.#record(action, path, at, 'ok', {
-        entities: work.map(toTraceEntity),
+        entities,
         detail:
           single === undefined
-            ? `sent to ${String(okCount)} of ${String(work.length)}`
+            ? `sent to ${String(okCount)} of ${String(outcomes.length)}`
             : single.detail,
       });
 
       return;
     }
 
-    if (action.onFailure === 'rollback') {
-      const byEntity = new Map(work.map((entry) => [entry.entityId, entry]));
-      const toRollBack = work.flatMap((entry) =>
-        entry.sentCaps.length === 0
-          ? []
-          : [
-              {
-                entityId: entry.entityId as EntityId,
-                before: entry.before,
-                touched: Object.fromEntries(entry.sentCaps.map((cap) => [cap, {}])),
-              },
-            ],
-      );
-      const rollbackResults = await rollBack(toRollBack, async (entityId, capability, command) => {
-        await this.#ports.command(entityId, capability, command, signal);
-      });
-
-      for (const [entityId, result] of rollbackResults) {
-        const entry = byEntity.get(entityId);
-
-        if (entry === undefined) {
-          continue;
-        }
-
-        if (entry.result === 'ok') {
-          if (result.ok) {
-            entry.result = 'rolled_back';
-            entry.detail = ROLLED_BACK_DETAIL;
-          } else if (result.error !== undefined) {
-            entry.error = result.error;
-          }
-        } else if (entry.result === 'failed') {
-          const note = result.ok ? ROLLED_BACK_DETAIL : result.error;
-
-          if (note !== undefined) {
-            entry.detail = entry.detail === undefined ? note : `${entry.detail}; ${note}`;
-          }
-        }
-      }
-    }
-
-    const single = work.length === 1 ? work[0] : undefined;
     const error =
       single === undefined
-        ? `${String(failed.length)} of ${String(work.length)} failed`
+        ? `${String(failed.length)} of ${String(outcomes.length)} failed`
         : (single.error ?? '1 of 1 failed');
 
     this.#record(action, path, at, 'failed', {
-      entities: work.map(toTraceEntity),
+      entities,
       error,
       ...(single?.detail === undefined ? {} : { detail: single.detail }),
     });

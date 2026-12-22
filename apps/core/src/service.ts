@@ -472,13 +472,6 @@ export class CoreService {
       updateWaitMs: config.CORE_UPDATE_WAIT_MS,
     });
 
-    const sceneEngine = new SceneEngine({
-      db,
-      registry: this.#registry,
-      dispatcher,
-      logger,
-    });
-
     // The location data `api` downloads: countries and networks of webhook callers and of the firewall's
     // connections. Read again every minute, so a new copy is picked up without telling core.
     const geo = await openGeo(resolveDataLayout(config).geoip);
@@ -502,6 +495,16 @@ export class CoreService {
     await houseIndex.reload();
     this.#unsubscribeDirectory = this.#directory.onChange(() => {
       houseIndex.scheduleReload();
+    });
+
+    const sceneEngine = new SceneEngine({
+      db,
+      client,
+      registry: this.#registry,
+      directory: this.#directory,
+      house: houseIndex,
+      dispatcher,
+      logger,
     });
 
     const automationEngine = new AutomationEngine({

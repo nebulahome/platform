@@ -1,7 +1,7 @@
 /**
  * The subject the API applies a scene on.
  *
- * The API checks who pressed Apply and which members they may command; `core` applies the rest.
+ * The API checks who pressed Apply and which entities they may command; `core` sends to no other.
  * Served a few at a time: an apply waits on every member's acknowledgement, and one scene of
  * slow lamps must not hold another scene's apply behind it.
  */
@@ -38,22 +38,20 @@ export function startSceneService(options: SceneServiceOptions): BusSubscription
     applySceneRequestSchema,
 
     /**
-     * Applies one scene.
+     * Applies one scene, or tries some members of one being edited.
      *
-     * @param request - Which scene, what to skip, the cause and the deadline.
+     * @param request - Which, what may be commanded, the cause and the deadline.
      * @param context - The request's envelope, for its trace id.
-     * @returns How each member fared.
+     * @returns How each entity fared.
      */
-    async (request: ApplySceneRequest, context: MessageContext): Promise<ApplySceneReply> =>
-      options.engine.apply(
-        { id: request.sceneId },
-        {
-          skip: request.skip,
-          context: request.context,
-          traceId: context.header.traceId,
-          deadlineMs: request.deadlineMs,
-        },
-      ),
+    async (request: ApplySceneRequest, context: MessageContext): Promise<ApplySceneReply> => {
+      const { scene, ...rest } = request;
+      const how = { ...rest, traceId: context.header.traceId };
+
+      return 'id' in scene
+        ? options.engine.apply({ id: scene.id }, how)
+        : options.engine.try(scene.members, scene.only, how);
+    },
     { concurrency: APPLY_CONCURRENCY },
   );
 }
