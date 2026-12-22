@@ -43,8 +43,8 @@ export type BlockCellProps = BlockShellState & {
   /** Whether it will be off: its words are plain. */
   readonly isMuted?: boolean;
 
-  /** Whether what it names is not there. */
-  readonly isMissing?: boolean;
+  /** Whether something is wrong with it - what it names is not there, it did not answer: red. */
+  readonly isWrong?: boolean;
 
   /** Changed since the last save. */
   readonly isEdited?: boolean;
@@ -78,7 +78,7 @@ const RING = {
     'border-[var(--lane)] bg-[color-mix(in_srgb,var(--lane)_7%,var(--color-surface))] [--ring:0_0_0_4px_color-mix(in_srgb,var(--lane)_22%,transparent)]',
   picked:
     'border-primary bg-[color-mix(in_srgb,var(--color-primary)_7%,var(--color-surface))] [--ring:0_0_0_3px_color-mix(in_srgb,var(--color-primary)_20%,transparent)]',
-  missing:
+  wrong:
     'border-danger/45 bg-surface hover:border-danger/70 [--ring:0_0_0_0_transparent] focus-visible:[--ring:var(--shadow-focus)]',
   plain:
     'border-border bg-surface hover:border-[color-mix(in_srgb,var(--lane)_45%,var(--color-border))] [--ring:0_0_0_0_transparent] focus-visible:[--ring:var(--shadow-focus)]',
@@ -101,7 +101,7 @@ export function BlockCell(props: BlockCellProps) {
     status,
     isGroup = false,
     isMuted = false,
-    isMissing = false,
+    isWrong = false,
     isEdited = false,
     isSelected = false,
     isPicked = false,
@@ -109,7 +109,7 @@ export function BlockCell(props: BlockCellProps) {
     onSelect,
     ...shell
   } = props;
-  const ring = isPicked ? 'picked' : isSelected ? 'selected' : isMissing ? 'missing' : 'plain';
+  const ring = isPicked ? 'picked' : isSelected ? 'selected' : isWrong ? 'wrong' : 'plain';
   const style: CSSProperties & Record<`--${string}`, string> = { '--lane': tint };
 
   return (
@@ -121,7 +121,7 @@ export function BlockCell(props: BlockCellProps) {
         marks={{ 'data-edited': isEdited ? '' : undefined }}
         style={style}
         className={cn(
-          'min-h-16 w-full gap-3 rounded-inner px-3 py-2.75 duration-260 focus-visible:outline-none',
+          'min-h-16 w-full gap-3 rounded-inner px-3 py-2.75 duration-260 focus-visible:outline-none max-sm:min-h-16.5 max-sm:select-none max-sm:[-webkit-touch-callout:none]',
           isGroup
             ? 'shadow-[0_4px_0_-1px_var(--color-canvas),0_5px_0_-1px_var(--color-border-strong),var(--ring)]'
             : 'shadow-(--ring)',
@@ -151,7 +151,7 @@ export function BlockCell(props: BlockCellProps) {
           <span
             className={cn(
               'w-full truncate text-[12.5px]/[1.45]',
-              isMissing
+              isWrong
                 ? 'text-danger'
                 : isMuted
                   ? 'text-foreground-subtle'

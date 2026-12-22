@@ -56,6 +56,7 @@ import { useTranslation } from 'react-i18next';
 
 import { cn } from '../lib/cn.js';
 import { isMotionReduced, playMotion } from '../lib/motion.js';
+import { isPhone } from '../lib/phone.js';
 
 import { AppIcon } from './app-icon.js';
 import { IconButton } from './icon-button.js';
@@ -83,11 +84,9 @@ import { IconButton } from './icon-button.js';
  * and one shown as a sheet on a phone slides up from the bottom: both played from script, and the
  * opening's own `dialog-in` is skipped for them (`data-grows`). Neither leaves a transform behind.
  */
+
 /** The curve the dialog's own motion follows: quick out of the start, settling softly. */
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
-
-/** Below this width a dialog that asks for it is a sheet at the foot of the window. */
-const PHONE_QUERY = '(max-width: 639.98px)';
 
 /** What a dialog shown as a sheet on a phone adds below 640 px. */
 const SHEET_ON_PHONE =
@@ -636,10 +635,7 @@ export function Modal(props: ModalProps) {
    * @param element - The dialog.
    */
   const open = useEffectEvent((element: HTMLDialogElement): void => {
-    const isSheet =
-      isSheetOnPhone &&
-      typeof globalThis.matchMedia === 'function' &&
-      globalThis.matchMedia(PHONE_QUERY).matches;
+    const isSheet = isSheetOnPhone && isPhone();
     const from =
       !isSheet && origin?.isConnected === true && !isMotionReduced() ? origin : undefined;
 

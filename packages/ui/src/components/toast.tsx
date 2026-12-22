@@ -499,9 +499,10 @@ export function Toaster() {
       {shown.map((entry) => (
         <ToastItem key={entry.id} entry={entry} />
       ))}
+      {/* `--toast-room`, on the root: what a page keeps at its bottom, which messages stand above. */}
       <Toast.Viewport
         ref={watchStack}
-        className="pointer-events-none fixed inset-x-4 bottom-4 z-50 m-0 flex list-none flex-col p-0 outline-none sm:inset-x-auto sm:right-6 sm:bottom-6"
+        className="pointer-events-none fixed inset-x-4 bottom-[calc(1rem+var(--toast-room,0px))] z-50 m-0 flex list-none flex-col p-0 outline-none sm:inset-x-auto sm:right-6 sm:bottom-[calc(1.5rem+var(--toast-room,0px))]"
       />
     </Toast.Provider>
   );
