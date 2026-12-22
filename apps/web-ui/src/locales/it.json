@@ -8670,7 +8670,8 @@
     "updates_one": "{{count}} aggiornamento",
     "updates_other": "{{count}} aggiornamenti",
     "calendar": "Calendario",
-    "firewall": "Firewall"
+    "firewall": "Firewall",
+    "pinned": "Fissate"
   },
   "onFailure": {
     "partial": "Lascia a metà",
@@ -9797,16 +9798,17 @@
         "reduced": "Ridotto",
         "system": "Sistema"
       },
-      "openOn": "Apri su",
-      "openOnNote": "La pagina su cui arrivi quando accedi.",
-      "sidebar": "Barra laterale",
-      "sidebarNote": "Compressa tiene un'icona per pagina, per avere più spazio. Una finestra più stretta di 1100 px la apre compressa.",
-      "sidebars": {
-        "collapsed": "Compressa",
-        "expanded": "Espansa"
+      "pins": {
+        "add": "Aggiungi una pagina",
+        "move": "Sposta {{name}}",
+        "moveHint": "Trascina per spostare, o usa le frecce",
+        "moved": "{{name}}: posto {{place}} di {{total}}",
+        "note": "Sempre in cima, sotto Dashboard, nell'ordine che scegli. Solo in questo browser.",
+        "package": "Pacchetto",
+        "remove": "Togli {{name}}",
+        "title": "Pagine fissate"
       },
-      "startPage": "Pagina iniziale",
-      "startup": "Avvio",
+      "sidebar": "Barra laterale",
       "theme": "Tema",
       "themeNote": "Segue il sistema operativo, a meno che tu non ne scelga uno.",
       "themes": {
@@ -10104,7 +10106,6 @@
       "notes": {
         "twoFactor": "Un codice dopo la password.",
         "motion": "Ridotto ferma il movimento di sfondo.",
-        "sidebar": "Come si apre su questo dispositivo.",
         "automaticBackups": "Partono secondo la pianificazione qui sotto.",
         "frequency": "Ogni giorno, ogni settimana o nei giorni scelti.",
         "when": "A un'ora fissa, o quando la casa è più tranquilla.",

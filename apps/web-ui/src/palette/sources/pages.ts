@@ -73,6 +73,13 @@ const PAGES: readonly StaticPage[] = [
     permission: 'device:read',
   },
   {
+    to: '/calendar',
+    label: defineMessage('nav.calendar', 'Calendar'),
+    where: WHERE.house,
+    icon: 'calendar-days',
+    permission: 'calendar:read',
+  },
+  {
     to: '/areas',
     label: defineMessage('nav.areas', 'Areas'),
     where: WHERE.house,

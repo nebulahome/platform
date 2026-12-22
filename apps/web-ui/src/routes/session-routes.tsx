@@ -32,7 +32,7 @@ import { setPathOpener } from '@/lib/open-path';
 import { AuthLayout } from '@/routes/auth-layout';
 import { ChangePasswordFooter, ChangePasswordForm } from '@/routes/change-password';
 import { FirstRun, useFirstRunFrame } from '@/routes/first-run';
-import { RETURN_TO_PARAM, safeReturnTo } from '@/routes/return-to';
+import { DEFAULT_DESTINATION, RETURN_TO_PARAM, safeReturnTo } from '@/routes/return-to';
 import { RequiresOwner, RequiresPermission } from '@/routes/settings/requires-permission';
 import { DEFAULT_SETTINGS_PAGE } from '@/routes/settings/settings-tree';
 import { PagePlaceholder, Shell } from '@/routes/shell';
@@ -46,7 +46,6 @@ import {
 } from '@/routes/sso-callback';
 import { TwoFactorFooter, TwoFactorForm } from '@/routes/two-factor';
 import { useIntroHold } from '@/routes/use-intro-hold';
-import { usePreferences } from '@/settings/preferences';
 
 // Every page is read when it is first opened, so signing in does not wait for all of them; the
 // shell holds the one place that waits (see `shell.tsx`).
@@ -398,15 +397,11 @@ function screenFor(status: SessionStatus): Screen | undefined {
  * `/devices` should end up at `/sign-in` whether or not anything re-renders in between.
  *
  * @param status - Where the session is.
- * @param startPage - Where somebody with no particular destination ends up. A preference rather
- * than a constant: "open on Devices" is a thing this browser was told, and being sent to the
- * sign-in form should not quietly forget it.
  * @param pendingReturnTo - Post-SSO destination returned by `/auth/sso/complete`, when waiting.
  * @param clearPendingReturnTo - Clears `pendingReturnTo` once the router has left auth screens.
  */
 function useAddressFollowsSession(
   status: SessionStatus,
-  startPage: string,
   pendingReturnTo: string | null,
   clearPendingReturnTo: () => void,
 ): void {
@@ -434,10 +429,7 @@ function useAddressFollowsSession(
         const requested =
           new URLSearchParams(location.search).get(RETURN_TO_PARAM) ?? pendingReturnTo;
 
-        // No destination at all is not the same as a destination that turned out to be no good.
-        // The first goes wherever this browser was told to open; the second is caller input that
-        // failed, and it lands on the dashboard rather than on anything a link could choose.
-        void navigate(requested === null ? startPage : safeReturnTo(requested), { replace: true });
+        void navigate(safeReturnTo(requested), { replace: true });
       } else if (pendingReturnTo !== null) {
         // Clear only once the router has committed a non-auth route, avoiding a race where
         // clearing inside the navigating render re-runs this effect with `pendingReturnTo === null`.
@@ -468,20 +460,14 @@ function useAddressFollowsSession(
       : `${location.pathname}${location.search}`;
     const destination = safeReturnTo(intended);
     const query =
-      destination === startPage ? '' : `?${RETURN_TO_PARAM}=${encodeURIComponent(destination)}`;
+      destination === DEFAULT_DESTINATION
+        ? ''
+        : `?${RETURN_TO_PARAM}=${encodeURIComponent(destination)}`;
 
     // Replace, not push: being sent to the sign-in screen is a correction, and a correction
     // that lands in the history means the back button walks into the page you cannot see.
     void navigate(`${screen.path}${query}`, { replace: true });
-  }, [
-    status,
-    startPage,
-    pendingReturnTo,
-    clearPendingReturnTo,
-    location.pathname,
-    location.search,
-    navigate,
-  ]);
+  }, [status, pendingReturnTo, clearPendingReturnTo, location.pathname, location.search, navigate]);
 }
 
 /**
@@ -496,7 +482,6 @@ export function SessionRoutes() {
   const pendingReturnTo = useSession((state) => state.pendingReturnTo);
   const clearPendingReturnTo = useSession((state) => state.clearPendingReturnTo);
   const isIntroHeld = useIntroHold(status !== 'starting');
-  const startPage = usePreferences((state) => state.startPage);
   const isIntro = status === 'starting' || isIntroHeld;
   const firstRun = useFirstRunFrame(status, isIntro);
   const ssoView = useSsoCallbackStore((state) => state.view);
@@ -511,7 +496,7 @@ export function SessionRoutes() {
   // The account the first run made signs in at once; its last screen stays until somebody comes in.
   const shown: SessionStatus = firstRun === null ? status : 'setup-required';
 
-  useAddressFollowsSession(shown, startPage, pendingReturnTo, clearPendingReturnTo);
+  useAddressFollowsSession(shown, pendingReturnTo, clearPendingReturnTo);
 
   useEffect(() => {
     void initialise();
@@ -556,7 +541,7 @@ export function SessionRoutes() {
   return (
     <Routes key={i18n.language}>
       <Route element={<Shell />}>
-        <Route index element={<Navigate to={startPage} replace />} />
+        <Route index element={<Navigate to={DEFAULT_DESTINATION} replace />} />
         <Route path="/dashboards" element={<DashboardPage />} />
         <Route path="/dashboards/:dashboardId" element={<DashboardPage />} />
         <Route

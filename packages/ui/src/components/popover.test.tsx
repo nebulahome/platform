@@ -118,4 +118,34 @@ describe('Popover', () => {
 
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it('goes over its control when asked and there is room, under it when there is not', () => {
+    const anchor = createRef<HTMLButtonElement>();
+    const popover = (
+      <>
+        <button ref={anchor} type="button">
+          Anchor
+        </button>
+        <Popover anchor={anchor} isOpen onClose={vi.fn()} label="Pages" side="above">
+          <p>Inside</p>
+        </Popover>
+      </>
+    );
+
+    const box = vi
+      .spyOn(HTMLButtonElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 400, 200, 48));
+    const { unmount } = render(popover);
+
+    // jsdom's window is 768px tall: 320px are left under the control, and it still goes over.
+    expect(screen.getByRole('dialog').style.bottom).toBe('372px');
+    expect(screen.getByRole('dialog').style.top).toBe('');
+    unmount();
+
+    box.mockReturnValue(new DOMRect(0, 100, 200, 48));
+    render(popover);
+
+    expect(screen.getByRole('dialog').style.top).toBe('152px');
+    box.mockRestore();
+  });
 });

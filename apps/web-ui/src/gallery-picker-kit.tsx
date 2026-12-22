@@ -635,6 +635,8 @@ export function AddTileSample() {
         dotStagger={25}
         onPress={IGNORE}
       />
+      <AddTile look="row" label="Add a page" onPress={IGNORE} />
+      <AddTile look="row" label="Add a page, its menu open" aria-expanded onPress={IGNORE} />
     </div>
   );
 }

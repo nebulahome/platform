@@ -4,6 +4,9 @@
  * turns, the placeholder reading brightens, sample icons drop into the empty slots one after another
  * and the colour dots light up. The motion is the stylesheet's (`.add-tile`); each slot and dot only says how long it
  * waits (`--d`).
+ *
+ * As a row (`look="row"`) it heads a list of rows instead - the sidebar's pinned pages - with only
+ * its "+" and its label. While the menu it opens is open, the "+" is a cross.
  */
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode, Ref } from 'react';
 
@@ -17,10 +20,13 @@ import { AppIcon } from './app-icon.js';
 /** What the add tile needs. */
 export type AddTileProps = Pick<
   ButtonHTMLAttributes<HTMLButtonElement>,
-  'aria-haspopup' | 'aria-expanded'
+  'aria-haspopup' | 'aria-expanded' | 'aria-controls'
 > & {
   /** The button, for a menu that opens from it. */
   readonly ref?: Ref<HTMLButtonElement>;
+
+  /** `tile` (default), or `row`: one line at the head of a list, without dots, note or slots. */
+  readonly look?: 'tile' | 'row';
 
   /** The visible name line: "Add room", "New tag". */
   readonly label: string;
@@ -35,7 +41,7 @@ export type AddTileProps = Pick<
   readonly note?: ReactNode;
 
   /** The glyphs dropped into the slots (5 for rooms, 4 for tags). */
-  readonly slots: readonly ReactNode[];
+  readonly slots?: readonly ReactNode[];
 
   /** A placeholder reading at the top right (rooms: "—°"). */
   readonly aside?: ReactNode;
@@ -71,17 +77,37 @@ function delay(ms: number): CSSProperties {
  */
 export function AddTile(props: AddTileProps) {
   const {
+    look = 'tile',
     label,
     ariaLabel,
     colors = [],
     note,
-    slots,
+    slots = [],
     aside,
     onPress,
     slotDelay = 80,
     dotStagger = 30,
     ...rest
   } = props;
+
+  if (look === 'row') {
+    return (
+      <button
+        {...rest}
+        type="button"
+        aria-label={ariaLabel}
+        onClick={(event) => {
+          onPress(event.currentTarget);
+        }}
+        className="add-tile add-tile-row flex h-12 w-full items-center gap-2 rounded-tile border pr-3 pl-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      >
+        <span className="add-tile-plus flex size-7 shrink-0 items-center justify-center rounded-chip border">
+          <AppIcon id="plus" size={16} />
+        </span>
+        <span className="add-tile-label truncate text-ui font-medium">{label}</span>
+      </button>
+    );
+  }
 
   return (
     <button

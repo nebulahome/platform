@@ -4,18 +4,20 @@
  * It floats 16px off the window's top, bottom and left edges, over the canvas, and the page beside
  * it always makes room: opening it pushes the page over, it never covers it.
  *
- * It reads top to bottom by scope: the dashboards you built; what the house does on its own
- * (Automate: automations, scenes, aliases); how the house is described (House: devices, areas,
- * tags, and the setup of the dashboards); what the platform runs (System: brokers, integrations,
- * packages, containers); then the settings and you. Each entry carries how many there are, read
- * from the lists the pages read, and an update waiting puts a dot on its icon.
+ * It reads top to bottom by scope: the dashboards you built, and under them the pages you pinned
+ * (Settings, Interface), in your order; what the house does on its own (Automate: automations,
+ * scenes, aliases); how the house is described and what it has planned (House: devices, calendar,
+ * areas, tags, and the setup of the dashboards); what the platform runs (System: brokers,
+ * integrations, packages, containers); then the settings and you. Each entry carries how many there
+ * are, read from the lists the pages read, and an update waiting puts a dot on its icon. A pinned
+ * page leaves its section: it is on the card once, and lit once.
  *
- * On the open card one section stands open at a time: a heading opens its section and folds the
- * one that was open, and going to a page opens the page's section the same way. The open one is
- * kept on this device with the width. A folded section still shows the row of the page you are
+ * On the open card at most one section stands open: a heading opens its section and folds the one
+ * that was open, or folds its own. Only a heading does; going to a page moves nothing. What is open
+ * is kept on this device with the width. A folded section still shows the row of the page you are
  * on, so where you are is never folded away, and a dot beside its heading says when something
- * inside wants a look. The
- * shut card shows every icon whatever is folded: an icon has no heading to be found under.
+ * inside wants a look. The shut card shows every icon whatever is folded: an icon has no heading to
+ * be found under.
  *
  * The card is 64px wide with one icon per page, or 280px with their names and counts. The button
  * that changes it is the last row at both widths, so it is always found in the same place. The
@@ -27,9 +29,9 @@
  * The width is the person's choice, kept on this device with their interface preferences; no page
  * overrides it. A window narrower than 1100px starts it shut and leaves the choice as it was.
  *
- * It shows only what the role may see: an entry without its permission is not drawn, a section
- * with nothing left is not drawn, and House is drawn only for someone who may read the devices it
- * is about.
+ * It shows only what the role may see: an entry without its permissions is not drawn, and a section
+ * with nothing left is not drawn. What describes the devices asks for reading them too; the
+ * calendar, among them in House, does not.
  *
  * Under Packages, the pages of the packages that ask for an entry (`ui.sidebar`), while they run:
  * a package managed from its own page is one click away, like the platform's own sections.
@@ -48,7 +50,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, NavLink, useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
 import { LOCALE_NAMES, type ApiPackage } from '@nebulahome/contracts';
 import { AppIcon, CatalogueIcon, cn, Kbd, Logo, type UiIconId } from '@nebulahome/ui';
@@ -59,6 +61,7 @@ import { packageAppPath } from '@/extensions/package-paths';
 import { useInstalledPackages } from '@/extensions/use-packages';
 import { defineMessage, text, type Message } from '@/i18n/messages';
 import { roleName } from '@/lib/role-names';
+import { useGlide } from '@/lib/use-glide';
 import { useMediaQuery } from '@/lib/use-media-query';
 import {
   useRailAlerts,
@@ -69,7 +72,7 @@ import {
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { usePaletteStore } from '@/palette/palette-store';
 import { paletteShortcutLabel } from '@/palette/use-palette-shortcut';
-import { useCatalogueIcons } from '@/routes/library/device-icon';
+import { useCatalogueIcons, type DeviceIcons } from '@/routes/library/device-icon';
 import { PackageLogo } from '@/routes/packages/package-tile';
 import { THEME_LABELS, usePreferences, type SidebarSection } from '@/settings/preferences';
 
@@ -85,10 +88,10 @@ type Entry = {
   readonly icon: UiIconId;
 
   /**
-   * The permission needed to open it, when one is; the entry is not drawn without it. A courtesy
-   * rather than a control - the route checks the permission itself.
+   * The permissions it is drawn with, all of them. A courtesy rather than a control - the route
+   * checks its permission itself.
    */
-  readonly permission?: string;
+  readonly permissions?: readonly string[];
 
   /** Which count it carries, when it carries one. */
   readonly count?: RailCountKey;
@@ -104,9 +107,6 @@ type Group = {
 
   readonly label: Message;
   readonly entries: readonly Entry[];
-
-  /** The permission without which the whole section is not drawn. */
-  readonly permission?: string;
 };
 
 /** The three sections, in the order they read. */
@@ -119,21 +119,21 @@ const GROUPS: readonly Group[] = [
         to: '/automations',
         label: defineMessage('nav.automations', 'Automations'),
         icon: 'zap',
-        permission: 'automation:read',
+        permissions: ['automation:read'],
         count: 'automations',
       },
       {
         to: '/scenes',
         label: defineMessage('nav.scenes', 'Scenes'),
         icon: 'layers',
-        permission: 'scene:read',
+        permissions: ['scene:read'],
         count: 'scenes',
       },
       {
         to: '/aliases',
         label: defineMessage('nav.aliases', 'Aliases'),
         icon: 'sigma',
-        permission: 'alias:read',
+        permissions: ['alias:read'],
         count: 'aliases',
       },
     ],
@@ -141,34 +141,39 @@ const GROUPS: readonly Group[] = [
   {
     id: 'house',
     label: defineMessage('nav.groups.house', 'House'),
-    permission: 'device:read',
     entries: [
       {
         to: '/devices',
         label: defineMessage('nav.devices', 'Devices'),
         icon: 'cpu',
-        permission: 'device:read',
+        permissions: ['device:read'],
         count: 'devices',
+      },
+      {
+        to: '/calendar',
+        label: defineMessage('nav.calendar', 'Calendar'),
+        icon: 'calendar-days',
+        permissions: ['calendar:read'],
       },
       {
         to: '/areas',
         label: defineMessage('nav.areas', 'Areas'),
         icon: 'house',
-        permission: 'area:read',
+        permissions: ['device:read', 'area:read'],
         count: 'areas',
       },
       {
         to: '/tags',
         label: defineMessage('nav.tags', 'Tags'),
         icon: 'tag',
-        permission: 'tag:read',
+        permissions: ['device:read', 'tag:read'],
         count: 'tags',
       },
       {
         to: '/configuration/dashboards',
         label: defineMessage('nav.dashboardSetup', 'Dashboard setup'),
         icon: 'layout-grid',
-        permission: 'dashboard:manage',
+        permissions: ['device:read', 'dashboard:manage'],
       },
     ],
   },
@@ -180,13 +185,13 @@ const GROUPS: readonly Group[] = [
         to: '/brokers',
         label: defineMessage('nav.brokers', 'Brokers'),
         icon: 'waypoints',
-        permission: 'device:read',
+        permissions: ['device:read'],
       },
       {
         to: '/integrations',
         label: defineMessage('nav.integrations', 'Integrations'),
         icon: 'library',
-        permission: 'integration:read',
+        permissions: ['integration:read'],
         count: 'integrations',
         alert: 'integrations',
       },
@@ -194,7 +199,7 @@ const GROUPS: readonly Group[] = [
         to: '/packages',
         label: defineMessage('nav.packages', 'Packages'),
         icon: 'package',
-        permission: 'package:read',
+        permissions: ['package:read'],
         count: 'packages',
         alert: 'packages',
       },
@@ -202,14 +207,14 @@ const GROUPS: readonly Group[] = [
         to: '/containers',
         label: defineMessage('nav.containers', 'Containers'),
         icon: 'container',
-        permission: 'container:read',
+        permissions: ['container:read'],
         count: 'containers',
       },
       {
         to: '/firewall',
         label: defineMessage('nav.firewall', 'Firewall'),
         icon: 'shield',
-        permission: 'firewall:read',
+        permissions: ['firewall:read'],
       },
     ],
   },
@@ -222,14 +227,6 @@ const DASHBOARDS: Entry = {
   icon: 'layout-dashboard',
 };
 
-/** The calendar's row, under the dashboards. */
-const CALENDAR: Entry = {
-  to: '/calendar',
-  label: defineMessage('nav.calendar', 'Calendar'),
-  icon: 'calendar-days',
-  permission: 'calendar:read',
-};
-
 /** The settings row, at the foot. */
 const SETTINGS: Entry = {
   to: '/settings',
@@ -240,7 +237,6 @@ const SETTINGS: Entry = {
 /** Every page the sidebar leads to, with its name and icon: where a dashboard shortcut may go. */
 export const NAV_PAGES: readonly Pick<Entry, 'to' | 'label' | 'icon'>[] = [
   DASHBOARDS,
-  CALENDAR,
   ...GROUPS.flatMap((group) => group.entries),
   SETTINGS,
 ];
@@ -255,6 +251,20 @@ export function navPageOf(pathname: string): Pick<Entry, 'to' | 'label' | 'icon'
   return NAV_PAGES.filter(
     (page) => pathname === page.to || pathname.startsWith(`${page.to}/`),
   ).sort((one, other) => other.to.length - one.to.length)[0];
+}
+
+/**
+ * The sections as far as the role may see them, each with the entries left to it: none, for some.
+ *
+ * @returns The sections, in their order.
+ */
+export function useNavGroups(): readonly Group[] {
+  const can = useSession((state) => state.can);
+
+  return GROUPS.map((group) => ({
+    ...group,
+    entries: group.entries.filter((entry) => entry.permissions?.every((key) => can(key)) ?? true),
+  }));
 }
 
 /** Narrower than this, the card starts shut. In jsdom no query matches: a wide window. */
@@ -449,7 +459,17 @@ function SearchRow() {
 
 /** What one row needs. */
 type RowProps = {
-  readonly entry: Entry;
+  /** Where it goes. */
+  readonly to: string;
+
+  /** What it is called. */
+  readonly label: string;
+
+  /** Its 20px mark: the page's glyph, a package's logo. */
+  readonly mark: ReactNode;
+
+  /** Whether it is the page you are on. */
+  readonly isCurrent: boolean;
 
   /** How many there are, when it is known. */
   readonly count?: number | undefined;
@@ -488,22 +508,20 @@ type FoldControl = {
  * @returns The row.
  */
 function Row(props: RowProps) {
-  const { entry, count, alert, fold } = props;
+  const { to, label, mark, isCurrent, count, alert, fold } = props;
   const rail = useContext(RailContext);
-  const label = text(entry.label);
   const detail = alert ?? (count === undefined ? undefined : String(count));
 
   const link = (
-    <NavLink
-      to={entry.to}
+    <Link
+      to={to}
+      aria-current={isCurrent ? 'page' : undefined}
       aria-label={rail.isCollapsed ? [label, alert].filter(Boolean).join(', ') : undefined}
-      className={({ isActive }) =>
-        cn(
-          ROW,
-          isActive ? ROW_ACTIVE : ROW_IDLE,
-          fold === undefined || rail.isCollapsed ? undefined : 'pr-9',
-        )
-      }
+      className={cn(
+        ROW,
+        isCurrent ? ROW_ACTIVE : ROW_IDLE,
+        fold === undefined || rail.isCollapsed ? undefined : 'pr-9',
+      )}
       data-tip={
         rail.isCollapsed
           ? [label, detail].filter((part) => part !== undefined).join(' · ')
@@ -512,7 +530,7 @@ function Row(props: RowProps) {
       {...rail.tip}
     >
       <span className="relative flex shrink-0">
-        <AppIcon id={entry.icon} size={20} />
+        {mark}
         {alert === undefined ? null : <AlertDot />}
       </span>
       <Fading className="grow truncate">{label}</Fading>
@@ -524,7 +542,7 @@ function Row(props: RowProps) {
           {count}
         </Fading>
       )}
-    </NavLink>
+    </Link>
   );
 
   if (fold === undefined) {
@@ -706,12 +724,12 @@ function isUnder(pathname: string, to: string): boolean {
 }
 
 /**
- * Opens one section and folds the other two: one section stands open at a time. The fold of the
- * packages' pages is left as it is. Kept with the other preferences, so it holds on reload.
+ * Opens one section and folds the others, or folds them all: at most one stands open. The fold of
+ * the packages' pages is left as it is. Kept with the other preferences, so it holds on reload.
  *
- * @param section - The section to open.
+ * @param section - The section to open; undefined folds every one.
  */
-function openSection(section: SidebarSection): void {
+function openSection(section: SidebarSection | undefined): void {
   const { foldedSections, set } = usePreferences.getState();
   const groups = GROUPS.map((group) => group.id);
   const next = [
@@ -930,7 +948,7 @@ function UserChip() {
 }
 
 /** A running package with a page that asks for an entry in the sidebar. */
-type PackagePage = ApiPackage & { ui: NonNullable<ApiPackage['ui']> };
+export type PackagePage = ApiPackage & { ui: NonNullable<ApiPackage['ui']> };
 
 /**
  * Reads the packages whose pages hang under Packages: each running package with a page that asks
@@ -938,12 +956,45 @@ type PackagePage = ApiPackage & { ui: NonNullable<ApiPackage['ui']> };
  *
  * @returns The packages, in the order they are listed.
  */
-function usePackagePages(): readonly PackagePage[] {
+export function usePackagePages(): readonly PackagePage[] {
   const { packages } = useInstalledPackages();
 
   return packages.filter(
     (found): found is PackagePage =>
       found.state === 'running' && found.ui?.page === true && found.ui.sidebar !== undefined,
+  );
+}
+
+/** What a package's mark needs. */
+type PackageMarkProps = {
+  readonly found: PackagePage;
+
+  /** The icons the packages ask for, read together. */
+  readonly icons: DeviceIcons;
+
+  /** The side, in pixels. */
+  readonly size: number;
+};
+
+/**
+ * What a package's page is marked with: the icon its entry asks for, or its logo.
+ *
+ * @param props - See {@link PackageMarkProps}.
+ * @returns The mark.
+ */
+export function PackageMark(props: PackageMarkProps) {
+  const { found, icons, size } = props;
+  const iconId = found.ui.sidebar?.icon;
+  const icon = iconId === undefined ? undefined : icons.get(iconId);
+
+  return iconId === undefined ? (
+    <PackageLogo found={found} size={size} />
+  ) : (
+    <CatalogueIcon
+      node={icon?.node ?? []}
+      frame={icon?.frame ?? { x: 0, y: 0, size: 24 }}
+      size={size}
+    />
   );
 }
 
@@ -955,8 +1006,11 @@ type PackagePagesProps = {
   /** Whether they are folded on the open card. */
   readonly isFolded: boolean;
 
-  /** The page you are on: its own entry stays when the rest are folded. */
-  readonly pathname: string;
+  /** The icons they ask for. */
+  readonly icons: DeviceIcons;
+
+  /** Whether an address is the page you are on: its entry stays when the rest are folded. */
+  readonly isCurrent: (to: string) => boolean;
 
   /** The id the fold button points at. */
   readonly id: string;
@@ -974,9 +1028,8 @@ type PackagePagesProps = {
  * @returns The entries; nothing when no package asks.
  */
 function PackagePages(props: PackagePagesProps) {
-  const { pages, isFolded, pathname, id } = props;
+  const { pages, icons, isFolded, isCurrent, id } = props;
   const rail = useContext(RailContext);
-  const icons = useCatalogueIcons(pages.map((found) => found.ui.sidebar?.icon ?? null));
   const motion = rail.isReduced ? undefined : MOTION;
 
   if (pages.length === 0) {
@@ -994,41 +1047,30 @@ function PackagePages(props: PackagePagesProps) {
       )}
     >
       {pages.map((found) => {
-        const iconId = found.ui.sidebar?.icon;
-        const icon = iconId === undefined ? undefined : icons.get(iconId);
         const label = found.ui.sidebar?.label ?? found.name;
         const to = packageAppPath(found.id);
 
         return (
-          <Fold key={found.id} isShown={rail.isCollapsed || !isFolded || isUnder(pathname, to)}>
-            <NavLink
+          <Fold key={found.id} isShown={rail.isCollapsed || !isFolded || isCurrent(to)}>
+            <Link
               to={to}
+              aria-current={isCurrent(to) ? 'page' : undefined}
               aria-label={rail.isCollapsed ? label : undefined}
-              className={({ isActive }) =>
-                cn(
-                  SUB_ROW,
-                  motion === undefined
-                    ? 'transition-colors'
-                    : `transition-[padding,background-color,border-color,color] ${motion}`,
-                  // Shut, its 16px icon sits where the rows' 20px ones do.
-                  rail.isCollapsed ? 'px-3' : 'px-2.5',
-                  isActive ? ROW_ACTIVE : ROW_IDLE,
-                )
-              }
+              className={cn(
+                SUB_ROW,
+                motion === undefined
+                  ? 'transition-colors'
+                  : `transition-[padding,background-color,border-color,color] ${motion}`,
+                // Shut, its 16px icon sits where the rows' 20px ones do.
+                rail.isCollapsed ? 'px-3' : 'px-2.5',
+                isCurrent(to) ? ROW_ACTIVE : ROW_IDLE,
+              )}
               data-tip={rail.isCollapsed ? label : undefined}
               {...rail.tip}
             >
-              {iconId === undefined ? (
-                <PackageLogo found={found} size={16} />
-              ) : (
-                <CatalogueIcon
-                  node={icon?.node ?? []}
-                  frame={icon?.frame ?? { x: 0, y: 0, size: 24 }}
-                  size={16}
-                />
-              )}
+              <PackageMark found={found} icons={icons} size={16} />
               <Fading className="truncate">{label}</Fading>
-            </NavLink>
+            </Link>
           </Fold>
         );
       })}
@@ -1088,12 +1130,16 @@ function edgesOf(list: HTMLElement): Edges {
  */
 export function Sidebar() {
   const { t } = useTranslation();
-  const can = useSession((state) => state.can);
+  const readable = useNavGroups();
   const width = usePreferences((state) => state.sidebar);
   const setPreferences = usePreferences((state) => state.set);
   const foldedSections = usePreferences((state) => state.foldedSections);
   const { pathname } = useLocation();
-  const packagePages = usePackagePages();
+  const pinnedPages = usePreferences((state) => state.pinnedPages);
+  const allPackagePages = usePackagePages();
+  const packageIcons = useCatalogueIcons(
+    allPackagePages.map((found) => found.ui.sidebar?.icon ?? null),
+  );
   const packagePagesId = useId();
   const counts = useRailCounts();
   const alerts = useRailAlerts();
@@ -1112,6 +1158,7 @@ export function Sidebar() {
   const [tip, setTip] = useState<Tip | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
+  const pinList = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState<Edges>('none');
 
   useEffect(
@@ -1272,27 +1319,45 @@ export function Sidebar() {
     };
   }, [isCollapsed, isReduced]);
 
-  const groups = GROUPS.filter((group) => group.permission === undefined || can(group.permission))
+  // The pins that lead somewhere now: a page the role may see, a package that runs.
+  const entries = readable.flatMap((group) => group.entries);
+  const pins = pinnedPages.flatMap((to) => {
+    const entry = entries.find((each) => each.to === to);
+    const found = allPackagePages.find((each) => packageAppPath(each.id) === to);
+
+    return entry === undefined && found === undefined ? [] : [{ to, entry, found }];
+  });
+
+  // Pinned, a page leaves its section; a section left with none goes.
+  const groups = readable
     .map((group) => ({
       ...group,
-      entries: group.entries.filter(
-        (entry) => entry.permission === undefined || can(entry.permission),
-      ),
+      entries: group.entries.filter((entry) => !pins.some((pin) => pin.to === entry.to)),
     }))
     .filter((group) => group.entries.length > 0);
+  const packagePages = allPackagePages.filter(
+    (found) => !pins.some((pin) => pin.to === packageAppPath(found.id)),
+  );
 
-  // One section open: the first not folded among those drawn, and the page's own whenever the
-  // page changes, so moving to a page in another section swaps them.
-  const openId = (groups.find((group) => !foldedSections.includes(group.id)) ?? groups[0])?.id;
-  const pageGroup = groups.find((group) =>
-    group.entries.some((entry) => isUnder(pathname, entry.to)),
-  )?.id;
+  // On a pinned page only the pin is lit: Music's page is under Packages too, by address.
+  const pinnedHere = pins
+    .filter((pin) => isUnder(pathname, pin.to))
+    .sort((one, other) => other.to.length - one.to.length)[0]?.to;
 
-  useEffect(() => {
-    if (pageGroup !== undefined) {
-      openSection(pageGroup);
-    }
-  }, [pathname, pageGroup]);
+  /**
+   * Whether an entry is the page you are on.
+   *
+   * @param to - The entry's address.
+   * @returns True when it is.
+   */
+  const isCurrent = (to: string): boolean =>
+    isUnder(pathname, to) && (pinnedHere === undefined || to.length >= pinnedHere.length);
+
+  useGlide(pinList, pinnedPages);
+
+  // At most one section open: the first not folded among those drawn. Only its heading opens or
+  // folds it; going to a page moves nothing, since a folded section shows the row you are on.
+  const openId = groups.find((group) => !foldedSections.includes(group.id))?.id;
 
   /**
    * The words of what an entry has waiting.
@@ -1327,6 +1392,48 @@ export function Sidebar() {
         : [...folded, section],
     });
   };
+
+  /**
+   * An entry's row, and under Packages the packages' pages.
+   *
+   * @param entry - The entry.
+   * @returns The rows.
+   */
+  const rowOf = (entry: Entry): ReactNode => (
+    <>
+      <Row
+        to={entry.to}
+        label={text(entry.label)}
+        mark={<AppIcon id={entry.icon} size={20} />}
+        isCurrent={isCurrent(entry.to)}
+        count={entry.count === undefined ? undefined : counts[entry.count]}
+        alert={alertOf(entry)}
+        fold={
+          entry.to === '/packages' && packagePages.length > 0
+            ? {
+                isFolded: foldedSections.includes('packages'),
+                label: t('nav.packagePages', 'Package pages'),
+                controls: packagePagesId,
+
+                /** Folds the packages' pages, or unfolds them. */
+                onToggle: () => {
+                  toggleFold('packages');
+                },
+              }
+            : undefined
+        }
+      />
+      {entry.to === '/packages' ? (
+        <PackagePages
+          pages={packagePages}
+          icons={packageIcons}
+          isFolded={foldedSections.includes('packages')}
+          isCurrent={isCurrent}
+          id={packagePagesId}
+        />
+      ) : null}
+    </>
+  );
 
   /** Opens or shuts the card: the saved choice on a wide window, this visit's on a narrow one. */
   const toggle = (): void => {
@@ -1375,8 +1482,31 @@ export function Sidebar() {
             )}
           >
             <div ref={content} className="flex shrink-0 flex-col gap-0.5">
-              <Row entry={DASHBOARDS} />
-              {can('calendar:read') ? <Row entry={CALENDAR} /> : null}
+              {rowOf(DASHBOARDS)}
+
+              {/* The pins, right under the dashboards. */}
+              {pins.length === 0 ? null : (
+                <div
+                  ref={pinList}
+                  role="group"
+                  aria-label={t('nav.pinned', 'Pinned')}
+                  className="relative flex flex-col gap-0.5"
+                >
+                  {pins.map(({ to, entry, found }) => (
+                    <div key={to} data-glide={to} className="flex flex-col gap-0.5">
+                      {entry === undefined ? null : rowOf(entry)}
+                      {found === undefined ? null : (
+                        <Row
+                          to={to}
+                          label={found.ui.sidebar?.label ?? found.name}
+                          mark={<PackageMark found={found} icons={packageIcons} size={20} />}
+                          isCurrent={isCurrent(to)}
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {groups.map((group) => {
                 const isFolded = group.id !== openId;
@@ -1389,7 +1519,7 @@ export function Sidebar() {
                  * @returns True when it shows.
                  */
                 const isShown = (entry: Entry): boolean =>
-                  isCollapsed || !isFolded || isUnder(pathname, entry.to);
+                  isCollapsed || !isFolded || isCurrent(entry.to);
                 const hidden = group.entries
                   .filter((entry) => !isShown(entry))
                   .map(alertOf)
@@ -1402,38 +1532,12 @@ export function Sidebar() {
                     isFolded={isFolded}
                     alert={hidden.length === 0 ? undefined : hidden.join(', ')}
                     onToggle={() => {
-                      openSection(group.id);
+                      openSection(isFolded ? group.id : undefined);
                     }}
                   >
                     {group.entries.map((entry) => (
                       <Fold key={entry.to} isShown={isShown(entry)}>
-                        <Row
-                          entry={entry}
-                          count={entry.count === undefined ? undefined : counts[entry.count]}
-                          alert={alertOf(entry)}
-                          fold={
-                            entry.to === '/packages' && packagePages.length > 0
-                              ? {
-                                  isFolded: foldedSections.includes('packages'),
-                                  label: t('nav.packagePages', 'Package pages'),
-                                  controls: packagePagesId,
-
-                                  /** Folds the packages' pages, or unfolds them. */
-                                  onToggle: () => {
-                                    toggleFold('packages');
-                                  },
-                                }
-                              : undefined
-                          }
-                        />
-                        {entry.to === '/packages' ? (
-                          <PackagePages
-                            pages={packagePages}
-                            isFolded={foldedSections.includes('packages')}
-                            pathname={pathname}
-                            id={packagePagesId}
-                          />
-                        ) : null}
+                        {rowOf(entry)}
                       </Fold>
                     ))}
                   </Section>
@@ -1448,7 +1552,7 @@ export function Sidebar() {
            * navigating. The button that opens or shuts the card is the last row at both widths:
            * it never moves.
            */}
-          <Row entry={SETTINGS} />
+          {rowOf(SETTINGS)}
           <UserChip />
           <div aria-hidden="true" className="mx-2 my-1.5 h-px shrink-0 bg-border" />
           <button
