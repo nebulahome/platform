@@ -330,7 +330,7 @@ function SheetHandle(props: {
         }
       }}
     >
-      <span aria-hidden="true" className="h-1.25 w-10 rounded-pill bg-border-strong" />
+      <span aria-hidden="true" className="h-1.25 w-10 rounded-pill bg-foreground-subtle" />
     </button>
   );
 }
@@ -374,6 +374,21 @@ export function CanvasPanel(props: CanvasPanelProps) {
     ...(tint === undefined ? {} : { '--lane': tint }),
   };
   const [isDragging, setDragging] = useState(false);
+  const panel = useRef<HTMLElement>(null);
+  const opener = useRef<Element | null>(null);
+
+  // What opened it, or what it shows now, has the focus back when it closes with the focus inside:
+  // what cannot be reached any more would drop it to the top of the page.
+  useLayoutEffect(() => {
+    const { activeElement } = document;
+    const isInside = panel.current?.contains(activeElement) === true;
+
+    if (isOpen && !isInside) {
+      opener.current = activeElement;
+    } else if (!isOpen && isInside && opener.current instanceof HTMLElement) {
+      opener.current.focus({ preventScroll: true });
+    }
+  }, [isOpen, viewKey]);
 
   // The next time it opens, it opens half the page tall.
   if (!isOpen && isTall) {
@@ -487,6 +502,7 @@ export function CanvasPanel(props: CanvasPanelProps) {
 
   return (
     <aside
+      ref={panel}
       aria-label={label}
       aria-hidden={!isOpen}
       inert={!isOpen}

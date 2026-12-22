@@ -200,7 +200,12 @@ export function Slider(props: SliderProps) {
     ...(fill === 'accent' ? {} : { '--slider-fill': FILL_COLOR[fill] }),
     ...(fillScale === undefined ? {} : { '--slider-fill-scale': fillScale }),
     ...(gradient === undefined ? {} : { '--slider-track': gradient }),
-    ...(low === undefined ? {} : { '--slider-low': `${String(sliderPercent(low, min, max))}%` }),
+    // Of the fill, not of the bar: the mask that shows it is the fill's.
+    ...(low === undefined
+      ? {}
+      : {
+          '--slider-low': `${String((sliderPercent(low, min, max) / Math.max(1, sliderPercent(value, min, max))) * 100)}%`,
+        }),
   };
   const field = (
     <input
