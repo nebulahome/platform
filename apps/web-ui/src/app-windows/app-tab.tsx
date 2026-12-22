@@ -10,7 +10,7 @@ import { cn } from '@nebulahome/ui';
 
 import { useAppWindows, type AppWindow } from '@/app-windows/app-windows-store';
 import { fetchVendor, LIBRARY_QUERY_KEYS } from '@/library/api';
-import { VendorLogo } from '@/routes/library/vendor-card';
+import { VendorLogo } from '@/routes/library/vendor-logo';
 
 /** What a tab needs. */
 export type AppTabProps = {

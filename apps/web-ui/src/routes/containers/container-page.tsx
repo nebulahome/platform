@@ -16,7 +16,6 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 
-import type { ContainerAction } from '@nebulahome/contracts';
 import {
   AppIcon,
   Button,
@@ -37,20 +36,21 @@ import { useSession } from '@/auth/session-store';
 import { LogViewer } from '@/components/log-viewer';
 import {
   CONTAINER_QUERY_KEYS,
-  controlContainer,
   fetchContainer,
   fetchContainerLogs,
   removeContainer,
   updateContainer,
 } from '@/containers/api';
 import { projectTitle } from '@/containers/container-groups';
-import { containerPill, containerPurpose } from '@/containers/container-health';
+import { containerPurpose, containerStanding } from '@/containers/container-health';
+import { useContainerControl } from '@/containers/use-container-control';
+import { useContainerOwners } from '@/containers/use-container-owners';
 import { toMessage } from '@/lib/error-message';
 import { useTab } from '@/lib/use-tab';
 import { composePath } from '@/routes/containers/container-card';
 import { ContainerEnvironment } from '@/routes/containers/container-environment';
 import { ContainerOverview } from '@/routes/containers/container-overview';
-import { ContainerTile } from '@/routes/containers/container-parts';
+import { ContainerMark } from '@/routes/containers/container-parts';
 import { BackLink, DetailFrame } from '@/routes/library/detail-page';
 
 /** The tabs of the page; the first is the page itself. */
@@ -101,47 +101,7 @@ export function ContainerPage() {
   /** What the container is called in a toast. */
   const shownName = container.data?.displayName ?? name;
 
-  const control = useMutation({
-    /**
-     * Starts, stops or restarts it.
-     *
-     * @param action - What to do.
-     * @returns The container as it now is.
-     */
-    mutationFn: async (action: ContainerAction) => controlContainer(name, action),
-
-    /**
-     * Says what it did, and reads again.
-     *
-     * @param unused - The container as it now is.
-     * @param action - What was done.
-     */
-    onSuccess: (unused, action) => {
-      toast.success({
-        title:
-          action === 'start'
-            ? t('containers.containerPage.started', '{{name}} started', { name: shownName })
-            : action === 'stop'
-              ? t('containers.containerPage.stopped', '{{name}} stopped', { name: shownName })
-              : t('containers.containerPage.restarted', '{{name}} restarted', { name: shownName }),
-      });
-      refresh();
-    },
-
-    /**
-     * Says why it did not work.
-     *
-     * @param error - What the server answered.
-     */
-    onError: (error) => {
-      toast.error({
-        title: t('containers.containerPage.controlFailed', 'Couldn’t control {{name}}', {
-          name: shownName,
-        }),
-        message: toMessage(error),
-      });
-    },
-  });
+  const control = useContainerControl();
   const update = useMutation({
     /**
      * Starts the update.
@@ -207,7 +167,8 @@ export function ContainerPage() {
     canInstall &&
     view.update.isAvailable &&
     !view.update.isInstalling;
-  const pill = view === undefined ? null : containerPill(view);
+  const standing = view === undefined ? null : containerStanding(view);
+  const ownerOfContainer = useContainerOwners();
 
   const menu: MenuItem[] =
     view !== undefined && isControllable && canInstall
@@ -247,15 +208,23 @@ export function ContainerPage() {
             }
             mark={
               view === undefined ? undefined : (
-                <ContainerTile name={view.name} icon="container" size={56} />
+                <ContainerMark
+                  name={view.name}
+                  icon="container"
+                  size={56}
+                  owner={ownerOfContainer(view)}
+                  isSelf={view.isSelf}
+                />
               )
             }
             title={view?.displayName ?? name}
             description={view === undefined ? undefined : containerPurpose(view)}
             facts={
-              view === undefined || pill === null ? undefined : (
+              view === undefined || standing === null ? undefined : (
                 <>
-                  <Pill tone={pill.tone}>{pill.label}</Pill>
+                  <Pill tone={standing.tone} isBusy={standing.isBusy}>
+                    {standing.label}
+                  </Pill>
                   {view.version === null ? null : <HeroFact>{view.version}</HeroFact>}
                   {view.managedBy !== null && !view.managedBy.isReleased ? (
                     <HeroFact icon="lock">
@@ -289,10 +258,10 @@ export function ContainerPage() {
                     <>
                       <Button
                         variant="ghost"
-                        isBusy={control.isPending && control.variables === 'restart'}
+                        isBusy={control.isPending && control.variables.action === 'restart'}
                         disabled={isBusy}
                         onClick={() => {
-                          control.mutate('restart');
+                          control.mutate({ container: view, action: 'restart' });
                         }}
                       >
                         <AppIcon id="rotate-ccw" size={15} />
@@ -300,10 +269,10 @@ export function ContainerPage() {
                       </Button>
                       <Button
                         variant="ghost"
-                        isBusy={control.isPending && control.variables === 'stop'}
+                        isBusy={control.isPending && control.variables.action === 'stop'}
                         disabled={isBusy}
                         onClick={() => {
-                          control.mutate('stop');
+                          control.mutate({ container: view, action: 'stop' });
                         }}
                       >
                         <AppIcon id="square" size={14} />
@@ -314,10 +283,10 @@ export function ContainerPage() {
                   {canControl && !isRunning ? (
                     <Button
                       variant={canUpdate ? 'ghost' : 'primary'}
-                      isBusy={control.isPending && control.variables === 'start'}
+                      isBusy={control.isPending && control.variables.action === 'start'}
                       disabled={isBusy}
                       onClick={() => {
-                        control.mutate('start');
+                        control.mutate({ container: view, action: 'start' });
                       }}
                     >
                       <AppIcon id="play" size={15} />

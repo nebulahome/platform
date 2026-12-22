@@ -9,9 +9,6 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
-  BROKER_IDS,
-  MQTT_HOUSE_TRANSPORT,
-  type BrokerId,
   type DeviceView,
   type EntityView,
   type IntegrationVendorView,
@@ -21,8 +18,9 @@ import { cn, LinkedTag } from '@nebulahome/ui';
 import { MatterLogo } from '@/components/brand-logos';
 import { signalled } from '@/lib/signalled';
 import { fetchVendors, LIBRARY_QUERY_KEYS } from '@/library/api';
-import { BROKER_GLYPHS, brokerNameOf } from '@/routes/library/brokers-page';
-import { FALLBACK_COLOR } from '@/routes/library/vendor-card';
+import { brokerOf } from '@/library/broker-transport';
+import { BROKER_GLYPHS, brokerNameOf } from '@/routes/library/broker-mark';
+import { FALLBACK_COLOR } from '@/routes/library/vendor-logo';
 
 /** One way in, as a mark and a name draw it. */
 export type TransportWay = { readonly vendorId: string; readonly transport: string };
@@ -39,18 +37,6 @@ export function useVendorsById(): ReadonlyMap<string, IntegrationVendorView> {
   });
 
   return new Map((vendors.data ?? []).map((vendor) => [vendor.id, vendor]));
-}
-
-/**
- * The broker a transport is, when the platform runs it.
- *
- * @param transport - The transport, as a driver names it: `bluetooth`, `switchbot/cloud`.
- * @returns The broker; undefined for a vendor's own transport.
- */
-function brokerOf(transport: string): BrokerId | undefined {
-  const id = transport === MQTT_HOUSE_TRANSPORT ? 'mqtt' : transport;
-
-  return BROKER_IDS.find((broker) => broker === id);
 }
 
 /**

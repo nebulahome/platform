@@ -4,7 +4,7 @@
  */
 import { AppIcon, cn } from '@nebulahome/ui';
 
-import { BROKER_GLYPHS } from '@/routes/library/brokers-page';
+import { BROKER_GLYPHS } from '@/routes/library/broker-mark';
 
 /** The light and the halo of each map's middle, in its broker's colour. */
 const HUB_LIGHTS = {

@@ -20,8 +20,8 @@ export type ContainerHealthLine = {
   readonly detail: string;
 };
 
-/** How each state reads in a Pill. */
-const STATE_PILLS: Readonly<
+/** How each state Docker names reads. */
+export const CONTAINER_STATES: Readonly<
   Record<ContainerSummary['state'], { readonly tone: PillTone; readonly label: Message }>
 > = {
   created: {
@@ -48,26 +48,59 @@ const STATE_PILLS: Readonly<
   dead: { tone: 'danger', label: defineMessage('containers.containerHealth.dead', 'Dead') },
 };
 
-/**
- * A container's state as its Pill says it; a failing health check outweighs "running".
- *
- * @param container - The container.
- * @returns The Pill's tone and word.
- */
-export function containerPill(container: Pick<ContainerSummary, 'state' | 'health'>): {
+/** How a container stands, in a word. */
+export type ContainerStanding = {
   readonly tone: PillTone;
   readonly label: string;
-} {
-  if (container.state === 'running' && container.health === 'unhealthy') {
+
+  /** Whether something is being done to it, or it is not there yet: its dot pulses. */
+  readonly isBusy: boolean;
+};
+
+/**
+ * How a container stands, wherever it is said: an update being installed first, then its health
+ * check while it runs - not passed yet, or failing - then the state Docker gives.
+ *
+ * @param container - The container.
+ * @returns The tone, the word, and whether it is on its way.
+ */
+export function containerStanding(
+  container: Pick<ContainerSummary, 'state' | 'health' | 'update'>,
+): ContainerStanding {
+  const { state, health, update } = container;
+
+  if (update.isInstalling) {
     return {
-      tone: 'warning',
-      label: translate('containers.containerHealth.unhealthy', 'Unhealthy'),
+      tone: 'accent',
+      label:
+        update.progress === null
+          ? translate('containers.containerHealth.updating', 'Updating')
+          : translate('containers.containerHealth.updatingProgress', 'Updating {{progress}}%', {
+              progress: String(Math.round(update.progress)),
+            }),
+      isBusy: true,
     };
   }
 
-  const pill = STATE_PILLS[container.state];
+  if (state === 'running' && health === 'unhealthy') {
+    return {
+      tone: 'warning',
+      label: translate('containers.containerHealth.unhealthy', 'Unhealthy'),
+      isBusy: false,
+    };
+  }
 
-  return { ...pill, label: text(pill.label) };
+  if (state === 'running' && health === 'starting') {
+    return {
+      tone: 'accent',
+      label: translate('containers.containerHealth.starting', 'Starting'),
+      isBusy: true,
+    };
+  }
+
+  const { tone, label } = CONTAINER_STATES[state];
+
+  return { tone, label: text(label), isBusy: state === 'restarting' };
 }
 
 /**

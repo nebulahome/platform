@@ -20,7 +20,7 @@ import { useTranslation } from 'react-i18next';
 import type { MatterCommissioning, MatterCommissioningStep } from '@nebulahome/contracts';
 import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
 
-import { BrokerMark } from '@/routes/library/brokers-page';
+import { BrokerMark } from '@/routes/library/broker-mark';
 
 /** How far out the devices ride, by how many steps are done: the outer ring, then closer in. */
 const ORBIT_RADII = [100, 94, 88, 82, 76, 70, 64] as const;

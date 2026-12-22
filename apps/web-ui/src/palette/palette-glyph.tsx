@@ -6,7 +6,7 @@ import type { IconView } from '@nebulahome/contracts';
 import { AppIcon, CatalogueIcon } from '@nebulahome/ui';
 
 import type { PaletteIcon } from '@/palette/palette-types';
-import { VendorLogo } from '@/routes/library/vendor-card';
+import { VendorLogo } from '@/routes/library/vendor-logo';
 import { PackageLogo } from '@/routes/packages/package-tile';
 
 /** The glyph's side, inside its 32px chip. */

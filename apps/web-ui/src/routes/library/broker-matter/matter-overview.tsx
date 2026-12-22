@@ -27,13 +27,13 @@ import {
 
 import { dateTimeFormat } from '@/i18n/formatters';
 import { largestUnitText, relativeTime } from '@/lib/format-time';
+import { brokerStateOf } from '@/routes/library/broker-mark';
 import {
   everyRow,
   MatterDeviceRow,
   type MatterRow,
 } from '@/routes/library/broker-matter/matter-rows';
 import { EmptyLine } from '@/routes/library/broker-parts';
-import { brokerStateOf } from '@/routes/library/brokers-page';
 import type { DeviceIcons } from '@/routes/library/device-icon';
 
 /** How many devices Recently added shows. */

@@ -25,8 +25,9 @@ import { defineMessage, type Message, text } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
 import { deleteDevice, LIBRARY_QUERY_KEYS, signOutOfAccount } from '@/library/api';
-import { AccountDialog } from '@/routes/library/account-dialog';
+import type { VendorStep } from '@/library/vendor-status';
 import { RemovalBody, useRemovalPreview } from '@/routes/library/device-removal';
+import { VendorStepDialog } from '@/routes/library/vendor-step-dialog';
 
 /** How each standing reads on its badge. */
 const STATUS: Readonly<
@@ -89,10 +90,9 @@ export function VendorAccounts(props: VendorAccountsProps) {
 
   const { vendor, devices, canConfigure } = props;
   const queryClient = useQueryClient();
-  const [signingIn, setSigningIn] = useState<{ again?: IntegrationAccountView } | null>(null);
+  const [signingIn, setSigningIn] = useState<VendorStep | null>(null);
   const [removing, setRemoving] = useState<IntegrationAccountView | null>(null);
   const [alsoDevices, setAlsoDevices] = useState(true);
-  const [dialogKey, setDialogKey] = useState(0);
 
   /** Reads the vendor and its devices again. */
   const refresh = (): void => {
@@ -155,8 +155,7 @@ export function VendorAccounts(props: VendorAccountsProps) {
    * @param again - The account signed in to again; nothing for a new one.
    */
   const openSignIn = (again?: IntegrationAccountView): void => {
-    setDialogKey((key) => key + 1);
-    setSigningIn(again === undefined ? {} : { again });
+    setSigningIn({ kind: 'sign-in', ...(again === undefined ? {} : { again }) });
   };
 
   return (
@@ -281,14 +280,12 @@ export function VendorAccounts(props: VendorAccountsProps) {
       </Panel>
 
       {signingIn === null ? null : (
-        <AccountDialog
-          key={dialogKey}
+        <VendorStepDialog
           vendor={vendor}
-          {...(signingIn.again === undefined ? {} : { again: signingIn.again })}
+          step={signingIn}
           onClose={() => {
             setSigningIn(null);
           }}
-          onConnected={refresh}
         />
       )}
 

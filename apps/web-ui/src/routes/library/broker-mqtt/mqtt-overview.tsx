@@ -24,7 +24,7 @@ import {
 
 import { numberFormat } from '@/i18n/formatters';
 import { relativeTime } from '@/lib/format-time';
-import { brokerStateOf } from '@/routes/library/brokers-page';
+import { brokerStateOf } from '@/routes/library/broker-mark';
 
 /** What the tab needs. */
 export type MqttOverviewProps = {

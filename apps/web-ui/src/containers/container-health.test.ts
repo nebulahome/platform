@@ -10,9 +10,9 @@ import { containerSummary } from '@/testing/container-fixtures';
 
 import {
   containerImageHealth,
-  containerPill,
   containerPurpose,
   containerRuntimeHealth,
+  containerStanding,
   containerUsedByHealth,
 } from './container-health';
 
@@ -45,14 +45,33 @@ function detail(fields: Partial<ContainerDetail> = {}): ContainerDetail {
 
 describe('the health of a container', () => {
   it('says a failing healthcheck rather than "running"', () => {
-    expect(containerPill({ state: 'running', health: 'unhealthy' })).toEqual({
+    expect(containerStanding(detail({ state: 'running', health: 'unhealthy' }))).toEqual({
       tone: 'warning',
       label: 'Unhealthy',
+      isBusy: false,
     });
     expect(containerRuntimeHealth(detail({ state: 'running', health: 'unhealthy' }))).toMatchObject(
       { tone: 'warning', value: 'Unhealthy' },
     );
-    expect(containerPill({ state: 'exited', health: null }).label).toBe('Stopped');
+    expect(containerStanding(detail({ state: 'exited' })).label).toBe('Stopped');
+  });
+
+  it('says what is still going on: an update first, then a check not passed yet', () => {
+    const update = { ...detail().update, isInstalling: true, progress: 41.6 };
+
+    expect(containerStanding(detail({ health: 'starting', update }))).toEqual({
+      tone: 'accent',
+      label: 'Updating 42%',
+      isBusy: true,
+    });
+    expect(containerStanding(detail({ health: 'starting' }))).toMatchObject({
+      label: 'Starting',
+      isBusy: true,
+    });
+    expect(containerStanding(detail({ state: 'restarting' }))).toMatchObject({
+      tone: 'warning',
+      isBusy: true,
+    });
   });
 
   it('offers a newer image, and says the one running', () => {

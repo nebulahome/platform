@@ -47,9 +47,9 @@ import {
   saveBluetoothSettings,
 } from '@/library/bluetooth-api';
 import { BROKER_QUERY_KEYS } from '@/library/brokers-api';
+import { BrokerMark } from '@/routes/library/broker-mark';
 import { TickingSteps } from '@/routes/library/broker-matter/matter-steps';
 import { MutationErrors, SettingGroup, SettingRow } from '@/routes/library/broker-parts';
-import { BrokerMark } from '@/routes/library/brokers-page';
 import { devicePath } from '@/routes/library/device/device-path';
 
 /** How often a proxy job is read while it runs. */

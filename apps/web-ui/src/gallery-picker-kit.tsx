@@ -4,6 +4,7 @@
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
+import { MemoryRouter } from 'react-router';
 
 import { TAG_COLORS, type TagColor } from '@nebulahome/contracts';
 import {
@@ -40,8 +41,13 @@ import {
   Segmented,
   SelectField,
   TAG_HUE_CLASSES,
+  TileAction,
+  TileChip,
+  TileFact,
 } from '@nebulahome/ui';
 
+import { BrandMark } from '@/components/brand-mark';
+import { BrandTile, type BrandTileProps } from '@/components/brand-tile';
 import { useIconFollowsName, type IconRule } from '@/lib/icon-from-name';
 import { NameIconField } from '@/routes/library/name-icon-field';
 
@@ -492,6 +498,102 @@ export function GroupTileSample() {
   );
 }
 
+/** The colours that try the calming of a brand's: a strong one, a near-black, a near-white, none. */
+const BRANDS: readonly (Pick<BrandTileProps, 'name' | 'tint'> & Partial<BrandTileProps>)[] = [
+  {
+    name: 'Many devices',
+    tint: '#ff4b00',
+    standing: { tone: 'success', label: 'Running', detail: '131 devices' },
+    members: sampleMembers(5),
+    membersTotal: 131,
+    facts: (
+      <>
+        <TileFact icon="globe" title="Needs the internet" />
+        <TileFact icon="circle-arrow-up" tone="primary" title="Version 1.1.0 is out" />
+        <TileFact icon="radio" tone="cyan" title="5 found on the network">
+          5
+        </TileFact>
+      </>
+    ),
+  },
+  {
+    name: 'Near-black, not signed in',
+    tint: '#141414',
+    standing: { tone: 'warning', label: 'Needs sign-in' },
+    strip: <TileAction isLabelShown icon="user-round" label="Sign in" onPress={IGNORE} />,
+    isStripKept: true,
+    isIdle: true,
+  },
+  {
+    name: 'Near-white, a name too long for the place it has',
+    tint: '#f4f4f4',
+    standing: { tone: 'success', label: 'Running', detail: '6 devices' },
+    members: sampleMembers(6),
+    membersTotal: 6,
+  },
+  {
+    name: 'No colour, first device',
+    tint: null,
+    standing: { tone: 'neutral', label: 'Idle' },
+    strip: <TileAction isLabelShown label="Add a device" shortLabel="Add" onPress={IGNORE} />,
+    isStripKept: true,
+    isIdle: true,
+  },
+  {
+    name: 'With figures',
+    tint: 'var(--color-tag-teal)',
+    standing: { tone: 'accent', label: 'Starting', isBusy: true, detail: '10.10.3' },
+    phoneKeeps: 'label',
+    strip: (
+      <>
+        <TileChip icon={<AppIcon id="cpu" size={15} />} title="Processor">
+          4%
+        </TileChip>
+        <TileChip icon={<AppIcon id="memory-stick" size={15} />} title="Memory">
+          642 MB
+        </TileChip>
+      </>
+    ),
+  },
+  {
+    name: 'Failed',
+    tint: 'var(--color-tag-red)',
+    standing: { tone: 'danger', label: 'The registry says the image needs an account to be read' },
+    strip: <TileAction isLabelShown icon="x" label="Dismiss" onPress={IGNORE} />,
+    isStripKept: true,
+    isIdle: true,
+  },
+];
+
+/**
+ * Tiles in a brand's own colour: an integration's, a package's, a container's.
+ *
+ * @returns The sample.
+ */
+export function BrandTileSample() {
+  return (
+    <MemoryRouter>
+      <ul className={cn(GROUP_TILE_GRID, 'w-full')}>
+        {BRANDS.map((brand) => (
+          <BrandTile
+            key={brand.name}
+            to="/"
+            mark={<BrandMark name={brand.name} size={40} color={brand.tint} />}
+            standing={{ tone: 'neutral', label: 'Idle' }}
+            {...brand}
+          />
+        ))}
+      </ul>
+      <div className="flex flex-wrap items-end gap-3">
+        {[16, 22, 30, 40, 48, 56, 80].map((size) => (
+          <BrandMark key={size} name="Nebula" size={size} color="#ff4b00" />
+        ))}
+        <BrandMark name="Nebula" size={40} icon="container" color="var(--color-tag-teal)" />
+      </div>
+    </MemoryRouter>
+  );
+}
+
 /**
  * The tiles that make a group: Add room (five slots, eight dots, a placeholder reading) and New tag
  * (four slots, twelve dots).
@@ -513,6 +615,14 @@ export function AddTileSample() {
             —°<small className="mt-1 block text-ui-sm font-normal">—%</small>
           </span>
         }
+        onPress={IGNORE}
+      />
+      <AddTile
+        label="Browse the integrations"
+        note="Brands, protocols and services"
+        slots={['lightbulb', 'plug', 'thermometer', 'speaker', 'cctv'].map((id) => (
+          <AppIcon key={id} id={id as 'plug'} size={15} />
+        ))}
         onPress={IGNORE}
       />
       <AddTile

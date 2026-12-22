@@ -7,7 +7,6 @@
  * Open for the ones a browser can; Storage is what it keeps and where; Details is everything else
  * that says what it is.
  */
-import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -25,7 +24,6 @@ import {
   type Fact,
 } from '@nebulahome/ui';
 
-import { useSession } from '@/auth/session-store';
 import { projectTitle } from '@/containers/container-groups';
 import {
   containerImageHealth,
@@ -33,9 +31,8 @@ import {
   containerUsedByHealth,
   type OwnerStanding,
 } from '@/containers/container-health';
-import { fetchPackage, PACKAGE_QUERY_KEYS } from '@/extensions/api';
+import { useContainerOwners } from '@/containers/use-container-owners';
 import { absoluteTime } from '@/lib/format-time';
-import { fetchVendor, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { vendorStatusOf } from '@/library/vendor-status';
 import { composePath } from '@/routes/containers/container-card';
 import { ContainerUsage } from '@/routes/containers/container-usage';
@@ -117,61 +114,35 @@ function OutLink(props: { readonly href: string; readonly children: string }) {
 }
 
 /**
- * How the integration or package that runs the container stands, read from its own page's data.
+ * How the integration or package that runs the container stands.
  *
  * @param container - The container.
  * @returns Its standing, or null while it is read or when it cannot be.
  */
 function useOwnerStanding(container: ContainerDetail): OwnerStanding | null {
-  const can = useSession((state) => state.can);
-  const owner =
-    container.managedBy === null || container.managedBy.isReleased ? null : container.managedBy;
-  const vendor = useQuery({
-    queryKey: [...LIBRARY_QUERY_KEYS.vendors, owner?.vendorId ?? ''],
-    enabled: owner?.ownerKind === 'vendor' && can('integration:read'),
+  const owner = useContainerOwners()(container);
 
-    /**
-     * Reads the integration that runs it.
-     *
-     * @param context - The abort signal.
-     * @param context.signal - Cancels the request.
-     * @returns The vendor.
-     */
-    queryFn: async ({ signal }) => fetchVendor(owner?.vendorId ?? '', signal),
-  });
-  const found = useQuery({
-    queryKey: PACKAGE_QUERY_KEYS.one(owner?.vendorId ?? ''),
-    enabled: owner?.ownerKind === 'package' && can('package:read'),
+  if (owner === null) {
+    return null;
+  }
 
-    /**
-     * Reads the package that runs it.
-     *
-     * @param context - The abort signal.
-     * @param context.signal - Cancels the request.
-     * @returns The package.
-     */
-    queryFn: async ({ signal }) => fetchPackage(owner?.vendorId ?? '', signal),
-  });
-
-  if (owner?.ownerKind === 'vendor' && vendor.data !== undefined) {
-    const status = vendorStatusOf(vendor.data);
+  if (owner.kind === 'vendor') {
+    const status = vendorStatusOf(owner.vendor);
 
     return {
-      name: vendor.data.name,
+      name: owner.vendor.name,
       isWorking: status.kind !== 'degraded',
       problem: status.kind === 'degraded' ? status.detail : null,
     };
   }
 
-  if (owner?.ownerKind === 'package' && found.data !== undefined) {
-    return {
-      name: found.data.name,
-      isWorking: found.data.state === 'running',
-      problem: found.data.lastError ?? found.data.problems[0] ?? null,
-    };
-  }
+  const { found } = owner;
 
-  return null;
+  return {
+    name: found.name,
+    isWorking: found.state === 'running',
+    problem: found.lastError ?? found.problems[0] ?? null,
+  };
 }
 
 /** What the overview needs. */

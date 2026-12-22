@@ -39,8 +39,8 @@ import {
   saveInfraredButton,
   testInfraredCode,
 } from '@/library/infrared-api';
+import { BrokerMark } from '@/routes/library/broker-mark';
 import { MutationErrors, PulseStrip } from '@/routes/library/broker-parts';
-import { BrokerMark } from '@/routes/library/brokers-page';
 import { NameIconField } from '@/routes/library/name-icon-field';
 
 import { kindName, ProtocolPill, protocolLine, pulsesLine } from './infrared-parts';

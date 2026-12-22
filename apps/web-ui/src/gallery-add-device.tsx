@@ -38,7 +38,7 @@ import { DeviceIcon } from '@/routes/library/device-icon';
 import { PairingSteps } from '@/routes/library/pairing/pairing-steps';
 import type { Pairing, PairingStage } from '@/routes/library/pairing/use-pairing';
 import { TrustPrompt } from '@/routes/library/trust-prompt';
-import { VendorLogo } from '@/routes/library/vendor-card';
+import { VendorLogo } from '@/routes/library/vendor-logo';
 import { aConnection, aDevice, aDeviceWay, anArea, aTag, aVendor } from '@/testing/fixtures';
 
 /** The address and the password, as the platform spells them out. */

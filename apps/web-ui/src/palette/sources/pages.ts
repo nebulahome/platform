@@ -10,7 +10,7 @@ import type { UiIconId } from '@nebulahome/ui';
 import { defineMessage, text, type Message } from '@/i18n/messages';
 import type { PaletteItem } from '@/palette/palette-types';
 import { goTo, HINTS, makeItem } from '@/palette/sources/make-item';
-import { brokerNameOf } from '@/routes/library/brokers-page';
+import { brokerNameOf } from '@/routes/library/broker-mark';
 import type { SettingsGroup } from '@/routes/settings/settings-tree';
 
 /** Where a page lives: the sidebar's sections. */

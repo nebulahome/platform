@@ -11,12 +11,14 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { IntegrationVendorView, ManagedStatus } from '@nebulahome/contracts';
-import { Badge, Button, Panel, type BadgeTone } from '@nebulahome/ui';
+import { Badge, Button, Panel, type PillTone } from '@nebulahome/ui';
 
+import { CONTAINER_STATES } from '@/containers/container-health';
 import { defineMessage, type Message, text } from '@/i18n/messages';
 
-/** How a declared container's state reads, and its colour. */
-const STATE_OF: Readonly<Record<ManagedStatus['state'], { label: Message; tone: BadgeTone }>> = {
+/** How a declared container's state reads, and its colour: Docker's, and the two before there is one. */
+const STATE_OF: Readonly<Record<ManagedStatus['state'], { label: Message; tone: PillTone }>> = {
+  ...CONTAINER_STATES,
   missing: {
     label: defineMessage('library.vendorContainers.notRunning', 'Not running'),
     tone: 'warning',
@@ -25,19 +27,6 @@ const STATE_OF: Readonly<Record<ManagedStatus['state'], { label: Message; tone: 
     label: defineMessage('library.vendorContainers.downloading', 'Downloading'),
     tone: 'accent',
   },
-  created: { label: defineMessage('library.vendorContainers.created', 'Created'), tone: 'neutral' },
-  running: { label: defineMessage('library.vendorContainers.running', 'Running'), tone: 'success' },
-  paused: { label: defineMessage('library.vendorContainers.paused', 'Paused'), tone: 'warning' },
-  restarting: {
-    label: defineMessage('library.vendorContainers.restarting', 'Restarting'),
-    tone: 'accent',
-  },
-  removing: {
-    label: defineMessage('library.vendorContainers.removing', 'Removing'),
-    tone: 'warning',
-  },
-  exited: { label: defineMessage('library.vendorContainers.stopped', 'Stopped'), tone: 'neutral' },
-  dead: { label: defineMessage('library.vendorContainers.dead', 'Dead'), tone: 'danger' },
 };
 
 /** What the panel needs. */
