@@ -12,6 +12,7 @@ import {
   installPackage,
   planPackage,
   searchCatalogue,
+  updatePackage,
 } from '@/extensions/api';
 import { ApiError } from '@/lib/api-error';
 import { aListing, aPackage } from '@/testing/package-fixtures';
@@ -22,6 +23,7 @@ vi.mock('@/extensions/api', () => ({
   searchCatalogue: vi.fn(),
   planPackage: vi.fn(),
   installPackage: vi.fn(),
+  updatePackage: vi.fn(),
   fetchPackageCatalogueDetail: vi.fn(),
   catalogueLogoUrl: vi.fn((sha: string | null) =>
     sha === null ? undefined : `/api/v1/catalogue/logos/${sha}`,
@@ -117,7 +119,7 @@ describe('InstallPackagesDialog', () => {
     renderDialog();
     await screen.findByText('Music Player');
 
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search the Community Hub' }), {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search packages' }), {
       target: { value: '  music ' },
     });
 
@@ -175,7 +177,15 @@ describe('InstallPackagesDialog', () => {
       code: 'CONFLICT',
       status: 409,
       message: 'Trust the publisher',
-      details: { reason: 'trust-required', reasons: ['code'], version: '1.4.0' },
+      details: {
+        reason: 'trust-required',
+        reasons: ['code'],
+        version: '1.4.0',
+        packages: [
+          { id: 'nvr', name: 'NVR' },
+          { id: 'maps', name: 'Maps' },
+        ],
+      },
     });
 
     vi.mocked(installPackage)
@@ -188,24 +198,21 @@ describe('InstallPackagesDialog', () => {
     await screen.findByText('by nebulahome');
     fireEvent.click(await screen.findByRole('button', { name: 'Install NVR' }));
 
-    const prompt = await screen.findByRole('dialog', { name: 'Install NVR' });
+    const question = await screen.findByRole('dialog', { name: 'Install NVR?' });
 
-    expect(within(prompt).getByText('Install code only from publishers you trust')).toBeTruthy();
+    // Its own code, and that of what goes in with it, in one question.
+    expect(
+      within(question).getByText(/It also installs Maps, not reviewed either\./u),
+    ).toBeTruthy();
 
-    // Not now closes it and installs nothing.
-    fireEvent.click(within(prompt).getByRole('button', { name: 'Not now' }));
+    // Back installs nothing.
+    fireEvent.click(within(question).getByRole('button', { name: 'Back' }));
 
-    expect(screen.queryByRole('dialog', { name: 'Install NVR' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Install NVR?' })).toBeNull();
     expect(installPackage).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Install NVR' }));
-
-    const again = await screen.findByRole('dialog', { name: 'Install NVR' });
-
-    fireEvent.click(
-      within(again).getByRole('checkbox', { name: 'I trust nebulahome, the publisher' }),
-    );
-    fireEvent.click(within(again).getByRole('button', { name: 'Install' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Install anyway' }));
 
     await vi.waitFor(() => {
       expect(onInstalled).toHaveBeenCalled();
@@ -228,7 +235,7 @@ describe('InstallPackagesDialog', () => {
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Install NVR' })).toHaveProperty('disabled', true);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Packages' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Results' }));
     fireEvent.click(await screen.findByRole('button', { name: /^Newcomer/u }));
 
     expect(await screen.findByText('No release of it is in the package index yet.')).toBeTruthy();
@@ -238,11 +245,30 @@ describe('InstallPackagesDialog', () => {
     );
   });
 
-  it('opens a package already installed rather than offering it again', async () => {
+  it('puts a rebuild in the place of an installed package, as its page does', async () => {
+    vi.mocked(updatePackage).mockResolvedValue(aPackage({ id: 'mqtt', name: 'MQTT' }));
     renderDialog();
 
     fireEvent.click(await screen.findByRole('button', { name: /^MQTT/u }));
-    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reinstall' }));
+
+    await vi.waitFor(() => {
+      expect(onInstalled).toHaveBeenCalledWith([expect.objectContaining({ id: 'mqtt' })]);
+    });
+    expect(updatePackage).toHaveBeenCalledWith('mqtt', false);
+    expect(planPackage).not.toHaveBeenCalled();
+  });
+
+  it('opens a package already installed rather than offering it again', async () => {
+    vi.mocked(searchCatalogue).mockResolvedValue({
+      items: [aListing({ id: 'mqtt', name: 'MQTT', installedVersion: '1.4.0' })],
+      nextCursor: null,
+      hubError: null,
+    });
+    renderDialog();
+
+    fireEvent.click(await screen.findByRole('button', { name: /^MQTT/u }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open its page' }));
 
     expect(onOpen).toHaveBeenCalledWith('mqtt');
     expect(planPackage).not.toHaveBeenCalled();

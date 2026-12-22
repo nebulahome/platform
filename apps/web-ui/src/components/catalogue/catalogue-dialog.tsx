@@ -1,175 +1,215 @@
 /**
- * The install dialog's frame: one modal with two pages, shared by packages and integrations.
+ * The dialog something is installed from - an integration, a package, a container: a search and
+ * what it found; one item's own page, with what installing it does; and, for code nobody reviewed,
+ * one question. The three take each other's place in the same card, which moves to the size of the
+ * one it shows.
  *
- * The first page is the search across the whole dialog and its results as full-width rows; the
- * second is the picked item's own page, with "‹ Results" back and its install at the foot. No
- * categories and no foot on the first page: a search, and what it found. The frame draws the two
- * pages and nothing about what is listed - the rows and the item's page are the caller's, its data
- * the hooks'.
+ * It draws them and knows nothing of what is listed: the results and the item are the caller's, its
+ * data the hooks'. Escape goes back one view, then clears the search, then shuts it; nothing shuts
+ * it nor goes back while something is being installed.
  */
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, Modal, type UiIconId } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  Modal,
+  ModalActions,
+  ModalMark,
+  PHONE_QUERY,
+  SearchField,
+  type UiIconId,
+} from '@nebulahome/ui';
 
-/** The item open on the second page. */
-export type CatalogueDialogItem = {
-  /** Its name, the page's title. */
-  readonly name: string;
+import { useMediaQuery } from '@/lib/use-media-query';
+import type { TrustQuestion } from '@/routes/library/trust-prompt';
 
-  /** What the way back is called: "Results", "Packages". */
-  readonly backLabel: string;
+import { CatalogueItem, type CatalogueItemProps } from './catalogue-item';
 
-  /** Called to go back to the results. */
+/** The item open in the dialog. */
+export type CatalogueDialogItem = Omit<CatalogueItemProps, 'isActionShown'> & {
+  /** What tells it from another: its page fades in when it changes. */
+  readonly id: string;
+
+  /** Its colour, which washes the card; null for the accent. */
+  readonly tint: string | null;
+
+  /** Whether it is being installed: the dialog stays. */
+  readonly isBusy: boolean;
+
+  /** Goes back to the results. */
   readonly onBack: () => void;
 };
 
-/** What the frame needs. */
+/** What the dialog needs. */
 export type CatalogueDialogProps = {
   readonly isOpen: boolean;
 
-  /** Called to close it; not while an install is under way. */
+  /** Shuts it. */
   readonly onClose: () => void;
 
-  /** The first page's title: "Install an integration". */
-  readonly title: string;
-
-  /** The line under it: where the results come from. */
-  readonly subtitle: string;
-
-  /** The glyph in the first page's well. */
+  /** The glyph beside the title. */
   readonly icon: UiIconId;
 
-  /** The item open on the second page; null on the first. */
-  readonly item: CatalogueDialogItem | null;
+  /** "Install an integration". */
+  readonly title: string;
 
-  /** What is typed in the search. */
+  /** Where the results come from. */
+  readonly subtitle: string;
+
+  /** What is typed, and what the search looks for. */
   readonly search: string;
-
-  /** Called as the owner types. */
   readonly onSearch: (search: string) => void;
-
-  /** What the search is called, to a screen reader. */
-  readonly searchLabel: string;
-
-  /** Its placeholder. */
   readonly searchPlaceholder: string;
 
-  /** Under the search: how many were found, or why the Hub could not be asked. */
-  readonly status?: ReactNode;
+  /** What the search found. */
+  readonly results: ReactNode;
 
-  /** The page: the results, or the item. */
-  readonly children: ReactNode;
+  /** The item open; null while choosing. */
+  readonly item: CatalogueDialogItem | null;
 
-  /** The second page's foot: the link out, Cancel and Install. */
-  readonly footer?: ReactNode;
+  /** What is asked before going on; null when nothing is. */
+  readonly question?: TrustQuestion | null;
 };
 
 /**
- * Renders the dialog's frame.
+ * Renders the dialog.
  *
  * @param props - See {@link CatalogueDialogProps}.
  * @returns The dialog.
  */
 export function CatalogueDialog(props: CatalogueDialogProps) {
+  const { t } = useTranslation();
   const {
     isOpen,
     onClose,
+    icon,
     title,
     subtitle,
-    icon,
-    item,
     search,
     onSearch,
-    searchLabel,
     searchPlaceholder,
-    status,
-    children,
-    footer,
+    results,
+    item,
+    question = null,
   } = props;
-  const searchId = useId();
+  const isPhone = useMediaQuery(PHONE_QUERY);
+  const isBusy = item?.isBusy === true;
+
+  /** Shuts it, unless something is being installed. */
+  const close = (): void => {
+    if (!isBusy) {
+      onClose();
+    }
+  };
+
+  /** One view back, or shut. */
+  const back = (): void => {
+    if (question !== null) {
+      question.onBack();
+    } else if (item === null) {
+      close();
+    } else if (!isBusy) {
+      item.onBack();
+    }
+  };
+
+  const shared = {
+    isOpen,
+    onClose: close,
+    onEscape: back,
+    layout: 'card',
+    isSheetOnPhone: true,
+  } as const;
+
+  if (question !== null) {
+    return (
+      <Modal
+        {...shared}
+        view="question"
+        size="medium"
+        title={question.title}
+        description={question.description}
+        lead={
+          <ModalMark tone="warning">
+            <AppIcon id="shield-alert" size={20} />
+          </ModalMark>
+        }
+        footer={
+          <ModalActions
+            start={
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- the button pressed is gone: the way back takes the keys
+              <Button autoFocus variant="ghost" onClick={question.onBack}>
+                {t('common.back', 'Back')}
+              </Button>
+            }
+          >
+            <Button onClick={question.onConfirm}>{question.confirmLabel}</Button>
+          </ModalActions>
+        }
+      >
+        {question.body}
+      </Modal>
+    );
+  }
+
+  if (item !== null) {
+    const { id, tint, onBack, ...page } = item;
+
+    return (
+      <Modal
+        {...shared}
+        view={`item:${id}`}
+        size="xlarge"
+        head="bare"
+        tint={tint}
+        title={page.name}
+        lead={
+          <Button
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- the row pressed is gone: the way back takes the keys
+            autoFocus
+            variant="ghost"
+            size="compact"
+            className="pl-2"
+            disabled={isBusy}
+            onClick={onBack}
+          >
+            <AppIcon id="chevron-left" size={15} />
+            {t('catalogue.results', 'Results')}
+          </Button>
+        }
+        {...(isPhone ? { footer: <div className="w-full">{page.action}</div> } : {})}
+      >
+        <CatalogueItem {...page} isActionShown={!isPhone} />
+      </Modal>
+    );
+  }
 
   return (
     <Modal
-      isOpen={isOpen}
-      onClose={onClose}
+      {...shared}
+      view="list"
       size="xlarge"
-      layout="sections"
-      title={item === null ? title : item.name}
-      {...(item === null ? { description: subtitle } : {})}
+      height="tall"
+      title={title}
+      description={subtitle}
       lead={
-        item === null ? (
-          <span
-            aria-hidden="true"
-            className="flex size-11 shrink-0 items-center justify-center rounded-tile border border-border-strong bg-surface-raised text-primary"
-          >
-            <AppIcon id={icon} size={20} />
-          </span>
-        ) : (
-          <Button variant="ghost" size="compact" className="pl-2" onClick={item.onBack}>
-            <AppIcon id="chevron-left" size={15} />
-            {item.backLabel}
-          </Button>
-        )
+        <ModalMark>
+          <AppIcon id={icon} size={20} />
+        </ModalMark>
       }
-      {...(item === null || footer === undefined ? {} : { footer })}
     >
-      {item === null ? (
-        <div className="flex min-h-0 grow flex-col gap-3 pt-5">
-          {/* The search and the count stay put; only the results under them scroll. */}
-          <div className="flex shrink-0 flex-col gap-3 px-6">
-            <label htmlFor={searchId} className="sr-only">
-              {searchLabel}
-            </label>
-            <div className="relative">
-              <AppIcon
-                id="search"
-                size={17}
-                className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-foreground-subtle"
-              />
-              <input
-                id={searchId}
-                type="search"
-                value={search}
-                placeholder={searchPlaceholder}
-                autoComplete="off"
-                // eslint-disable-next-line jsx-a11y/no-autofocus -- the dialog is a search: typing is what it is opened for
-                autoFocus
-                className="h-control-lg w-full rounded-pill border border-border-strong bg-canvas pr-16 pl-11 text-title text-foreground transition placeholder:text-foreground-subtle focus-visible:border-primary focus-visible:shadow-focus focus-visible:outline-none [&::-webkit-search-cancel-button]:appearance-none"
-                onChange={(event) => {
-                  onSearch(event.target.value);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape' && search !== '') {
-                    // Clearing is what Escape does while there is a search; then it closes.
-                    event.stopPropagation();
-                    onSearch('');
-                  }
-                }}
-              />
-              {/* The key's name, as it is printed on the key. */}
-              <kbd
-                aria-hidden="true"
-                translate="no"
-                className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 rounded-chip border border-border-strong px-1.5 font-mono text-label text-foreground-subtle"
-              >
-                Esc
-              </kbd>
-            </div>
-
-            {status === undefined ? null : (
-              <div className="px-1 text-caption text-foreground-subtle">{status}</div>
-            )}
-          </div>
-
-          {/* Positioned: the rows' `sr-only` words scroll with them, not the dialog. A little room
-           on top for the first row's focus ring. */}
-          <div className="relative flex min-h-0 grow flex-col gap-3 overflow-y-auto px-6 pt-1 pb-6">
-            {children}
-          </div>
-        </div>
-      ) : (
-        children
-      )}
+      <SearchField
+        isSticky
+        isAutoFocused
+        look="box"
+        label={searchPlaceholder}
+        placeholder={searchPlaceholder}
+        value={search}
+        onChange={onSearch}
+      />
+      {results}
     </Modal>
   );
 }

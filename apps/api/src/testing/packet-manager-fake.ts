@@ -283,6 +283,7 @@ export function servePacketManagerFake(
           isOfficial: request.packageId === 'nvr',
           hasCode: true,
           cards: [],
+          others: [],
         };
       },
     ),

@@ -224,7 +224,7 @@ export function integrationEffects(
           )
         : translate(
             'install.codeUnreviewed',
-            'It runs inside Nebula Home, and nobody has reviewed it. Install it only if you trust who publishes it.',
+            'It runs inside Nebula Home, and nobody has reviewed it.',
           ),
     });
   } else if (bundleKind === 'declarative') {
@@ -247,25 +247,42 @@ export function integrationEffects(
   return effects;
 }
 
-/** What the install dialog offers for an integration, at its foot. */
-export type IntegrationAction =
+/** What the install dialog offers for an item. */
+export type BundleAction =
   | { readonly kind: 'install'; readonly label: string }
   | { readonly kind: 'update'; readonly label: string; readonly version: string }
   | { readonly kind: 'reinstall'; readonly label: string }
   | { readonly kind: 'open'; readonly label: string };
 
+/** The glyph of each. */
+export const BUNDLE_ACTION_ICONS: Readonly<Record<BundleAction['kind'], UiIconId>> = {
+  install: 'download',
+  update: 'circle-arrow-up',
+  reinstall: 'rotate-ccw',
+  open: 'arrow-right',
+};
+
 /**
- * What the install dialog offers for an integration: to install it, update it, reinstall a
- * rebuild of it - or, when it is installed and current, to open its page.
+ * What the install dialog offers for an integration or a package: to install it, update it,
+ * reinstall a rebuild of it - or, when it is installed and current, to open its page.
  *
- * @param listing - The integration, as the search found it.
+ * @param listing - The item, as the search found it.
+ * @param others - How many packages go in with it, which it needs.
  * @returns The action, and the words on its button.
  */
-export function integrationActionOf(listing: IntegrationListing): IntegrationAction {
+export function bundleActionOf(
+  listing: IntegrationListing | PackageListing,
+  others = 0,
+): BundleAction {
   if (listing.installedVersion === null) {
     return {
       kind: 'install',
-      label: translate('install.install', 'Install {{name}}', { name: listing.name }),
+      label:
+        others === 0
+          ? translate('install.install', 'Install {{name}}', { name: listing.name })
+          : translate('install.installWithOthers', 'Install {{count}} packages', {
+              count: others + 1,
+            }),
     };
   }
 
@@ -283,22 +300,5 @@ export function integrationActionOf(listing: IntegrationListing): IntegrationAct
     return { kind: 'reinstall', label: translate('install.reinstall', 'Reinstall') };
   }
 
-  return { kind: 'open', label: translate('install.open', 'Open') };
-}
-
-/**
- * Says whether installing, updating or reinstalling an integration asks the owner to trust it
- * first: code nobody reviewed (§5.12). The API decides; an update it still holds back opens the
- * trust prompt.
- *
- * @param listing - The integration.
- * @returns True for a bundle with code that the Hub's team does not publish, with something to
- *   install.
- */
-export function needsTrust(listing: IntegrationListing): boolean {
-  return (
-    listing.latest?.bundleKind === 'code' &&
-    !listing.isOfficial &&
-    integrationActionOf(listing).kind !== 'open'
-  );
+  return { kind: 'open', label: translate('install.openItsPage', 'Open its page') };
 }

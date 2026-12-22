@@ -618,6 +618,7 @@ describe('the packet-manager', () => {
       isOfficial: true,
       hasCode: true,
       cards: [],
+      others: [],
     });
     await expect(manager.releaseFacts('watcher', undefined, false)).rejects.toThrow(
       /object-detection/u,
@@ -635,6 +636,7 @@ describe('the packet-manager', () => {
       isOfficial: false,
       hasCode: true,
       cards: ['now'],
+      others: [],
     });
     await expect(manager.releaseFacts('zigbee-tools', undefined, true)).rejects.toThrow(
       /zigbee-tools/u,

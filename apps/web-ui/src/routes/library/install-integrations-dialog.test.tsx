@@ -145,8 +145,14 @@ describe('InstallIntegrationsDialog', () => {
     expect(await screen.findByText('Philips Hue')).toBeTruthy();
     expect(screen.getByText('by tuya-local')).toBeTruthy();
     expect(screen.getByText('Needs the internet')).toBeTruthy();
-    expect(screen.getAllByText('Installed')).toHaveLength(1);
-    expect(screen.getByText('4 results')).toBeTruthy();
+    // What there is to install, and apart from it what the house has already.
+    const fresh = within(screen.getByRole('region', { name: 'To install' }));
+    const owned = within(screen.getByRole('region', { name: 'Already in the house' }));
+
+    expect(fresh.getAllByRole('button')).toHaveLength(2);
+    expect(owned.getAllByRole('button')).toHaveLength(2);
+    expect(owned.getAllByRole('img', { name: 'Installed' })).toHaveLength(1);
+    expect(owned.getByText('Update out')).toBeTruthy();
   });
 
   it('opens an integration’s page, says what installing it does, and installs it', async () => {
@@ -179,27 +185,94 @@ describe('InstallIntegrationsDialog', () => {
     expect(installIntegration).toHaveBeenCalledWith('hue', undefined, false);
   });
 
-  it('asks the owner to trust code nobody reviewed before it installs it', async () => {
+  it('opens with the search ready to be typed in', async () => {
+    renderDialog();
+
+    expect((await screen.findByRole('searchbox')).hasAttribute('autofocus')).toBe(true);
+  });
+
+  it('finds what a model is called among many, and shows the rest when asked', async () => {
+    vi.mocked(fetchIntegrationDetail).mockResolvedValue({
+      kind: 'integration',
+      id: 'hue',
+      owner: 'nebulahome',
+      homepageUrl: null,
+      models: Array.from({ length: 131 }, (unused, index) => `Bulb ${String(index + 1)}`),
+      internetRequired: false,
+      version: '3.1.0',
+      publishedAt: null,
+      transports: [],
+      bundleKind: 'declarative',
+    });
+    renderDialog();
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Philips Hue/u }));
+
+    expect(await screen.findByRole('region', { name: 'Works with 131 models' })).toBeTruthy();
+    // In the order a person counts: 10 after 9, and nothing past the first ten.
+    expect(screen.getAllByTitle(/^Bulb/u).map((each) => each.title)).toEqual(
+      Array.from({ length: 10 }, (unused, index) => `Bulb ${String(index + 1)}`),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'All 131 models' }));
+
+    expect(screen.getAllByTitle(/^Bulb/u)).toHaveLength(131);
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find your model' }), {
+      target: { value: '13' },
+    });
+
+    expect(screen.getAllByTitle(/^Bulb/u)).toHaveLength(4);
+    expect(screen.getByText('4 of 131')).toBeTruthy();
+  });
+
+  it('asks once about code nobody reviewed, when the API says so, with nothing to tick', async () => {
+    vi.mocked(installIntegration).mockRejectedValue(
+      new ApiError({
+        code: 'CONFLICT',
+        status: 409,
+        message: 'Trust the publisher',
+        details: { reason: 'trust-required', reasons: ['code'], version: '0.9.0' },
+      }),
+    );
     renderDialog();
 
     fireEvent.click(await screen.findByRole('button', { name: /^Tuya Lights/u }));
 
-    const install = await screen.findByRole<HTMLButtonElement>('button', {
-      name: 'Install Tuya Lights',
-    });
+    expect(await screen.findByText('Contains code')).toBeTruthy();
+    expect(screen.queryByRole('checkbox')).toBeNull();
 
-    expect(screen.getByText('Contains code')).toBeTruthy();
-    expect(install.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Install Tuya Lights' }));
 
-    fireEvent.click(screen.getByRole('checkbox', { name: /I trust who publishes it/u }));
+    // The same dialog asks it, and Back leaves things as they were.
+    const question = await screen.findByRole('dialog', { name: 'Install Tuya Lights?' });
 
-    expect(install.disabled).toBe(false);
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(within(question).queryByRole('checkbox')).toBeNull();
+    fireEvent.click(within(question).getByRole('button', { name: 'Back' }));
 
-    fireEvent.click(install);
+    expect(await screen.findByRole('button', { name: 'Install Tuya Lights' })).toBeTruthy();
+    expect(installIntegration).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Install Tuya Lights' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Install anyway' }));
 
     await vi.waitFor(() => {
-      expect(installIntegration).toHaveBeenCalledWith('tuya', undefined, true);
+      expect(installIntegration).toHaveBeenLastCalledWith('tuya', undefined, true);
     });
+  });
+
+  it('goes back one view on Escape, and finds the search as it was', async () => {
+    renderDialog();
+
+    const search = await screen.findByRole('searchbox');
+
+    fireEvent.change(search, { target: { value: 'hue' } });
+    fireEvent.click(await screen.findByRole('button', { name: /^Philips Hue/u }));
+    await screen.findByText('Hue Bridge v2');
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    expect((await screen.findByRole<HTMLInputElement>('searchbox')).value).toBe('hue');
   });
 
   it('updates an installed integration to its newer release', async () => {
@@ -227,18 +300,10 @@ describe('InstallIntegrationsDialog', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Nanoleaf/u }));
     fireEvent.click(await screen.findByRole('button', { name: 'Update to 3.1.0' }));
 
-    const prompt = await screen.findByRole('dialog', { name: 'Update Nanoleaf to 3.1.0' });
-    const update = within(prompt).getByRole<HTMLButtonElement>('button', { name: 'Update' });
+    const question = await screen.findByRole('dialog', { name: 'Update Nanoleaf to 3.1.0?' });
 
-    expect(within(prompt).getByText('This update adds code that runs in browsers')).toBeTruthy();
-    expect(update.disabled).toBe(true);
-
-    fireEvent.click(
-      within(prompt).getByRole('checkbox', {
-        name: 'I trust nebulahome with dashboard cards as well',
-      }),
-    );
-    fireEvent.click(update);
+    expect(within(question).getByText(/^This release adds cards/u)).toBeTruthy();
+    fireEvent.click(within(question).getByRole('button', { name: 'Update anyway' }));
 
     await vi.waitFor(() => {
       expect(installIntegration).toHaveBeenLastCalledWith('nanoleaf', '3.1.0', true);
@@ -250,7 +315,7 @@ describe('InstallIntegrationsDialog', () => {
     renderDialog();
 
     fireEvent.click(await screen.findByRole('button', { name: /^Govee/u }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Open' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Open its page' }));
 
     expect(onOpen).toHaveBeenCalledWith('govee');
     expect(installIntegration).not.toHaveBeenCalled();

@@ -347,6 +347,51 @@ describe('Modal motion', () => {
     expect(animate.mock.calls[0]?.[0]).toEqual([{ opacity: 0 }, { opacity: 1 }]);
   });
 
+  it('is shown again when the browser shuts it and its owner keeps it', () => {
+    const onClose = vi.fn();
+
+    render(
+      <Modal isOpen onClose={onClose} title="Installing">
+        <p>Body</p>
+      </Modal>,
+    );
+
+    const dialog = screen.getByRole<HTMLDialogElement>('dialog', { hidden: true });
+
+    dialog.close();
+    fireEvent(dialog, new Event('close'));
+
+    expect(onClose).toHaveBeenCalled();
+    expect(dialog.open).toBe(true);
+  });
+
+  it('finds a view gone back to where it was scrolled to, and starts another at its top', () => {
+    const { container, rerender } = render(
+      <Modal isOpen onClose={vi.fn()} title="Install" layout="card" view="list">
+        <p>Results</p>
+      </Modal>,
+    );
+    const body = container.querySelector<HTMLElement>('.overflow-y-auto')!;
+
+    body.scrollTop = 420;
+    fireEvent.scroll(body);
+    rerender(
+      <Modal isOpen onClose={vi.fn()} title="Install" layout="card" view="item">
+        <p>Page</p>
+      </Modal>,
+    );
+
+    expect(body.scrollTop).toBe(0);
+
+    rerender(
+      <Modal isOpen onClose={vi.fn()} title="Install" layout="card" view="list">
+        <p>Results</p>
+      </Modal>,
+    );
+
+    expect(body.scrollTop).toBe(420);
+  });
+
   it('hands Escape to its own handler when given one, and keeps the rest closing', () => {
     const onClose = vi.fn();
     const onEscape = vi.fn();

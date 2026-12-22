@@ -12,6 +12,7 @@ const trustRequiredSchema = z.object({
   reason: z.literal('trust-required'),
   reasons: z.array(z.enum(['code', 'cards'])).min(1),
   version: z.string(),
+  packages: z.array(z.object({ id: z.string(), name: z.string() })).default([]),
 });
 
 /** Why the owner's trust is asked, and for which release. */
@@ -21,6 +22,9 @@ export type TrustRequired = {
 
   /** The release the install or update would take. */
   readonly version: string;
+
+  /** For a package, whose code it is: its own, or of what goes in with it. None for an integration. */
+  readonly packages: readonly { readonly id: string; readonly name: string }[];
 };
 
 /**
@@ -36,5 +40,11 @@ export function trustRequiredOf(error: unknown): TrustRequired | null {
 
   const parsed = trustRequiredSchema.safeParse(error.details);
 
-  return parsed.success ? { reasons: parsed.data.reasons, version: parsed.data.version } : null;
+  if (!parsed.success) {
+    return null;
+  }
+
+  const { reasons, version, packages } = parsed.data;
+
+  return { reasons, version, packages };
 }

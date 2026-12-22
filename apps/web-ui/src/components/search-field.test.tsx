@@ -27,4 +27,12 @@ describe('SearchField', () => {
 
     expect(container.firstElementChild?.className).toContain('sticky');
   });
+
+  it('takes the first focus of the dialog it is in, and of one already open', () => {
+    render(<SearchField isAutoFocused value="" onChange={vi.fn()} placeholder="Search" />);
+
+    // The attribute is what a dialog looks for as it opens; React writes none for `autoFocus`.
+    expect(screen.getByRole('searchbox').hasAttribute('autofocus')).toBe(true);
+    expect(document.activeElement).toBe(screen.getByRole('searchbox'));
+  });
 });

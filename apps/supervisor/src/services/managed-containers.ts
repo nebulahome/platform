@@ -41,13 +41,13 @@ import {
   type ReconcileRequest,
   type RemoveManagedRequest,
   type VendorContainers,
+  parseImageReference,
 } from '@nebulahome/contracts';
 import type { PlatformLogger } from '@nebulahome/logging';
 
 import type { InspectedContainer, ListedContainer } from '../docker/engine-schemas.js';
 import type { DockerEngine } from '../docker/engine.js';
 import { containerNameOf } from '../domain/container-name.js';
-import { parseImageReference } from '../domain/image-ref.js';
 import {
   containerContext,
   containerFolder,

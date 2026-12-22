@@ -27,7 +27,15 @@ import {
   PLATFORM_COMPOSE_PROJECT,
   type ComposeProblem,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, GroupLabel, Modal, Segmented, TextField } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  GroupLabel,
+  Modal,
+  ModalMark,
+  Segmented,
+  TextField,
+} from '@nebulahome/ui';
 
 import {
   CONTAINER_QUERY_KEYS,
@@ -245,6 +253,11 @@ function ComposeForm(props: ComposeFormProps) {
       onClose={onClose}
       size="xlarge"
       layout="sections"
+      lead={
+        <ModalMark>
+          <AppIcon id="layers" size={20} />
+        </ModalMark>
+      }
       title={
         existing === null
           ? t('containers.composeEditorDialog.installAComposeProject', 'Install a compose project')

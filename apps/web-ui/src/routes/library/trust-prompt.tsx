@@ -1,18 +1,26 @@
 /**
- * Asking the owner to trust a publisher (board TRUST, ROOT PLAN_INTEGRATIONS_V2.md §5.12), when the
- * API refused an install or update with `trust-required`: what the release brings, the owner's
- * tick, and the same request sent again with `trustPublisher: true`. One prompt for integrations
- * and packages, installs and updates alike.
+ * Asking the owner whether to run code nobody reviewed (ROOT PLAN_INTEGRATIONS_V2.md §5.12), when
+ * the API refused an install or update with `trust-required`: one question, two ways out, and the
+ * same request sent again with `trustPublisher: true` after a yes. The API decides when it is
+ * asked; nothing here guesses.
+ *
+ * An install dialog shows the question as a view of its own; a page that updates something shows it
+ * in a dialog ({@link useTrustPrompt}'s `prompt`). The words are the same.
  */
 import { useState, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 
-import { Button, Callout, Checkbox, Modal, ModalActions } from '@nebulahome/ui';
+import { AppIcon, ConfirmDialog, ModalMark } from '@nebulahome/ui';
 
+import { translate } from '@/i18n/messages';
+import { listed } from '@/lib/install-effects';
 import { trustRequiredOf, type TrustRequired } from '@/lib/trust';
 
-/** What is installed or updated, as the prompt names it. */
+/** What is installed or updated, as the question names it. */
 export type TrustSubject = {
+  readonly kind: 'integration' | 'package';
+
+  /** Its id, which tells it from the packages that go in with it. */
+  readonly id: string;
   readonly name: string;
 
   /** Who publishes it; null when it is not known. */
@@ -22,132 +30,103 @@ export type TrustSubject = {
   readonly isUpdate: boolean;
 };
 
-/** What the prompt needs. */
-export type TrustPromptProps = {
-  readonly subject: TrustSubject;
+/** The question, as a dialog says it. */
+export type TrustQuestion = {
+  readonly title: string;
+  readonly description: string;
+  readonly body: ReactNode;
 
-  /** Why trust is asked, from the API's refusal. */
-  readonly trust: TrustRequired;
+  /** The words on the button that goes on. */
+  readonly confirmLabel: string;
 
-  /** Called once the owner ticked the box and confirmed. */
+  /** Goes on: the request is sent again. */
   readonly onConfirm: () => void;
 
-  /** Called on "Not now": nothing changes. */
-  readonly onClose: () => void;
+  /** Leaves things as they are. */
+  readonly onBack: () => void;
 };
 
 /**
- * Renders the prompt.
+ * What is said of the code: whose it is, and that nobody reviewed it.
  *
- * @param props - See {@link TrustPromptProps}.
- * @returns The dialog.
+ * @param subject - What is installed or updated.
+ * @param trust - Why the API asks.
+ * @returns The first paragraph.
  */
-export function TrustPrompt(props: TrustPromptProps) {
-  const { t } = useTranslation();
-  const { subject, trust, onConfirm, onClose } = props;
-  const [isTrusted, setTrusted] = useState(false);
-  const { name, publisher, isUpdate } = subject;
-  const isCardsOnly = !trust.reasons.includes('code');
+function whoseCode(subject: TrustSubject, trust: TrustRequired): string {
+  const others = trust.packages.filter((each) => each.id !== subject.id).map((each) => each.name);
 
-  return (
-    <Modal
-      isOpen
-      size="brief"
-      layout="card"
-      title={
-        isUpdate
-          ? t('library.trustPrompt.updateTitle', 'Update {{name}} to {{version}}', {
-              name,
-              version: trust.version,
-            })
-          : t('library.trustPrompt.installTitle', 'Install {{name}}', { name })
-      }
-      description={
-        publisher === null
-          ? t('library.trustPrompt.notReviewed', 'Not reviewed by the Nebula team')
-          : t(
-              'library.trustPrompt.byPublisher',
-              'by {{publisher}} · not reviewed by the Nebula team',
-              {
-                publisher,
-              },
-            )
-      }
-      closeLabel={t('common.close', 'Close')}
-      onClose={onClose}
-      footer={
-        <ModalActions>
-          <Button variant="bare" onClick={onClose}>
-            {t('library.trustPrompt.notNow', 'Not now')}
-          </Button>
-          <Button disabled={!isTrusted} onClick={onConfirm}>
-            {isUpdate
-              ? t('library.trustPrompt.update', 'Update')
-              : t('library.trustPrompt.install', 'Install')}
-          </Button>
-        </ModalActions>
-      }
-    >
-      <div className="flex flex-col gap-3">
-        {isCardsOnly ? (
-          <Callout
-            tone="warning"
-            icon="shield-alert"
-            title={t(
-              'library.trustPrompt.cardsTitle',
-              'This update adds code that runs in browsers',
-            )}
-          >
-            {t(
-              'library.trustPrompt.cardsNote',
-              'A card runs in every browser that shows it, so Nebula asks again.',
-            )}
-          </Callout>
-        ) : (
-          <Callout
-            tone="warning"
-            icon="shield-alert"
-            title={t(
-              'library.trustPrompt.codeTitle',
-              'Install code only from publishers you trust',
-            )}
-          >
-            {t(
-              'library.trustPrompt.codeNote',
-              "Nebula can't tell what this code does. The Nebula team reviews official integrations.",
-            )}
-          </Callout>
-        )}
-        <Checkbox
-          label={
-            publisher === null
-              ? isCardsOnly
-                ? t(
-                    'library.trustPrompt.trustCardsUnnamed',
-                    'I trust the publisher with dashboard cards as well',
-                  )
-                : t('library.trustPrompt.trustUnnamed', 'I trust the publisher')
-              : isCardsOnly
-                ? t(
-                    'library.trustPrompt.trustCards',
-                    'I trust {{publisher}} with dashboard cards as well',
-                    {
-                      publisher,
-                    },
-                  )
-                : t('library.trustPrompt.trust', 'I trust {{publisher}}, the publisher', {
-                    publisher,
-                  })
-          }
-          isChecked={isTrusted}
-          onChange={setTrusted}
-        />
-      </div>
-    </Modal>
-  );
+  // It is not the one asked for: something it needs, which goes in with it.
+  if (others.length > 0 && !trust.packages.some((each) => each.id === subject.id)) {
+    return translate(
+      'catalogue.trust.needs',
+      'It needs {{names}}, which the Nebula Home team does not publish: nobody has reviewed their code.',
+      { names: listed(others) },
+    );
+  }
+
+  const own = !trust.reasons.includes('code')
+    ? translate(
+        'catalogue.trust.cards',
+        'This release adds cards for the dashboards: code nobody has reviewed, which runs in every browser that shows them.',
+      )
+    : subject.kind === 'package'
+      ? translate(
+          'catalogue.trust.package',
+          'The Nebula Home team does not publish this package, and nobody has reviewed its code.',
+        )
+      : translate(
+          'catalogue.trust.integration',
+          'The Nebula Home team does not publish this integration, and nobody has reviewed its code.',
+        );
+
+  return others.length === 0
+    ? own
+    : `${own} ${translate('catalogue.trust.alsoInstalls', 'It also installs {{names}}, not reviewed either.', { names: listed(others) })}`;
 }
 
-/** A refusal the prompt is open for, and how to send the request again. */
+/**
+ * Words the question.
+ *
+ * @param subject - What is installed or updated.
+ * @param trust - Why the API asks, and for which release.
+ * @returns What its dialog says.
+ */
+function wordsOf(
+  subject: TrustSubject,
+  trust: TrustRequired,
+): Omit<TrustQuestion, 'onConfirm' | 'onBack'> {
+  const { name, publisher, isUpdate } = subject;
+
+  return {
+    title: isUpdate
+      ? translate('catalogue.trust.updateTitle', 'Update {{name}} to {{version}}?', {
+          name,
+          version: trust.version,
+        })
+      : translate('catalogue.trust.installTitle', 'Install {{name}}?', { name }),
+    description:
+      publisher === null
+        ? translate('catalogue.trust.notReviewed', 'Not reviewed by the Nebula Home team')
+        : translate('catalogue.byOwner', 'by {{owner}}', { owner: publisher }),
+    body: (
+      <div className="flex flex-col gap-3 text-ui leading-relaxed text-foreground-muted">
+        <p>{whoseCode(subject, trust)}</p>
+        <p>
+          {translate(
+            'catalogue.trust.reach',
+            'Once installed it runs inside Nebula Home and can do everything the platform can, including controlling the devices of the house.',
+          )}
+        </p>
+      </div>
+    ),
+    confirmLabel: isUpdate
+      ? translate('catalogue.trust.updateAnyway', 'Update anyway')
+      : translate('catalogue.trust.installAnyway', 'Install anyway'),
+  };
+}
+
+/** A refusal the question is open for, and how to send the request again. */
 type Asked = {
   readonly subject: TrustSubject;
   readonly trust: TrustRequired;
@@ -155,24 +134,26 @@ type Asked = {
 };
 
 /**
- * The prompt as a flow uses it: hand it a failed request's error, and it opens when the API asked
- * for trust, sending the request again once the owner confirms.
+ * The question as a flow uses it: hand it a failed request's error, and it opens when the API asked
+ * for trust, sending the request again once the owner says to go on.
  *
- * @returns `ask`, which says whether the error opened the prompt, and the prompt to render.
+ * @returns `ask`, which says whether the error opened it; the question, for a dialog with a view for
+ *   it; and the same as a dialog of its own, to render where there is none.
  */
 export function useTrustPrompt(): {
   readonly ask: (error: unknown, subject: TrustSubject, retry: () => void) => boolean;
+  readonly question: TrustQuestion | null;
   readonly prompt: ReactNode;
 } {
   const [asked, setAsked] = useState<Asked | null>(null);
 
   /**
-   * Opens the prompt when the error is the API asking for trust.
+   * Opens the question when the error is the API asking for trust.
    *
    * @param error - What the request threw.
    * @param subject - What it installs or updates.
    * @param retry - Sends the same request with `trustPublisher: true`.
-   * @returns True when the prompt opened.
+   * @returns True when it opened.
    */
   const ask = (error: unknown, subject: TrustSubject, retry: () => void): boolean => {
     const trust = trustRequiredOf(error);
@@ -184,21 +165,59 @@ export function useTrustPrompt(): {
     return trust !== null;
   };
 
-  return {
-    ask,
-    prompt:
-      asked === null ? null : (
-        <TrustPrompt
-          subject={asked.subject}
-          trust={asked.trust}
-          onConfirm={() => {
+  const question: TrustQuestion | null =
+    asked === null
+      ? null
+      : {
+          ...wordsOf(asked.subject, asked.trust),
+
+          /** Shuts the question and sends the request again. */
+          onConfirm: () => {
             setAsked(null);
             asked.retry();
-          }}
-          onClose={() => {
+          },
+
+          /** Shuts the question: nothing changes. */
+          onBack: () => {
             setAsked(null);
-          }}
-        />
-      ),
-  };
+          },
+        };
+
+  return { ask, question, prompt: question === null ? null : <TrustPrompt question={question} /> };
+}
+
+/** What the question's own dialog needs. */
+export type TrustPromptProps = {
+  readonly question: TrustQuestion;
+};
+
+/**
+ * Renders the question in a dialog of its own.
+ *
+ * @param props - See {@link TrustPromptProps}.
+ * @returns The dialog.
+ */
+export function TrustPrompt(props: TrustPromptProps) {
+  const { title, description, body, confirmLabel, onConfirm, onBack } = props.question;
+
+  return (
+    <ConfirmDialog
+      isOpen
+      layout="card"
+      size="medium"
+      tone="primary"
+      lead={
+        <ModalMark tone="warning">
+          <AppIcon id="shield-alert" size={20} />
+        </ModalMark>
+      }
+      title={title}
+      description={description}
+      confirmLabel={confirmLabel}
+      onConfirm={onConfirm}
+      onClose={onBack}
+    >
+      {body}
+    </ConfirmDialog>
+  );
 }
