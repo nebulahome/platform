@@ -17,6 +17,7 @@ import {
   CheckMark,
   CopyButton,
   FormMessage,
+  Loading,
   Modal,
   ModalActions,
   ModalMark,
@@ -237,10 +238,16 @@ export function TurnOffSsoModal(props: TurnOffSsoModalProps) {
             ) : (
               <>
                 <span className="mr-auto text-caption text-foreground-subtle">
-                  {t('settings.sso.turnOff.selectedCount', '{{selected}} of {{total}} selected', {
-                    selected: effectiveSelected.size,
-                    total: users.length,
-                  })}
+                  {previewQuery.data === undefined
+                    ? null
+                    : t(
+                        'settings.sso.turnOff.selectedCount',
+                        '{{selected}} of {{total}} selected',
+                        {
+                          selected: effectiveSelected.size,
+                          total: users.length,
+                        },
+                      )}
                 </span>
                 <Button variant="bare" onClick={handleClose}>
                   {t('common.cancel', 'Cancel')}
@@ -248,12 +255,15 @@ export function TurnOffSsoModal(props: TurnOffSsoModalProps) {
                 <Button
                   variant="danger"
                   isBusy={confirm.isPending}
-                  disabled={previewQuery.isPending}
+                  // Without the list nobody would be converted, and nobody would have said so.
+                  disabled={previewQuery.data === undefined}
                   onClick={handleTurnOff}
                 >
-                  {t('settings.sso.turnOff.submit', 'Turn off and convert {{count}}', {
-                    count: effectiveSelected.size,
-                  })}
+                  {previewQuery.data === undefined
+                    ? t('settings.sso.danger.turnOffTitle', 'Turn off SSO')
+                    : t('settings.sso.turnOff.submit', 'Turn off and convert {{count}}', {
+                        count: effectiveSelected.size,
+                      })}
                 </Button>
               </>
             )}
@@ -308,9 +318,7 @@ export function TurnOffSsoModal(props: TurnOffSsoModalProps) {
             {previewQuery.isError ? (
               <FormMessage>{toMessage(previewQuery.error)}</FormMessage>
             ) : previewQuery.isPending ? (
-              <p className="py-4 text-center text-ui-sm text-foreground-subtle">
-                {t('common.loading', 'Loading…')}
-              </p>
+              <Loading />
             ) : users.length === 0 ? (
               <Note tone="neutral">
                 {t(

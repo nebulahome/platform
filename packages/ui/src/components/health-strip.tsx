@@ -16,6 +16,7 @@ import type { UiIconId } from '../icons/ui-set.js';
 import { cn } from '../lib/cn.js';
 
 import { AppIcon } from './app-icon.js';
+import { Spinner } from './spinner.js';
 
 /** How a check stands. */
 export type HealthTone = 'success' | 'info' | 'warning' | 'danger' | 'neutral';
@@ -171,7 +172,7 @@ export function HealthCard(props: HealthCardProps) {
               : 'border-border-strong bg-surface-raised text-foreground-muted hover:bg-surface-high hover:text-foreground',
           )}
         >
-          <AppIcon id={action.isBusy === true ? 'loader-circle' : action.icon} size={15} />
+          {action.isBusy === true ? <Spinner size={15} /> : <AppIcon id={action.icon} size={15} />}
         </button>
       )}
     </div>

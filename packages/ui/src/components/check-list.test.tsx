@@ -40,6 +40,6 @@ describe('CheckList', () => {
     );
 
     expect(screen.getByText('running')).toBeTruthy();
-    expect(document.querySelector('.animate-spin')).not.toBeNull();
+    expect(document.querySelector('.animate-orbit')).not.toBeNull();
   });
 });

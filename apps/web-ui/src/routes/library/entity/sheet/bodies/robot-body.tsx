@@ -16,7 +16,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { JsonObject } from '@nebulahome/contracts';
-import { AppIcon, cn, Note, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, cn, Note, Spinner, type UiIconId } from '@nebulahome/ui';
 
 import { defineMessage, text, type Message } from '@/i18n/messages';
 import { clockText } from '@/lib/format-time';
@@ -165,9 +165,7 @@ function RobotStatus(props: RobotFrameProps) {
           )}
         >
           {isSending ? (
-            <span className="entity-spin flex">
-              <AppIcon id="loader-circle" size={18} />
-            </span>
+            <Spinner size={18} />
           ) : (
             <AppIcon key={main.icon} id={main.icon} size={18} className="entity-pop" />
           )}

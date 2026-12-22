@@ -27,16 +27,17 @@ import {
 
 import { useSession } from '@/auth/session-store';
 import { toMessage } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { useIntegrationRemove, useVendorUpdate } from '@/library/use-integration-install';
-import { RemovalBody, useRemovalPreview } from '@/routes/library/device-removal';
+import { RemovalBody, RemovalUnread, useRemovalPreview } from '@/routes/library/device-removal';
 import { useRecording } from '@/routes/settings/logs/recording';
 
 /** What the menu needs. */
 export type VendorInstallMenuProps = {
   readonly vendor: IntegrationVendorView;
 
-  /** The devices added under it: what removing it takes with it. */
-  readonly deviceIds: readonly string[];
+  /** The devices added under it: what removing it takes with it. Undefined when not read. */
+  readonly deviceIds: readonly string[] | undefined;
 };
 
 /**
@@ -49,7 +50,6 @@ export function VendorInstallMenu(props: VendorInstallMenuProps) {
   const { t } = useTranslation();
 
   const { vendor, deviceIds } = props;
-  const deviceCount = deviceIds.length;
   const canInstall = useSession((state) => state.can('integration:install'));
   const canReadLog = useSession((state) => state.can('logs:read'));
   const canRecord = useSession((state) => state.can('settings:write'));
@@ -57,7 +57,7 @@ export function VendorInstallMenu(props: VendorInstallMenuProps) {
   const navigate = useNavigate();
   const [isConfirming, setConfirming] = useState(false);
   const [isDataRemoved, setDataRemoved] = useState(false);
-  const preview = useRemovalPreview(isConfirming ? deviceIds : null);
+  const preview = useRemovalPreview(isConfirming ? (deviceIds ?? null) : null);
   const removal = preview.data;
   const isBlocked = (removal?.blockedBy.aliases.length ?? 0) > 0;
   const install = useVendorUpdate(vendor.name);
@@ -201,7 +201,7 @@ export function VendorInstallMenu(props: VendorInstallMenuProps) {
             <Button
               variant="danger"
               isBusy={remove.isPending}
-              disabled={isBlocked || preview.isLoading}
+              disabled={isBlocked || isWaiting(preview)}
               onClick={() => {
                 remove.mutate({ vendorId: vendor.id, isDataRemoved });
               }}
@@ -214,19 +214,21 @@ export function VendorInstallMenu(props: VendorInstallMenuProps) {
         }
       >
         <ul className="flex flex-col gap-1.5 text-ui text-foreground-muted">
-          <li>
-            {t(
-              'library.vendorInstallActions.devicecountAndEveryEntity',
-              '{{deviceCount}}, and every entity they have',
-              {
-                deviceCount: t('library.vendorInstallActions.devices', {
-                  count: deviceCount,
-                  defaultValue_one: '{{count}} device',
-                  defaultValue_other: '{{count}} devices',
-                }),
-              },
-            )}
-          </li>
+          {deviceIds === undefined ? null : (
+            <li>
+              {t(
+                'library.vendorInstallActions.devicecountAndEveryEntity',
+                '{{deviceCount}}, and every entity they have',
+                {
+                  deviceCount: t('library.vendorInstallActions.devices', {
+                    count: deviceIds.length,
+                    defaultValue_one: '{{count}} device',
+                    defaultValue_other: '{{count}} devices',
+                  }),
+                },
+              )}
+            </li>
+          )}
           {accounts === 0 ? null : (
             <li>
               {t(
@@ -286,7 +288,11 @@ export function VendorInstallMenu(props: VendorInstallMenuProps) {
             </p>
           </div>
         )}
-        <RemovalBody removal={removal} asked={deviceIds} />
+        {deviceIds === undefined ? (
+          <RemovalUnread />
+        ) : (
+          <RemovalBody removal={removal} preview={preview} asked={deviceIds} />
+        )}
         {remove.error === null ? null : <FormMessage>{toMessage(remove.error)}</FormMessage>}
       </Modal>
     </>

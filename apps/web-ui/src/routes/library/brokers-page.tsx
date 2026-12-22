@@ -102,7 +102,7 @@ export function BrokersPage() {
           defaultValue_other: '{{count}} brokers',
         })
       }
-      count={brokers.isPending ? undefined : all.length}
+      count={brokers.data?.length}
       isPending={brokers.isPending}
       error={brokers.error}
       isEmpty={all.length === 0}

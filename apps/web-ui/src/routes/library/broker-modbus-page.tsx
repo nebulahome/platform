@@ -22,7 +22,9 @@ import type {
 import { AppIcon, Button, HeroFact, Modal, TabPanel, toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
+import { Loaded } from '@/components/loaded';
 import { toMessage } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { useTab } from '@/lib/use-tab';
 import { fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
@@ -46,11 +48,8 @@ import { ModbusOverview } from '@/routes/library/broker-modbus/modbus-overview';
 import { ModbusSettingsDialog } from '@/routes/library/broker-modbus/modbus-settings-dialog';
 import { ModbusTemplates } from '@/routes/library/broker-modbus/modbus-templates';
 import { BrokerFailedNote, BrokerPage, BrokerSettingsButton } from '@/routes/library/broker-page';
-import {
-  RemovalBlockers,
-  RemovalSummary,
-  useRemovalPreview,
-} from '@/routes/library/device-removal';
+import { TabReads } from '@/routes/library/broker-parts';
+import { RemovalBody, useRemovalPreview } from '@/routes/library/device-removal';
 import { useVendorsById } from '@/routes/library/transport-marks';
 import { useAreas } from '@/routes/library/use-areas';
 
@@ -236,7 +235,6 @@ export function ModbusBrokerPage() {
   });
 
   const current = status.data;
-  const list = devices.data ?? [];
   const vendorNames = new Map([...vendors].map(([id, vendor]) => [id, vendor.name]));
 
   /**
@@ -311,17 +309,17 @@ export function ModbusBrokerPage() {
           {
             id: 'devices',
             label: t('brokers.modbus.devices', 'Devices'),
-            count: list.length,
+            count: devices.data?.length,
           },
           {
             id: 'discovery',
             label: t('brokers.modbus.discovery', 'Discovery'),
-            count: found.data?.items.length ?? 0,
+            count: found.data?.items.length,
           },
           {
             id: 'templates',
             label: t('brokers.modbus.templates', 'Templates'),
-            count: templates.data?.length ?? 0,
+            count: templates.data?.length,
           },
         ],
       }}
@@ -339,85 +337,97 @@ export function ModbusBrokerPage() {
 
           {tab === 'overview' ? (
             <TabPanel idPrefix="modbus" id="overview">
-              <ModbusOverview
-                status={current}
-                devices={list}
-                found={found.data?.items ?? []}
-                areaOf={areaOf}
-                vendorNames={vendorNames}
-                onAdd={canWrite ? addFound : undefined}
-                onIgnore={canWrite ? ignoreFound : undefined}
-              />
+              <TabReads queries={[devices, found]}>
+                <ModbusOverview
+                  status={current}
+                  devices={devices.data}
+                  found={found.data?.items ?? []}
+                  areaOf={areaOf}
+                  vendorNames={vendorNames}
+                  onAdd={canWrite ? addFound : undefined}
+                  onIgnore={canWrite ? ignoreFound : undefined}
+                />
+              </TabReads>
             </TabPanel>
           ) : null}
 
           {tab === 'devices' ? (
             <TabPanel idPrefix="modbus" id="devices">
-              <ModbusDevices
-                devices={list}
-                areaOf={areaOf}
-                vendorNames={vendorNames}
-                onRemove={canDelete ? setRemoving : undefined}
-              />
+              <Loaded query={devices}>
+                {(list) => (
+                  <ModbusDevices
+                    devices={list}
+                    areaOf={areaOf}
+                    vendorNames={vendorNames}
+                    onRemove={canDelete ? setRemoving : undefined}
+                  />
+                )}
+              </Loaded>
             </TabPanel>
           ) : null}
 
           {tab === 'discovery' ? (
             <TabPanel idPrefix="modbus" id="discovery">
-              <ModbusDiscovery
-                status={current}
-                found={found.data?.items ?? []}
-                ignored={found.data?.ignored ?? []}
-                devices={list}
-                isSearching={search.isPending}
-                onSettings={
-                  canConfigure
-                    ? () => {
-                        setIsConfiguring(true);
-                      }
-                    : undefined
-                }
-                onSearch={
-                  canConfigure
-                    ? () => {
-                        search.mutate();
-                      }
-                    : undefined
-                }
-                onAdd={canWrite ? addFound : undefined}
-                onIgnore={
-                  canWrite
-                    ? (host, port, isIgnored) => {
-                        ignore.mutate({ host, port, isIgnored });
-                      }
-                    : undefined
-                }
-                onSeeDevices={() => {
-                  setTab('devices');
-                }}
-              />
+              <TabReads queries={[found, devices]}>
+                <ModbusDiscovery
+                  status={current}
+                  found={found.data?.items}
+                  ignored={found.data?.ignored ?? []}
+                  devices={devices.data ?? []}
+                  isSearching={search.isPending}
+                  onSettings={
+                    canConfigure
+                      ? () => {
+                          setIsConfiguring(true);
+                        }
+                      : undefined
+                  }
+                  onSearch={
+                    canConfigure
+                      ? () => {
+                          search.mutate();
+                        }
+                      : undefined
+                  }
+                  onAdd={canWrite ? addFound : undefined}
+                  onIgnore={
+                    canWrite
+                      ? (host, port, isIgnored) => {
+                          ignore.mutate({ host, port, isIgnored });
+                        }
+                      : undefined
+                  }
+                  onSeeDevices={() => {
+                    setTab('devices');
+                  }}
+                />
+              </TabReads>
             </TabPanel>
           ) : null}
 
           {tab === 'templates' ? (
             <TabPanel idPrefix="modbus" id="templates">
-              <ModbusTemplates
-                templates={templates.data ?? []}
-                onCreate={
-                  canWrite
-                    ? (document) => {
-                        create.mutate(document);
-                      }
-                    : undefined
-                }
-                onRemove={
-                  canWrite
-                    ? (template) => {
-                        removeTemplate.mutate(template);
-                      }
-                    : undefined
-                }
-              />
+              <Loaded query={templates}>
+                {(list) => (
+                  <ModbusTemplates
+                    templates={list}
+                    onCreate={
+                      canWrite
+                        ? (document) => {
+                            create.mutate(document);
+                          }
+                        : undefined
+                    }
+                    onRemove={
+                      canWrite
+                        ? (template) => {
+                            removeTemplate.mutate(template);
+                          }
+                        : undefined
+                    }
+                  />
+                )}
+              </Loaded>
             </TabPanel>
           ) : null}
 
@@ -472,7 +482,7 @@ export function ModbusBrokerPage() {
                 <Button
                   variant="danger"
                   isBusy={remove.isPending}
-                  disabled={isBlocked || preview.isLoading}
+                  disabled={isBlocked || isWaiting(preview)}
                   onClick={() => {
                     if (removing !== null) {
                       remove.mutate(removing);
@@ -484,11 +494,7 @@ export function ModbusBrokerPage() {
               </>
             }
           >
-            {removal === undefined || asked === null ? null : isBlocked ? (
-              <RemovalBlockers removal={removal} asked={asked} />
-            ) : (
-              <RemovalSummary removal={removal} asked={asked} />
-            )}
+            <RemovalBody removal={removal} preview={preview} asked={asked ?? []} />
           </Modal>
         </>
       )}

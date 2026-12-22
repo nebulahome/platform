@@ -18,7 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
 
 import { type AutomationView, type JsonObject } from '@nebulahome/contracts';
-import { ConfirmDialog, DetailPlaceholder, Refusal, toast, type MenuItem } from '@nebulahome/ui';
+import { ConfirmDialog, Loading, Refusal, toast, type MenuItem } from '@nebulahome/ui';
 
 import { text } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
@@ -160,8 +160,9 @@ function EditorLoader(props: {
       fetchAutomation(automationId ?? '', signal),
   });
 
-  // Seeded once, from a read that is not under way (RULES.md 15.2: derived in render).
-  if (store === null && existing.data !== undefined && !existing.isFetching) {
+  // Seeded once, from a read that is over and went well (RULES.md 15.2: derived in render): when the
+  // fresh one fails, or waits for the network, what is in the cache is an old copy to write back.
+  if (store === null && existing.isSuccess && existing.fetchStatus === 'idle') {
     const opened = createEditorStore(draftFrom(existing.data));
 
     if (entry.overlay === 'history') {
@@ -186,10 +187,10 @@ function EditorLoader(props: {
       >
         {store === null ? (
           <div className="flex size-full items-center justify-center">
-            {existing.isError ? (
+            {existing.isError && existing.fetchStatus === 'idle' ? (
               <Refusal>{toMessage(existing.error)}</Refusal>
             ) : (
-              <DetailPlaceholder>{t('library.library.reading', 'Loading…')}</DetailPlaceholder>
+              <Loading size="page" />
             )}
           </div>
         ) : (

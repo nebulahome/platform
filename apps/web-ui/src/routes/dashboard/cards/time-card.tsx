@@ -10,7 +10,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { secondsOfDay } from '@nebulahome/contracts';
-import { AppIcon, cn, useNow } from '@nebulahome/ui';
+import { cn, Spinner, useNow } from '@nebulahome/ui';
 
 import { dateTimeFormat, relativeTimeFormat } from '@/i18n/formatters';
 import { translate } from '@/i18n/messages';
@@ -445,11 +445,7 @@ function TimeSetter(props: {
         )}
         onClick={set}
       >
-        {command.sending === capability ? (
-          <span className="inline-flex animate-spin">
-            <AppIcon id="loader-circle" size={14} />
-          </span>
-        ) : null}
+        {command.sending === capability ? <Spinner size={14} /> : null}
         {t('dashboard.cards.timeCard.set', 'Set')}
       </button>
     </div>

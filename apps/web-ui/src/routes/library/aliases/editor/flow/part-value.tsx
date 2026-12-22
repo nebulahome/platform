@@ -5,7 +5,7 @@
 import { useTranslation } from 'react-i18next';
 
 import type { AliasPartDef } from '@nebulahome/contracts';
-import { cn } from '@nebulahome/ui';
+import { cn, Loading } from '@nebulahome/ui';
 
 import { formatPartValue } from '@/library/alias-model';
 import { hsColor } from '@/library/entity-control';
@@ -102,11 +102,15 @@ export function PartPicture(props: {
   readonly contentType: string;
 }) {
   const { entityId, revision, contentType } = props;
-  const url = useEntityImage(entityId, revision, contentType);
+  const { address, hasFailed } = useEntityImage(entityId, revision, contentType);
 
   return (
     <span className="mt-2 flex h-32 w-full items-center justify-center overflow-hidden rounded-inner bg-well">
-      {url === null ? null : <img alt="" src={url} className="size-full object-cover" />}
+      {address !== null ? (
+        <img alt="" src={address} className="size-full object-cover" />
+      ) : revision === null || hasFailed ? null : (
+        <Loading />
+      )}
     </span>
   );
 }

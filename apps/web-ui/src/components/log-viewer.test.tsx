@@ -79,6 +79,15 @@ describe('LogViewer', () => {
     expect(screen.getByText(/Failed to start zigbee/u)).toBeTruthy();
   });
 
+  it('counts no lines before it has read them', async () => {
+    renderViewer(() => ({ lines: [], cursor: null, isTruncated: false }));
+
+    expect(screen.getByText('Loading…')).toBeTruthy();
+    expect(screen.queryByText('0 lines')).toBeNull();
+    expect(await screen.findByText('It has written nothing.')).toBeTruthy();
+    expect(screen.getByText('0 lines')).toBeTruthy();
+  });
+
   it('shows only the errors when asked, and what the search finds', async () => {
     renderViewer(() => ({
       lines: [

@@ -24,7 +24,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { AppIcon, Button, cn, IconButton, toast, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, Button, cn, IconButton, Spinner, toast, type UiIconId } from '@nebulahome/ui';
 
 import { useAppWindows, type AppWindow } from '@/app-windows/app-windows-store';
 import {
@@ -702,7 +702,7 @@ export function AppWindowFrame(props: AppWindowProps) {
       >
         {isLoading ? (
           <span className="flex size-7.5 shrink-0 items-center justify-center text-primary">
-            <AppIcon id="loader-circle" size={18} className="animate-spin" />
+            <Spinner size={18} />
           </span>
         ) : (
           <VendorLogo
@@ -802,7 +802,7 @@ export function AppWindowFrame(props: AppWindowProps) {
           </PageNote>
         ) : container === 'restarting' ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-scrim px-12 text-center backdrop-blur-[2px]">
-            <AppIcon id="loader-circle" size={22} className="animate-spin text-primary" />
+            <Spinner size={22} className="text-primary" />
             <p className="text-ui font-medium text-foreground">
               {t('appWindows.restarting.title', 'Reconnecting')}
             </p>

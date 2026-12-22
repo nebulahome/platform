@@ -5,17 +5,19 @@
  * Turning it on runs the same flow as the broker's Add proxy, starting at this device; turning
  * it off asks first, since its script is removed. The broker's Scanners tab is still the one
  * place that lists every proxy. Nothing is drawn for a device that cannot be one, nor for a role
- * that may not change the house's hardware.
+ * that may not change the house's hardware. The device itself is asked, which takes a moment: the
+ * row keeps its place meanwhile, with nothing to press.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { Card, Switch, toast } from '@nebulahome/ui';
+import { Card, FormMessage, Loading, Switch, toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
-import { whyFailed } from '@/lib/error-message';
+import { toMessage, whyFailed } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import {
   BLUETOOTH_QUERY_KEYS,
@@ -108,10 +110,26 @@ export function BluetoothProxyRow(props: BluetoothProxyRowProps) {
     },
   });
 
-  const found = candidate.data ?? null;
+  const found = candidate.data;
 
   if (!isAsked || found === null) {
     return null;
+  }
+
+  // The scanners say whether it is one, as well as the device: both, or it would show as off.
+  if (found === undefined || isWaiting(scanners)) {
+    return (
+      <Card className="flex flex-col items-start gap-0.5 px-5 py-4">
+        <span className="text-ui font-medium text-foreground">
+          {t('device.bluetoothProxy.title', 'Bluetooth proxy')}
+        </span>
+        {isWaiting(candidate, scanners) ? (
+          <Loading size="line" />
+        ) : (
+          <FormMessage>{toMessage(candidate.error)}</FormMessage>
+        )}
+      </Card>
+    );
   }
 
   const scanner = scanners.data?.find((each) => each.deviceId === deviceId);

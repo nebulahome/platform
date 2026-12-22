@@ -124,7 +124,9 @@ export function NoBlaster() {
 /** What Overview needs. */
 export type InfraredOverviewProps = Names & {
   readonly status: InfraredStatus;
-  readonly remotes: readonly InfraredRemote[];
+
+  /** The remotes; undefined when they could not be read. */
+  readonly remotes: readonly InfraredRemote[] | undefined;
   readonly blasters: readonly InfraredBlaster[];
   readonly onTab: (tab: 'remotes' | 'blasters') => void;
 };
@@ -139,7 +141,7 @@ export function InfraredOverview(props: InfraredOverviewProps) {
   const { t } = useTranslation();
   const { status, remotes, blasters, roomOf, onTab } = props;
   const offline = blasters.find((blaster) => !blaster.isOnline);
-  const orphan = remotes.find((remote) => remote.blasterId === null);
+  const orphan = remotes?.find((remote) => remote.blasterId === null);
   const [listening] = status.learning;
 
   /**
@@ -253,7 +255,7 @@ export function InfraredOverview(props: InfraredOverviewProps) {
         />
       </HealthStrip>
 
-      {status.blasters.total === 0 && remotes.length === 0 ? (
+      {remotes === undefined ? null : status.blasters.total === 0 && remotes.length === 0 ? (
         <NoBlaster />
       ) : (
         <Section

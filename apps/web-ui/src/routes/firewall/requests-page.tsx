@@ -19,6 +19,8 @@ import {
   Button,
   Card,
   cn,
+  FormMessage,
+  Loading,
   PageHeader,
   SearchField,
   Switch,
@@ -27,6 +29,7 @@ import {
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
+import { Loaded } from '@/components/loaded';
 import { RepeatCount } from '@/components/repeat-count';
 import {
   FIREWALL_QUERY_KEYS,
@@ -39,6 +42,7 @@ import { eventText, requestResultText, shortAddress } from '@/firewall/firewall-
 import { toMessage } from '@/lib/error-message';
 import { formatBytes } from '@/lib/format-bytes';
 import { clockText } from '@/lib/format-time';
+import { isWaiting } from '@/lib/is-waiting';
 import { useDebounced } from '@/lib/use-debounced';
 
 import { addressFacts, copyAddress } from './address-dialog';
@@ -182,7 +186,7 @@ export function RequestsPage() {
   });
 
   const items = useMemo(() => list.data?.pages.flatMap((page) => page.items) ?? [], [list.data]);
-  const totals = list.data?.pages[0]?.totals ?? { all: 0, answered: 0, refused: 0, stopped: 0 };
+  const totals = list.data?.pages[0]?.totals;
   const lines = useMemo(() => linesOf(items, isGrouped), [items, isGrouped]);
   const info = detail.data;
 
@@ -213,11 +217,11 @@ export function RequestsPage() {
     });
   };
 
-  const chips: [Result, string, number][] = [
-    ['all', t('firewall.requests.all', 'All'), totals.all],
-    ['answered', t('firewall.requests.answered', 'Answered'), totals.answered],
-    ['refused', t('firewall.requests.refused', 'Refused'), totals.refused],
-    ['stopped', t('firewall.requests.stoppedChip', 'Stopped'), totals.stopped],
+  const chips: [Result, string][] = [
+    ['all', t('firewall.requests.all', 'All')],
+    ['answered', t('firewall.requests.answered', 'Answered')],
+    ['refused', t('firewall.requests.refused', 'Refused')],
+    ['stopped', t('firewall.requests.stoppedChip', 'Stopped')],
   ];
 
   return (
@@ -256,167 +260,181 @@ export function RequestsPage() {
         }
       />
 
-      {info === undefined ? null : (
-        <AddressStatusCard
-          detail={info}
-          canWrite={can('firewall:write')}
-          onBlock={() => {
-            setBlocking(true);
-          }}
-        />
-      )}
-
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
-        <Tile
-          label={t('firewall.requests.total', 'Requests and connections')}
-          value={totals.all}
-          sub={t('firewall.requests.kept', 'In the last 7 days')}
-        />
-        <Tile
-          label={t('firewall.requests.answered', 'Answered')}
-          value={totals.answered}
-          sub={t('firewall.requests.answeredSub', 'Calls the server answered')}
-          dot="bg-success"
-        />
-        <Tile
-          label={t('firewall.requests.refused', 'Refused')}
-          value={totals.refused}
-          sub={t('firewall.requests.refusedSub', 'Wrong password, sign-in needed, too many')}
-          dot="bg-warning"
-        />
-        <Tile
-          label={t('firewall.requests.stoppedChip', 'Stopped')}
-          value={totals.stopped}
-          sub={t('firewall.requests.stoppedSub', 'Connections the firewall dropped')}
-          dot="bg-tag-orange"
-        />
-      </div>
-
-      {info === undefined ? null : (
-        <FirewallCard
-          title={t('firewall.address.bars', 'Every 5 minutes, the last 2 hours')}
-          sub={t('firewall.requests.barsSub', 'Let in, and stopped by the firewall.')}
-        >
-          <div className="px-5 pt-3 pb-4">
-            <AddressBars bars={info.bars} />
-          </div>
-        </FirewallCard>
-      )}
-
-      <FirewallCard
-        title={t('firewall.requests.title', 'Requests')}
-        sub={t(
-          'firewall.requests.sub',
-          'Newest first, calls to Nebula’s API only. Repeats in a row are grouped: open a group for each time. Other ports show the connection.',
-        )}
-        right={
-          <Button variant="ghost" onClick={download}>
-            <AppIcon id="download" className="size-4" />
-            {t('firewall.addresses.csv', 'Download CSV')}
-          </Button>
-        }
-      >
-        <div className="flex flex-col gap-3 px-5 pt-3.5 pb-3">
-          <SearchField
-            className="w-full lg:w-full"
-            placeholder={t('firewall.requests.search', 'Search a path, a status or a username')}
-            value={search}
-            onChange={setSearch}
-          />
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-1">
-              {chips.map(([value, label, count]) => (
-                <ToggleChip
-                  key={value}
-                  label={label}
-                  count={count}
-                  isOn={result === value}
-                  onToggle={() => {
-                    setResult(value);
-                  }}
-                />
-              ))}
-            </div>
-            <span className="flex items-center gap-2.5 text-ui-sm text-foreground-muted">
-              {t('firewall.requests.group', 'Group repeats')}
-              <Switch
-                label={t('firewall.requests.group', 'Group repeats')}
-                isOn={isGrouped}
-                onChange={setGrouped}
+      {isWaiting(list) ? (
+        <Loading size="page" />
+      ) : (
+        <>
+          <Loaded query={detail}>
+            {(read) => (
+              <AddressStatusCard
+                detail={read}
+                canWrite={can('firewall:write')}
+                onBlock={() => {
+                  setBlocking(true);
+                }}
               />
-            </span>
-          </div>
-        </div>
+            )}
+          </Loaded>
 
-        <div className="overflow-x-auto">
-          <div className="min-w-205">
-            <div
-              className={cn(
-                'grid items-center gap-3 border-t border-border px-5 py-2.5 font-mono text-label text-foreground-subtle uppercase',
-                COLUMNS,
-              )}
+          {totals === undefined ? null : (
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
+              <Tile
+                label={t('firewall.requests.total', 'Requests and connections')}
+                value={totals.all}
+                sub={t('firewall.requests.kept', 'In the last 7 days')}
+              />
+              <Tile
+                label={t('firewall.requests.answered', 'Answered')}
+                value={totals.answered}
+                sub={t('firewall.requests.answeredSub', 'Calls the server answered')}
+                dot="bg-success"
+              />
+              <Tile
+                label={t('firewall.requests.refused', 'Refused')}
+                value={totals.refused}
+                sub={t('firewall.requests.refusedSub', 'Wrong password, sign-in needed, too many')}
+                dot="bg-warning"
+              />
+              <Tile
+                label={t('firewall.requests.stoppedChip', 'Stopped')}
+                value={totals.stopped}
+                sub={t('firewall.requests.stoppedSub', 'Connections the firewall dropped')}
+                dot="bg-tag-orange"
+              />
+            </div>
+          )}
+
+          {info === undefined ? null : (
+            <FirewallCard
+              title={t('firewall.address.bars', 'Every 5 minutes, the last 2 hours')}
+              sub={t('firewall.requests.barsSub', 'Let in, and stopped by the firewall.')}
             >
-              <span>{t('firewall.requests.time', 'Time')}</span>
-              <span>{t('firewall.requests.request', 'Request')}</span>
-              <span>{t('firewall.requests.result', 'Result')}</span>
-              <span className="text-right">{t('firewall.requests.size', 'Size')}</span>
-              <span className="text-right">{t('firewall.requests.took', 'Took')}</span>
-              <span />
-            </div>
-            {lines.length === 0 ? (
-              <p className="m-0 border-t border-border px-5 py-8 text-center text-ui-sm text-foreground-subtle">
-                {list.isPending
-                  ? t('firewall.requests.loading', 'Reading the requests…')
-                  : t('firewall.requests.empty', 'No request matches.')}
-              </p>
-            ) : null}
-            {lines.map((line) => {
-              const key =
-                line.kind === 'group'
-                  ? `g-${String(line.runs[0]?.time.getTime() ?? 0)}`
-                  : `${line.item.kind}-${String(line.item.time.getTime())}`;
-              return (
-                <Fragment key={key}>
-                  <LineRow
-                    line={line}
-                    isOpen={open.has(key)}
-                    onToggle={() => {
-                      toggle(key);
-                    }}
+              <div className="px-5 pt-3 pb-4">
+                <AddressBars bars={info.bars} />
+              </div>
+            </FirewallCard>
+          )}
+
+          <FirewallCard
+            title={t('firewall.requests.title', 'Requests')}
+            sub={t(
+              'firewall.requests.sub',
+              'Newest first, calls to Nebula’s API only. Repeats in a row are grouped: open a group for each time. Other ports show the connection.',
+            )}
+            right={
+              <Button variant="ghost" onClick={download}>
+                <AppIcon id="download" className="size-4" />
+                {t('firewall.addresses.csv', 'Download CSV')}
+              </Button>
+            }
+          >
+            <div className="flex flex-col gap-3 px-5 pt-3.5 pb-3">
+              <SearchField
+                className="w-full lg:w-full"
+                placeholder={t('firewall.requests.search', 'Search a path, a status or a username')}
+                value={search}
+                onChange={setSearch}
+              />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-1">
+                  {chips.map(([value, label]) => (
+                    <ToggleChip
+                      key={value}
+                      label={label}
+                      {...(totals === undefined ? {} : { count: totals[value] })}
+                      isOn={result === value}
+                      onToggle={() => {
+                        setResult(value);
+                      }}
+                    />
+                  ))}
+                </div>
+                <span className="flex items-center gap-2.5 text-ui-sm text-foreground-muted">
+                  {t('firewall.requests.group', 'Group repeats')}
+                  <Switch
+                    label={t('firewall.requests.group', 'Group repeats')}
+                    isOn={isGrouped}
+                    onChange={setGrouped}
                   />
-                  {line.kind === 'group' && open.has(key) ? <GroupRuns runs={line.runs} /> : null}
-                </Fragment>
-              );
-            })}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3 text-caption text-foreground-subtle">
-              <span>
-                {t(
-                  'firewall.requests.footer',
-                  '{{shown}} of {{total}} · requests are kept 7 days, totals 1 year',
-                  { shown: items.length, total: totals.all },
-                )}
-              </span>
-              {list.hasNextPage ? (
-                <Button
-                  variant="bare"
-                  size="compact"
-                  isBusy={list.isFetchingNextPage}
-                  onClick={() => void list.fetchNextPage()}
-                >
-                  {t('firewall.requests.more', 'Show more')}
-                </Button>
-              ) : (
-                <span>
-                  {t(
-                    'firewall.requests.secrets',
-                    'Secrets in a path, such as a webhook id or a calendar link, are hidden: /api/hooks/•••••',
-                  )}
                 </span>
-              )}
+              </div>
             </div>
-          </div>
-        </div>
-      </FirewallCard>
+
+            {totals === undefined ? (
+              <FormMessage className="px-5 pb-5">{toMessage(list.error)}</FormMessage>
+            ) : (
+              <div className="overflow-x-auto">
+                <div className="min-w-205">
+                  <div
+                    className={cn(
+                      'grid items-center gap-3 border-t border-border px-5 py-2.5 font-mono text-label text-foreground-subtle uppercase',
+                      COLUMNS,
+                    )}
+                  >
+                    <span>{t('firewall.requests.time', 'Time')}</span>
+                    <span>{t('firewall.requests.request', 'Request')}</span>
+                    <span>{t('firewall.requests.result', 'Result')}</span>
+                    <span className="text-right">{t('firewall.requests.size', 'Size')}</span>
+                    <span className="text-right">{t('firewall.requests.took', 'Took')}</span>
+                    <span />
+                  </div>
+                  {lines.length === 0 ? (
+                    <p className="m-0 border-t border-border px-5 py-8 text-center text-ui-sm text-foreground-subtle">
+                      {t('firewall.requests.empty', 'No request matches.')}
+                    </p>
+                  ) : null}
+                  {lines.map((line) => {
+                    const key =
+                      line.kind === 'group'
+                        ? `g-${String(line.runs[0]?.time.getTime() ?? 0)}`
+                        : `${line.item.kind}-${String(line.item.time.getTime())}`;
+                    return (
+                      <Fragment key={key}>
+                        <LineRow
+                          line={line}
+                          isOpen={open.has(key)}
+                          onToggle={() => {
+                            toggle(key);
+                          }}
+                        />
+                        {line.kind === 'group' && open.has(key) ? (
+                          <GroupRuns runs={line.runs} />
+                        ) : null}
+                      </Fragment>
+                    );
+                  })}
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3 text-caption text-foreground-subtle">
+                    <span>
+                      {t(
+                        'firewall.requests.footer',
+                        '{{shown}} of {{total}} · requests are kept 7 days, totals 1 year',
+                        { shown: items.length, total: totals.all },
+                      )}
+                    </span>
+                    {list.hasNextPage ? (
+                      <Button
+                        variant="bare"
+                        size="compact"
+                        isBusy={list.isFetchingNextPage}
+                        onClick={() => void list.fetchNextPage()}
+                      >
+                        {t('firewall.requests.more', 'Show more')}
+                      </Button>
+                    ) : (
+                      <span>
+                        {t(
+                          'firewall.requests.secrets',
+                          'Secrets in a path, such as a webhook id or a calendar link, are hidden: /api/hooks/•••••',
+                        )}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+          </FirewallCard>
+        </>
+      )}
 
       {isBlocking && info !== undefined ? (
         <BlockDialog

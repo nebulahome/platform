@@ -15,6 +15,7 @@ import { cn } from '../lib/cn.js';
 
 import { AppIcon } from './app-icon.js';
 import { IconWell } from './icon-well.js';
+import { Spinner } from './spinner.js';
 
 /** One check. */
 export type CheckListItem = {
@@ -76,11 +77,7 @@ function CheckMark(props: { readonly status: CheckListItem['status'] }) {
         </IconWell>
       ) : props.status === 'running' ? (
         <IconWell size={26} shape="round" tone="primary">
-          <AppIcon
-            id="loader-circle"
-            size={13}
-            className="animate-spin motion-reduce:animate-none"
-          />
+          <Spinner size={13} />
         </IconWell>
       ) : (
         <IconWell size={26} shape="round" look="dashed">

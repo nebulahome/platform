@@ -37,6 +37,7 @@ import {
 
 import { useSession } from '@/auth/session-store';
 import { Avatar, AvatarStack } from '@/components/avatar';
+import { Loaded } from '@/components/loaded';
 import { PasswordField } from '@/components/password-field';
 import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
@@ -336,162 +337,171 @@ export function PeoplePanel() {
               setFilter({ ...filter, search });
             }}
           />
-          <PeopleFilterButton
-            filter={filter}
-            roles={roleChoices}
-            statusCounts={statusCounts}
-            hasSso={hasSsoUsers}
-            totalCount={people.length}
-            shownCount={shown.length}
-            onChange={setFilter}
-          />
+          {/* It counts the people, so it comes with them. */}
+          {users.data === undefined ? null : (
+            <PeopleFilterButton
+              filter={filter}
+              roles={roleChoices}
+              statusCounts={statusCounts}
+              hasSso={hasSsoUsers}
+              totalCount={people.length}
+              shownCount={shown.length}
+              onChange={setFilter}
+            />
+          )}
         </div>
 
-        {users.isError ? <FormMessage>{toMessage(users.error)}</FormMessage> : null}
+        <Loaded query={users} size="page">
+          {() => (
+            <Card edge="lit" padding="none" className="overflow-hidden">
+              {people.length > 0 && shown.length === 0 ? (
+                <div className="px-4.5 py-6">
+                  <NoMatches
+                    query={filter.search}
+                    onClear={() => {
+                      setFilter(OPEN_PEOPLE_FILTER);
+                    }}
+                  />
+                </div>
+              ) : (
+                <ul aria-label={t('settings.people.list', 'People')}>
+                  {shown.map((person) => {
+                    const source = userSignInSource(person);
+                    const isSso = source === 'sso' || source === 'both';
+                    const needsRelink = counts.relink > 0 && isSso && person.isActive;
+                    const isReverify = person.signIn?.sso?.status === 'reverify';
+                    const isDirOff = !person.isActive && person.deactivatedBy === 'directory';
+                    const pausedCount = person.pausedAutomationCount ?? 0;
 
-        <Card edge="lit" padding="none" className="overflow-hidden">
-          {users.isPending ? (
-            <p className="px-4.5 py-6 text-ui text-foreground-subtle">
-              {t('settings.people.reading', 'Reading the accounts…')}
-            </p>
-          ) : people.length > 0 && shown.length === 0 ? (
-            <div className="px-4.5 py-6">
-              <NoMatches
-                query={filter.search}
-                onClear={() => {
-                  setFilter(OPEN_PEOPLE_FILTER);
-                }}
-              />
-            </div>
-          ) : (
-            <ul aria-label={t('settings.people.list', 'People')}>
-              {shown.map((person) => {
-                const source = userSignInSource(person);
-                const isSso = source === 'sso' || source === 'both';
-                const needsRelink = counts.relink > 0 && isSso && person.isActive;
-                const isReverify = person.signIn?.sso?.status === 'reverify';
-                const isDirOff = !person.isActive && person.deactivatedBy === 'directory';
-                const pausedCount = person.pausedAutomationCount ?? 0;
+                    const sourceLabel =
+                      source === 'sso'
+                        ? providerLabel
+                        : source === 'both'
+                          ? t('people.source.hybrid', '{{provider}} + Password', {
+                              provider: providerLabel,
+                            })
+                          : person.isTwoFactorEnabled
+                            ? t('people.source.password2fa', 'Password + 2FA')
+                            : t('people.source.password', 'Password');
 
-                const sourceLabel =
-                  source === 'sso'
-                    ? providerLabel
-                    : source === 'both'
-                      ? t('people.source.hybrid', '{{provider}} + Password', {
-                          provider: providerLabel,
-                        })
-                      : person.isTwoFactorEnabled
-                        ? t('people.source.password2fa', 'Password + 2FA')
-                        : t('people.source.password', 'Password');
+                    const lastSeen =
+                      person.lastLoginAt === null
+                        ? t('people.status.neverSignedIn', 'Never signed in')
+                        : relativeTime(person.lastLoginAt);
 
-                const lastSeen =
-                  person.lastLoginAt === null
-                    ? t('people.status.neverSignedIn', 'Never signed in')
-                    : relativeTime(person.lastLoginAt);
-
-                return (
-                  <li key={person.id} className="border-t border-border first:border-t-0">
-                    <Link
-                      to={`/settings/people/users/${person.id}`}
-                      className="flex flex-wrap items-center justify-between gap-3 px-4.5 py-3.5 transition-colors hover:bg-surface-raised/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
-                    >
-                      <span className="flex min-w-0 items-center gap-3">
-                        <Avatar
-                          displayName={person.displayName}
-                          avatarUrl={person.avatarUrl}
-                          size="small"
-                          tone={person.role === 'owner' ? 'owner' : 'auto'}
-                          toneSeed={person.id}
-                          isDim={!person.isActive}
-                          className="size-9.5"
-                        />
-                        <span className="flex min-w-0 flex-col gap-0.5">
-                          <span
-                            className={cn(
-                              'flex flex-wrap items-center gap-1.5 text-ui font-medium',
-                              person.isActive ? 'text-foreground' : 'text-foreground-muted',
-                            )}
-                          >
-                            <span className="truncate">{person.displayName}</span>
-                            {person.id === selfId ? (
-                              <Chip size="small" tone="primary">
-                                {t('people.badge.you', 'You')}
-                              </Chip>
-                            ) : null}
-                            {needsRelink ? (
-                              <Pill size="small" tone="warning">
-                                {t('people.status.needsLinking', 'Needs linking')}
-                              </Pill>
-                            ) : isReverify ? (
-                              <Pill size="small" tone="warning">
-                                {t('people.status.reverify', 'Re-verify needed')}
-                              </Pill>
-                            ) : isDirOff ? (
-                              <Pill size="small" tone="warning">
-                                {t('people.status.turnedOff', 'Turned off')}
-                              </Pill>
-                            ) : !person.isActive ? (
-                              <Pill size="small" tone="neutral">
-                                {t('people.status.signInRefused', 'Sign-in refused')}
-                              </Pill>
-                            ) : null}
-                            {pausedCount > 0 ? (
-                              <Pill size="small" tone="warning">
-                                {t('people.status.pausedAutomations', 'Paused automations')}
-                              </Pill>
-                            ) : null}
-                          </span>
-                          <span className="truncate text-caption text-foreground-subtle">
-                            <span className="font-mono">@{person.username}</span>
-                            {' · '}
-                            {lastSeen}
-                          </span>
-                        </span>
-                      </span>
-
-                      <span className="flex shrink-0 items-center gap-2.5">
-                        <Chip
-                          size="medium"
-                          tone={isSso ? 'primary' : 'quiet'}
-                          icon={
-                            <AppIcon
-                              id={isSso || person.isTwoFactorEnabled ? 'shield-check' : 'key-round'}
-                              size={12}
-                            />
-                          }
+                    return (
+                      <li key={person.id} className="border-t border-border first:border-t-0">
+                        <Link
+                          to={`/settings/people/users/${person.id}`}
+                          className="flex flex-wrap items-center justify-between gap-3 px-4.5 py-3.5 transition-colors hover:bg-surface-raised/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
                         >
-                          {sourceLabel}
-                        </Chip>
-                        <Badge size="small" tone={ROLE_TONES[person.role] ?? 'neutral'}>
-                          {roleName(person.role, roleNames.get(person.role))}
-                        </Badge>
-                        <AppIcon
-                          id="chevron-right"
-                          size={16}
-                          className="shrink-0 text-foreground-subtle"
-                        />
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+                          <span className="flex min-w-0 items-center gap-3">
+                            <Avatar
+                              displayName={person.displayName}
+                              avatarUrl={person.avatarUrl}
+                              size="small"
+                              tone={person.role === 'owner' ? 'owner' : 'auto'}
+                              toneSeed={person.id}
+                              isDim={!person.isActive}
+                              className="size-9.5"
+                            />
+                            <span className="flex min-w-0 flex-col gap-0.5">
+                              <span
+                                className={cn(
+                                  'flex flex-wrap items-center gap-1.5 text-ui font-medium',
+                                  person.isActive ? 'text-foreground' : 'text-foreground-muted',
+                                )}
+                              >
+                                <span className="truncate">{person.displayName}</span>
+                                {person.id === selfId ? (
+                                  <Chip size="small" tone="primary">
+                                    {t('people.badge.you', 'You')}
+                                  </Chip>
+                                ) : null}
+                                {needsRelink ? (
+                                  <Pill size="small" tone="warning">
+                                    {t('people.status.needsLinking', 'Needs linking')}
+                                  </Pill>
+                                ) : isReverify ? (
+                                  <Pill size="small" tone="warning">
+                                    {t('people.status.reverify', 'Re-verify needed')}
+                                  </Pill>
+                                ) : isDirOff ? (
+                                  <Pill size="small" tone="warning">
+                                    {t('people.status.turnedOff', 'Turned off')}
+                                  </Pill>
+                                ) : !person.isActive ? (
+                                  <Pill size="small" tone="neutral">
+                                    {t('people.status.signInRefused', 'Sign-in refused')}
+                                  </Pill>
+                                ) : null}
+                                {pausedCount > 0 ? (
+                                  <Pill size="small" tone="warning">
+                                    {t('people.status.pausedAutomations', 'Paused automations')}
+                                  </Pill>
+                                ) : null}
+                              </span>
+                              <span className="truncate text-caption text-foreground-subtle">
+                                <span className="font-mono">@{person.username}</span>
+                                {' · '}
+                                {lastSeen}
+                              </span>
+                            </span>
+                          </span>
 
-          {showDeclinedRow ? (
-            <Link
-              to="/settings/people/users/declined"
-              className="flex items-center gap-3 border-t border-border bg-canvas/25 px-4.5 py-3 text-ui-sm text-foreground-muted transition-colors hover:bg-surface-raised/60 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
-            >
-              <AppIcon id="user-x" size={16} className="shrink-0 text-foreground-subtle" />
-              <span className="flex-1 font-medium">
-                {t('people.declined.linkLabel', 'Declined')}
-              </span>
-              <CountTag>{counts.declined}</CountTag>
-              <AppIcon id="chevron-right" size={16} className="shrink-0 text-foreground-subtle" />
-            </Link>
-          ) : null}
-        </Card>
+                          <span className="flex shrink-0 items-center gap-2.5">
+                            <Chip
+                              size="medium"
+                              tone={isSso ? 'primary' : 'quiet'}
+                              icon={
+                                <AppIcon
+                                  id={
+                                    isSso || person.isTwoFactorEnabled
+                                      ? 'shield-check'
+                                      : 'key-round'
+                                  }
+                                  size={12}
+                                />
+                              }
+                            >
+                              {sourceLabel}
+                            </Chip>
+                            <Badge size="small" tone={ROLE_TONES[person.role] ?? 'neutral'}>
+                              {roleName(person.role, roleNames.get(person.role))}
+                            </Badge>
+                            <AppIcon
+                              id="chevron-right"
+                              size={16}
+                              className="shrink-0 text-foreground-subtle"
+                            />
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              {showDeclinedRow ? (
+                <Link
+                  to="/settings/people/users/declined"
+                  className="flex items-center gap-3 border-t border-border bg-canvas/25 px-4.5 py-3 text-ui-sm text-foreground-muted transition-colors hover:bg-surface-raised/60 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                >
+                  <AppIcon id="user-x" size={16} className="shrink-0 text-foreground-subtle" />
+                  <span className="flex-1 font-medium">
+                    {t('people.declined.linkLabel', 'Declined')}
+                  </span>
+                  <CountTag>{counts.declined}</CountTag>
+                  <AppIcon
+                    id="chevron-right"
+                    size={16}
+                    className="shrink-0 text-foreground-subtle"
+                  />
+                </Link>
+              ) : null}
+            </Card>
+          )}
+        </Loaded>
       </section>
 
       <Modal

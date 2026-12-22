@@ -96,7 +96,7 @@ export function CalendarSettingsPage() {
                 {
                   id: 'calendars',
                   label: t('calendar.settings.calendars', 'Calendars'),
-                  count: list.length,
+                  count: calendars.data?.length,
                 },
                 { id: 'holidays', label: t('calendar.settings.holidays', 'Holidays') },
                 // Share links are the owner's and the admins': nobody else sees the tab.
@@ -135,12 +135,7 @@ export function CalendarSettingsPage() {
 
         {tab === 'share' && canManage ? (
           <TabPanel idPrefix="calendar-settings" id="share">
-            <ShareTab
-              calendars={list}
-              feeds={feeds.data}
-              isLinking={isLinking}
-              onLink={setLinking}
-            />
+            <ShareTab calendars={list} feeds={feeds} isLinking={isLinking} onLink={setLinking} />
           </TabPanel>
         ) : null}
       </div>

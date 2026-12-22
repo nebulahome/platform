@@ -201,6 +201,7 @@ export function AutomationRow(props: AutomationRowProps) {
       <button
         type="button"
         data-row-cover=""
+        data-opens={`/automations/${automation.id}`}
         aria-label={t('library.automationRow.openName', 'Open {{name}}', { name: automation.name })}
         onClick={() => {
           open();

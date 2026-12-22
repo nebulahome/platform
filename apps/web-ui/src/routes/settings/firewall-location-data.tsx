@@ -3,7 +3,7 @@
  * FWS-States): where the copy of the countries and networks stands, and when it updates by itself. The same
  * choice of time as the backups: a fixed one, or the quietest the house has.
  */
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -11,20 +11,15 @@ import type { BackupSchedule, GeoipStatus, SettingsResponse } from '@nebulahome/
 import { AppIcon, Button, Pill, Segmented, Switch, TextField } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
-import {
-  FIREWALL_QUERY_KEYS,
-  fetchGeoipStatus,
-  updateFirewallSettings,
-  updateGeoipNow,
-} from '@/firewall/api';
+import { FIREWALL_QUERY_KEYS, updateFirewallSettings, updateGeoipNow } from '@/firewall/api';
 import { toMessage } from '@/lib/error-message';
 import { formatBytes } from '@/lib/format-bytes';
 import { relativeTime, shortTime } from '@/lib/format-time';
-import { signalled } from '@/lib/signalled';
 import { BROWSER_ZONE } from '@/lib/time-zones';
 
 import { QuietProfile } from './quiet-profile';
-import { RowIcon, SettingsNote, SettingsRow, SettingsSection } from './settings-ui';
+import { RowIcon, SettingsNote, SettingsRow, SettingsSection, UnreadSection } from './settings-ui';
+import { useFirewallReads } from './use-firewall-reads';
 
 /**
  * The line under "Countries and networks": when the copy is from, or why there is none.
@@ -75,23 +70,18 @@ export function FirewallLocationData() {
   const [problem, setProblem] = useState<string | undefined>(undefined);
   const [isSaving, setSaving] = useState(false);
 
-  const query = useQuery<GeoipStatus>({
-    queryKey: FIREWALL_QUERY_KEYS.geoip,
-    queryFn: signalled(fetchGeoipStatus),
-    /**
-     * How soon to ask again: often while downloading, rarely otherwise.
-     *
-     * @param current - The query, with what it last read.
-     * @returns Milliseconds.
-     */
-    refetchInterval: (current) => (current.state.data?.state === 'updating' ? 2000 : 60_000),
-  });
+  const { isReading, geoip } = useFirewallReads();
+  const status = geoip.data;
+  const label = t('settings.firewall.geoip.label', 'Location data');
 
-  if (query.data === undefined) {
+  if (isReading) {
     return null;
   }
 
-  const status = query.data;
+  if (status === undefined) {
+    return <UnreadSection label={label} query={geoip} />;
+  }
+
   const { schedule, quietTime: quiet } = status;
 
   /**
@@ -154,7 +144,7 @@ export function FirewallLocationData() {
         : t('settings.firewall.geoip.updateNow', 'Update now');
 
   return (
-    <SettingsSection label={t('settings.firewall.geoip.label', 'Location data')}>
+    <SettingsSection label={label}>
       <SettingsRow
         searchId="firewall.geoip"
         leading={

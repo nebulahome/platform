@@ -12,7 +12,7 @@
 import { useContext, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, cn, useNow, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, cn, Spinner, type UiIconId, useNow } from '@nebulahome/ui';
 
 import { hasCapability, paramsOf } from '@/library/entity-control';
 import { CoverArt, TvScreen } from '@/routes/library/entity/sheet/illustrations/media-art';
@@ -313,13 +313,7 @@ export function MediaBody(props: SheetBodyProps) {
           className="press-scale flex size-16 cursor-pointer items-center justify-center rounded-full bg-foreground p-0 text-canvas shadow-[0_0_0_6px_color-mix(in_oklab,var(--color-foreground)_6%,transparent),0_12px_40px_-8px_color-mix(in_oklab,var(--color-media)_60%,transparent)]"
         >
           {isSending ? (
-            <span
-              role="status"
-              aria-label={t('entity.sheet.sending', 'Sending')}
-              className="entity-spin flex"
-            >
-              <AppIcon id="loader-circle" size={24} />
-            </span>
+            <Spinner size={24} label={t('entity.sheet.sending', 'Sending')} />
           ) : (
             <AppIcon
               id={isPlaying ? (isLive && params.canStop ? 'square' : 'pause') : 'play'}

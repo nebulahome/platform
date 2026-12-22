@@ -18,7 +18,7 @@ import { useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { IconView } from '@nebulahome/contracts';
-import { AppIcon, CatalogueIcon, cn, Popover } from '@nebulahome/ui';
+import { AppIcon, CatalogueIcon, cn, Loading, Popover } from '@nebulahome/ui';
 
 import { useDebounced } from '@/lib/use-debounced';
 import { fetchIcons, LIBRARY_QUERY_KEYS } from '@/library/api';
@@ -165,9 +165,7 @@ export function IconPicker(props: IconPickerProps) {
         className="flex max-h-65 flex-col gap-2.5 overflow-y-auto px-2.5 pt-2.5 pb-3"
       >
         {icons.isPending ? (
-          <p className="px-1 py-2 text-ui text-foreground-subtle">
-            {t('library.iconPicker.looking', 'Looking…')}
-          </p>
+          <Loading />
         ) : icons.isError ? (
           <p role="alert" className="px-1 py-2 text-ui text-danger">
             {t('library.iconPicker.catalogueCouldNotBe', 'The catalogue could not be read.')}

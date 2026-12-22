@@ -26,8 +26,9 @@ export type Areas = {
   /** Whether the first read is still in flight. */
   readonly isPending: boolean;
 
-  /** Whether the read failed. */
+  /** Whether the read failed, and why. */
   readonly isError: boolean;
+  readonly error: Error | null;
 
   /** The name of an area, or null for none or one not (yet) read. */
   readonly roomOf: (areaId: string | null) => string | null;
@@ -60,6 +61,7 @@ export function useAreas(): Areas {
     tree: buildAreaTree(areas),
     isPending: query.isPending,
     isError: query.isError,
+    error: query.error,
     roomOf,
   };
 }

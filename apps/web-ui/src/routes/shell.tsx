@@ -2,7 +2,6 @@
  * The signed-in frame: the rail, and whatever page is open beside it - or, at an address no page
  * answers, a plain word that there is nothing there.
  */
-import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet } from 'react-router';
 
@@ -20,6 +19,7 @@ import { CommandPalette } from '@/palette/command-palette';
 import { usePaletteShortcut } from '@/palette/use-palette-shortcut';
 import { FirewallToasts } from '@/routes/firewall/firewall-toasts';
 import { EntityDialogHost } from '@/routes/library/entity/entity-dialog-host';
+import { usePreload } from '@/routes/use-preload';
 
 /**
  * Renders the page for an address no page answers.
@@ -75,7 +75,7 @@ export function PagePlaceholder() {
  * opens from anywhere inside.
  *
  * Every move between pages is recorded here too, so a page's way back can go where it was opened
- * from (`lib/back-trail.ts`).
+ * from (`lib/back-trail.ts`), and a page somebody means to open is read ahead (`use-preload.ts`).
  *
  * @returns The shell.
  */
@@ -84,6 +84,7 @@ export function Shell() {
   useRevealHighlight();
   usePaletteShortcut();
   useBackTrail();
+  usePreload();
 
   // Readings are written by plain functions, which nothing tells of a change: when the house
   // changes its units, the page and an open entity are drawn afresh.
@@ -96,10 +97,7 @@ export function Shell() {
       <Sidebar />
       <div className="relative flex min-w-0 grow">
         <FloatingLayer>
-          {/* A page is read when first opened; until then its place stays empty, the rail on. */}
-          <Suspense fallback={null}>
-            <Outlet key={units} />
-          </Suspense>
+          <Outlet key={units} />
           <AppWindowsLayer />
           <PackageBackgrounds />
         </FloatingLayer>

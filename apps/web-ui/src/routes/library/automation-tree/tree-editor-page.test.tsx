@@ -297,6 +297,9 @@ describe('the tree editor', () => {
     await waitFor(() => {
       expect(screen.getAllByText('Done').length).toBeGreaterThan(0);
     });
-    expect((await screen.findByRole('status')).textContent).toContain('Exit');
+    // Its runs are read first, which says so in a status of its own.
+    await waitFor(() => {
+      expect(screen.getByRole('status').textContent).toContain('Exit');
+    });
   });
 });

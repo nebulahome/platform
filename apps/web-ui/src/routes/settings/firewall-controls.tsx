@@ -11,7 +11,6 @@ import {
   COUNTRY_CODES,
   FORWARDED_HEADERS,
   type FirewallInternetPolicy,
-  type FirewallOverview,
   type FirewallTrusted,
   type JsonValue,
   type SettingsResponse,
@@ -34,12 +33,10 @@ import {
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
+import { Loaded } from '@/components/loaded';
 import {
   FIREWALL_QUERY_KEYS,
   fetchFirewallSettings,
-  fetchFirewallStatus,
-  fetchFirewallTrusted,
-  fetchProxySuggestion,
   setFirewallTrusted,
   switchFirewall,
   updateFirewallSettings,
@@ -52,7 +49,8 @@ import { signalled } from '@/lib/signalled';
 import { CountryCode } from '@/routes/firewall/firewall-ui';
 import { describeUserAgent } from '@/settings/user-agent';
 
-import { RowIcon, SettingsNote, SettingsRow, SettingsSection } from './settings-ui';
+import { RowIcon, SettingsNote, SettingsRow, SettingsSection, UnreadSection } from './settings-ui';
+import { useFirewallReads } from './use-firewall-reads';
 
 /**
  * The firewall's settings, by key, and how to change some.
@@ -103,22 +101,19 @@ export function useFirewallSettingValues(): {
  * The firewall's state and its switch.
  *
  * @param props - How many rules there are.
- * @param props.rules - The rules in force.
+ * @param props.rules - The rules in force; absent when they could not be read.
  * @returns The card.
  */
-export function FirewallStatusCard(props: { readonly rules: number }) {
+export function FirewallStatusCard(props: { readonly rules: number | undefined }) {
   const { t } = useTranslation();
   const can = useSession((state) => state.can);
   const queryClient = useQueryClient();
   const [isAsking, setAsking] = useState(false);
   const [isBusy, setBusy] = useState(false);
-  const query = useQuery<FirewallOverview>({
-    queryKey: FIREWALL_QUERY_KEYS.status,
-    queryFn: signalled(fetchFirewallStatus),
-    refetchInterval: 30_000,
-  });
-  const overview = query.data;
-  if (overview === undefined) return null;
+  const { isReading, status } = useFirewallReads();
+  const overview = status.data;
+  if (isReading) return null;
+  if (overview === undefined) return <Loaded query={status}>{() => null}</Loaded>;
 
   const netwatch = overview.netwatch;
   const isPaused = netwatch?.isPaused === true;
@@ -164,7 +159,9 @@ export function FirewallStatusCard(props: { readonly rules: number }) {
           'Nebula can’t change this computer’s firewall: the container lacks NET_ADMIN. The web interface still follows your rules.',
         )
       : isOn
-        ? t('settings.firewall.onLine', '{{n}} rules', { n: props.rules })
+        ? props.rules === undefined
+          ? null
+          : t('settings.firewall.onLine', '{{n}} rules', { n: props.rules })
         : overview.offUntil === null
           ? t(
               'settings.firewall.offLine',
@@ -200,7 +197,7 @@ export function FirewallStatusCard(props: { readonly rules: number }) {
               </Pill>
             )}
           </span>
-          <span className="text-ui-sm text-foreground-muted">{line}</span>
+          {line === null ? null : <span className="text-ui-sm text-foreground-muted">{line}</span>}
         </div>
         <Switch
           label={title}
@@ -313,16 +310,15 @@ export function FirewallInternet() {
   const { t } = useTranslation();
   const can = useSession((state) => state.can);
   const canWrite = can('firewall:write');
+  const { isReading, status, settings } = useFirewallReads();
   const { values, save } = useFirewallSettingValues();
   const [isPicking, setPicking] = useState(false);
   const [isAskingNobody, setAskingNobody] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
-  const status = useQuery<FirewallOverview>({
-    queryKey: FIREWALL_QUERY_KEYS.status,
-    queryFn: signalled(fetchFirewallStatus),
-  });
   const callerCountry = status.data?.callerCountry ?? null;
-  if (values === null) return null;
+  const label = t('settings.firewall.internet', 'From the internet');
+  if (isReading) return null;
+  if (values === null) return <UnreadSection label={label} query={settings} />;
 
   const policy = (values.get('firewall.internet') ?? 'everyone') as FirewallInternetPolicy;
   const countries = (values.get('firewall.countries') ?? []) as readonly string[];
@@ -397,10 +393,10 @@ export function FirewallInternet() {
   );
 
   return (
-    <SettingsSection label={t('settings.firewall.internet', 'From the internet')}>
+    <SettingsSection label={label}>
       <div className="py-3">
         <RadioGroup
-          label={t('settings.firewall.internet', 'From the internet')}
+          label={label}
           isLabelHidden
           value={policy}
           onChange={(next) => {
@@ -630,8 +626,11 @@ export function FirewallAuto() {
   const { t } = useTranslation();
   const can = useSession((state) => state.can);
   const canWrite = can('firewall:write');
+  const { isReading, settings } = useFirewallReads();
   const { values, save } = useFirewallSettingValues();
-  if (values === null) return null;
+  const label = t('settings.firewall.auto', 'Automatic blocking');
+  if (isReading) return null;
+  if (values === null) return <UnreadSection label={label} query={settings} />;
 
   const passwords = (values.get('firewall.auto.passwords') ?? { enabled: true, threshold: 10 }) as {
     enabled: boolean;
@@ -643,7 +642,7 @@ export function FirewallAuto() {
   const mqtt = (values.get('firewall.auto.mqtt') ?? { enabled: true }) as { enabled: boolean };
 
   return (
-    <SettingsSection label={t('settings.firewall.auto', 'Automatic blocking')}>
+    <SettingsSection label={label}>
       <SettingsRow
         title={t('settings.firewall.autoPasswords', 'Wrong passwords')}
         note={t(
@@ -741,11 +740,11 @@ export function FirewallTrustedSessions() {
   const can = useSession((state) => state.can);
   const canWrite = can('firewall:write');
   const queryClient = useQueryClient();
-  const query = useQuery<FirewallTrusted[]>({
-    queryKey: FIREWALL_QUERY_KEYS.trusted,
-    queryFn: signalled(fetchFirewallTrusted),
-  });
-  const items = query.data ?? [];
+  const { isReading, trusted } = useFirewallReads();
+  const items = trusted.data;
+  const label = t('settings.firewall.trusted', 'Trusted sessions');
+  if (isReading) return null;
+  if (items === undefined) return <UnreadSection label={label} query={trusted} />;
 
   /**
    * Trusts one, or stops.
@@ -770,7 +769,7 @@ export function FirewallTrustedSessions() {
   };
 
   return (
-    <SettingsSection label={t('settings.firewall.trusted', 'Trusted sessions')}>
+    <SettingsSection label={label}>
       {items.length === 0 ? (
         <SettingsRow title={t('settings.firewall.noSessions', 'No session or token is open')} />
       ) : null}
@@ -861,14 +860,12 @@ export function FirewallProxies() {
   const { t } = useTranslation();
   const can = useSession((state) => state.can);
   const canWrite = can('firewall:write');
+  const { isReading, settings, suggestion } = useFirewallReads();
   const { values, save } = useFirewallSettingValues();
   const [draft, setDraft] = useState<TrustedProxy | null>(null);
-  const suggestion = useQuery({
-    queryKey: FIREWALL_QUERY_KEYS.proxySuggestion,
-    queryFn: signalled(fetchProxySuggestion),
-    refetchInterval: 60_000,
-  });
-  if (values === null) return null;
+  const label = t('settings.firewall.proxies', 'Behind a proxy or tunnel');
+  if (isReading) return null;
+  if (values === null) return <UnreadSection label={label} query={settings} />;
   const proxies = (values.get('firewall.proxies') ?? []) as readonly TrustedProxy[];
   const hint = suggestion.data ?? null;
 
@@ -891,7 +888,7 @@ export function FirewallProxies() {
     save({ 'firewall.proxies': next.map((each) => ({ ...each })) });
 
   return (
-    <SettingsSection label={t('settings.firewall.proxies', 'Behind a proxy or tunnel')}>
+    <SettingsSection label={label}>
       {proxies.map((proxy) => (
         <SettingsRow
           key={proxy.address}

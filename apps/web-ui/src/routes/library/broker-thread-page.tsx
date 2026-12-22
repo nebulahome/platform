@@ -8,15 +8,18 @@
  * top right, then Overview, Devices, Network and Border routers.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import type { ThreadStatus } from '@nebulahome/contracts';
-import { Button, HeroFact, Note, TabPanel, toast } from '@nebulahome/ui';
+import { Button, HeroFact, Loading, Note, TabPanel, toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
+import { Loaded } from '@/components/loaded';
 import { toMessage } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
+import { loadable } from '@/lib/loadable';
 import { signalled } from '@/lib/signalled';
 import { useTab } from '@/lib/use-tab';
 import { BROKER_QUERY_KEYS, BROKER_REFRESH_MS } from '@/library/brokers-api';
@@ -28,6 +31,7 @@ import {
   THREAD_QUERY_KEYS,
 } from '@/library/thread-api';
 import { BrokerFailedNote, BrokerPage, BrokerSettingsButton } from '@/routes/library/broker-page';
+import { failuresOf } from '@/routes/library/broker-parts';
 import {
   Ipv6FixDialog,
   ThreadSettingsDialog,
@@ -42,10 +46,9 @@ import {
 import { useAreas } from '@/routes/library/use-areas';
 
 /** The network map, read only when its tab is opened: it brings the graph library with it. */
-const ThreadNetworkView = lazy(async () =>
-  import('@/routes/library/broker-thread/thread-map').then((module) => ({
-    default: module.ThreadNetworkView,
-  })),
+const ThreadNetworkView = loadable(
+  async () => (await import('@/routes/library/broker-thread/thread-map')).ThreadNetworkView,
+  () => <Loading />,
 );
 
 /** The tabs of the page once Thread is set up. */
@@ -173,13 +176,13 @@ export function ThreadBrokerPage() {
                 {
                   id: 'devices',
                   label: t('brokers.thread.devices', 'Devices'),
-                  count: devices.data?.length ?? current?.devices.total ?? 0,
+                  count: devices.data?.length ?? current?.devices.total,
                 },
                 { id: 'network', label: t('brokers.thread.networkTab', 'Network') },
                 {
                   id: 'border-routers',
                   label: t('brokers.thread.borderRouters', 'Border routers'),
-                  count: borderRouters.data?.length ?? 0,
+                  count: borderRouters.data?.length,
                 },
               ],
             }
@@ -247,32 +250,38 @@ export function ThreadBrokerPage() {
               ) : null}
               {tab === 'devices' ? (
                 <TabPanel idPrefix="thread" id="devices">
-                  <ThreadDevices devices={devices.data ?? []} roomOf={roomOf} />
+                  <Loaded query={devices}>
+                    {(list) => <ThreadDevices devices={list} roomOf={roomOf} />}
+                  </Loaded>
                 </TabPanel>
               ) : null}
               {tab === 'network' ? (
                 <TabPanel idPrefix="thread" id="network">
-                  <Suspense fallback={null}>
-                    <ThreadNetworkView
-                      devices={devices.data}
-                      borderRouters={borderRouters.data ?? []}
-                      roomOf={roomOf}
-                    />
-                  </Suspense>
+                  <ThreadNetworkView
+                    devices={devices.data ?? []}
+                    borderRouters={borderRouters.data ?? []}
+                    roomOf={roomOf}
+                    isWaiting={isWaiting(devices, borderRouters)}
+                    problem={failuresOf(devices, borderRouters)[0]}
+                  />
                 </TabPanel>
               ) : null}
               {tab === 'border-routers' ? (
                 <TabPanel idPrefix="thread" id="border-routers">
-                  <ThreadBorderRouters
-                    borderRouters={borderRouters.data ?? []}
-                    onJoin={
-                      canConfigure
-                        ? () => {
-                            setOpen('settings');
-                          }
-                        : undefined
-                    }
-                  />
+                  <Loaded query={borderRouters}>
+                    {(list) => (
+                      <ThreadBorderRouters
+                        borderRouters={list}
+                        onJoin={
+                          canConfigure
+                            ? () => {
+                                setOpen('settings');
+                              }
+                            : undefined
+                        }
+                      />
+                    )}
+                  </Loaded>
                 </TabPanel>
               ) : null}
             </>

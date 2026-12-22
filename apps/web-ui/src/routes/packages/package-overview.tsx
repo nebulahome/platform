@@ -18,6 +18,7 @@ import {
   HealthCard,
   HealthStrip,
   ListRow,
+  Loading,
   Pill,
   RowList,
   Section,
@@ -34,6 +35,7 @@ import {
 import { useInstalledPackages } from '@/extensions/use-packages';
 import { defineMessage, type Message, text } from '@/i18n/messages';
 import { absoluteTime } from '@/lib/format-time';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { ContainerBadges } from '@/routes/containers/container-parts';
@@ -75,8 +77,8 @@ export type PackageOverviewProps = {
   /** Whether the local folder holds another build of this version. */
   readonly hasNewBuild: boolean;
 
-  /** Whether the index or the folder offers this package at all. */
-  readonly isOffered: boolean;
+  /** Whether the index or the folder offers this package at all; null while that is not known. */
+  readonly isOffered: boolean | null;
 
   /** Updates or reinstalls it, for who may install; absent otherwise. */
   readonly onUpdate?: () => void;
@@ -100,7 +102,7 @@ export function PackageOverview(props: PackageOverviewProps) {
 
   const { found, newer, hasNewBuild, isOffered, onUpdate, isUpdating, onOpenLog } = props;
   const can = useSession((state) => state.can);
-  const { packages } = useInstalledPackages();
+  const { packages, isPending } = useInstalledPackages();
   const runtime = packageRuntimeHealth(found);
   const needs = packageNeedsHealth(found, packages);
   const usedBy = packageUsedByHealth(found);
@@ -129,6 +131,10 @@ export function PackageOverview(props: PackageOverviewProps) {
   const background = found.ui?.background ?? null;
   const hasProvides =
     ownDevices.length + ownContainers.length + cards.length > 0 || background !== null;
+
+  if (isPending) {
+    return <Loading size="page" />;
+  }
 
   return (
     <div className="flex flex-col gap-8">
@@ -193,127 +199,146 @@ export function PackageOverview(props: PackageOverviewProps) {
         />
       </HealthStrip>
 
-      {hasProvides ? (
-        <Section title={t('packages.packageOverview.provides', 'Provides')}>
-          <RowList>
-            {ownDevices.map((device) => (
-              <ListRow
-                key={device.id}
-                icon={<DeviceIcon icon={icons.get(device.icon ?? '')} device={device} />}
-                title={device.name}
-                subtitle={[
-                  t('packages.packageOverview.device', 'Device'),
-                  device.model ?? device.reportedModel,
-                  device.areaName,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                meta={t('packages.packageOverview.entities', {
-                  count: device.entityIds.length,
-                  defaultValue_one: '{{count}} entity',
-                  defaultValue_other: '{{count}} entities',
-                })}
-                trailing={
-                  device.state === 'running' ? (
-                    <Pill tone="success">
-                      {t('packages.packageOverview.reporting', 'Reporting')}
-                    </Pill>
-                  ) : (
-                    <Pill>{t('packages.packageOverview.silent', 'Silent')}</Pill>
-                  )
-                }
-                hasChevron
-                wrap={(className, parts) => (
-                  <Link to={devicePath(device.id)} aria-label={device.name} className={className}>
-                    {parts}
-                  </Link>
-                )}
-              />
-            ))}
-            {ownContainers.map((container) => (
-              <ListRow
-                key={container.id}
-                icon={<AppIcon id="container" size={18} />}
-                title={container.displayName}
-                subtitle={t('packages.packageOverview.containerImage', 'Container · {{image}}', {
-                  image: container.image,
-                })}
-                trailing={<ContainerBadges container={container} />}
-                hasChevron
-                wrap={(className, parts) => (
-                  <Link
-                    to={`/containers/${encodeURIComponent(container.name)}`}
-                    aria-label={container.displayName}
-                    className={className}
-                  >
-                    {parts}
-                  </Link>
-                )}
-              />
-            ))}
-            {cards.map((card) => (
-              <ListRow
-                key={card.id}
-                icon={<AppIcon id="layout-grid" size={18} />}
-                title={card.name}
-                subtitle={
-                  card.description ?? t('packages.packageOverview.dashboardCard', 'Dashboard card')
-                }
-              />
-            ))}
-            {background === null ? null : (
-              <ListRow
-                icon={<AppIcon id="activity" size={18} />}
-                title={t('packages.packageOverview.runsInTheBackground', 'Runs in the background')}
-                subtitle={background.description}
-              />
-            )}
-          </RowList>
-        </Section>
-      ) : null}
-
-      <Section title={t('packages.packageOverview.about', 'About')}>
-        <FactGrid
-          facts={[
-            { label: t('packages.packageOverview.id', 'Id'), value: found.id, isMono: true },
-            {
-              label: t('packages.packageOverview.version', 'Version'),
-              value: found.version,
-              isMono: true,
-            },
-            {
-              label: t('packages.packageOverview.source', 'Source'),
-              value: text(SOURCE_LABELS[found.source]),
-            },
-            ...(found.repository === null
-              ? []
-              : [
-                  {
-                    label: t('packages.packageOverview.repository', 'Repository'),
-                    value: (
-                      <a
-                        href={`https://github.com/${found.repository}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 text-primary transition-colors hover:text-primary-hover"
+      {/* At once, so that what it provides does not arrive late and push the rest down. */}
+      {isWaiting(devices, containers) ? (
+        <Loading />
+      ) : (
+        <>
+          {hasProvides ? (
+            <Section title={t('packages.packageOverview.provides', 'Provides')}>
+              <RowList>
+                {ownDevices.map((device) => (
+                  <ListRow
+                    key={device.id}
+                    icon={<DeviceIcon icon={icons.get(device.icon ?? '')} device={device} />}
+                    title={device.name}
+                    subtitle={[
+                      t('packages.packageOverview.device', 'Device'),
+                      device.model ?? device.reportedModel,
+                      device.areaName,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    meta={t('packages.packageOverview.entities', {
+                      count: device.entityIds.length,
+                      defaultValue_one: '{{count}} entity',
+                      defaultValue_other: '{{count}} entities',
+                    })}
+                    trailing={
+                      device.state === 'running' ? (
+                        <Pill tone="success">
+                          {t('packages.packageOverview.reporting', 'Reporting')}
+                        </Pill>
+                      ) : (
+                        <Pill>{t('packages.packageOverview.silent', 'Silent')}</Pill>
+                      )
+                    }
+                    hasChevron
+                    wrap={(className, parts) => (
+                      <Link
+                        to={devicePath(device.id)}
+                        aria-label={device.name}
+                        className={className}
                       >
-                        {found.repository}
-                        <AppIcon id="external-link" size={13} />
-                      </a>
-                    ),
-                  },
-                ]),
-            {
-              label: t('packages.packageOverview.runsAs', 'Runs as'),
-              value: text(RUNTIME_LABELS[found.runtime]),
-            },
-            {
-              label: t('packages.packageOverview.installed', 'Installed'),
-              value: absoluteTime(found.installedAt),
-            },
-          ]}
-        />
-      </Section>
+                        {parts}
+                      </Link>
+                    )}
+                  />
+                ))}
+                {ownContainers.map((container) => (
+                  <ListRow
+                    key={container.id}
+                    icon={<AppIcon id="container" size={18} />}
+                    title={container.displayName}
+                    subtitle={t(
+                      'packages.packageOverview.containerImage',
+                      'Container · {{image}}',
+                      {
+                        image: container.image,
+                      },
+                    )}
+                    trailing={<ContainerBadges container={container} />}
+                    hasChevron
+                    wrap={(className, parts) => (
+                      <Link
+                        to={`/containers/${encodeURIComponent(container.name)}`}
+                        aria-label={container.displayName}
+                        className={className}
+                      >
+                        {parts}
+                      </Link>
+                    )}
+                  />
+                ))}
+                {cards.map((card) => (
+                  <ListRow
+                    key={card.id}
+                    icon={<AppIcon id="layout-grid" size={18} />}
+                    title={card.name}
+                    subtitle={
+                      card.description ??
+                      t('packages.packageOverview.dashboardCard', 'Dashboard card')
+                    }
+                  />
+                ))}
+                {background === null ? null : (
+                  <ListRow
+                    icon={<AppIcon id="activity" size={18} />}
+                    title={t(
+                      'packages.packageOverview.runsInTheBackground',
+                      'Runs in the background',
+                    )}
+                    subtitle={background.description}
+                  />
+                )}
+              </RowList>
+            </Section>
+          ) : null}
+
+          <Section title={t('packages.packageOverview.about', 'About')}>
+            <FactGrid
+              facts={[
+                { label: t('packages.packageOverview.id', 'Id'), value: found.id, isMono: true },
+                {
+                  label: t('packages.packageOverview.version', 'Version'),
+                  value: found.version,
+                  isMono: true,
+                },
+                {
+                  label: t('packages.packageOverview.source', 'Source'),
+                  value: text(SOURCE_LABELS[found.source]),
+                },
+                ...(found.repository === null
+                  ? []
+                  : [
+                      {
+                        label: t('packages.packageOverview.repository', 'Repository'),
+                        value: (
+                          <a
+                            href={`https://github.com/${found.repository}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 text-primary transition-colors hover:text-primary-hover"
+                          >
+                            {found.repository}
+                            <AppIcon id="external-link" size={13} />
+                          </a>
+                        ),
+                      },
+                    ]),
+                {
+                  label: t('packages.packageOverview.runsAs', 'Runs as'),
+                  value: text(RUNTIME_LABELS[found.runtime]),
+                },
+                {
+                  label: t('packages.packageOverview.installed', 'Installed'),
+                  value: absoluteTime(found.installedAt),
+                },
+              ]}
+            />
+          </Section>
+        </>
+      )}
     </div>
   );
 }

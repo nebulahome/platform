@@ -143,7 +143,7 @@ export function PackagesPage() {
                 title={t('packages.packages.state', 'State')}
                 states={PACKAGE_STATES}
                 chosen={filter.states}
-                counts={counts}
+                counts={installed.isPending ? undefined : counts}
                 label={(state) => text(PACKAGE_STATE_OF[state].label)}
                 dot={(state) => TONE_DOT[PACKAGE_STATE_OF[state].tone]}
                 onToggle={toggleState}

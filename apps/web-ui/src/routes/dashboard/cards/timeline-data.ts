@@ -24,6 +24,7 @@ import {
 } from '@nebulahome/contracts';
 
 import { nextCronRuns } from '@/lib/cron-words';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { BROWSER_ZONE } from '@/lib/time-zones';
 import {
@@ -54,12 +55,24 @@ export type HouseClock = {
   readonly timeZone: string;
 };
 
+/** The automations, and whether they are known. */
+export type AutomationList = {
+  /** Those this person may see; none until they are read, or for a role without them. */
+  readonly automations: readonly AutomationView[];
+
+  /** Whether they have a first answer to come. */
+  readonly isWaiting: boolean;
+
+  /** Why they are not known, when they could not be read. */
+  readonly error: unknown;
+};
+
 /**
  * The automations this person may see.
  *
- * @returns The automations, empty until read.
+ * @returns See {@link AutomationList}.
  */
-export function useAutomationList(): readonly AutomationView[] {
+export function useAutomationList(): AutomationList {
   const sample = useCardSample();
   const query = useQuery({
     queryKey: LIBRARY_QUERY_KEYS.automations,
@@ -67,7 +80,11 @@ export function useAutomationList(): readonly AutomationView[] {
     enabled: sample === null,
   });
 
-  return sample?.automations ?? query.data ?? [];
+  return {
+    automations: sample?.automations ?? query.data ?? [],
+    isWaiting: isWaiting(query),
+    error: query.data === undefined ? query.error : null,
+  };
 }
 
 /**
@@ -301,13 +318,13 @@ function useActivityFollow(queryKey: QueryKey, target: Target, isFollowing: bool
  * @param target - What the card follows.
  * @param limit - How many changes.
  * @param isWanted - Whether this person may read them.
- * @returns The changes, once read.
+ * @returns The changes once read, or why they could not be.
  */
 export function useActivityEntries(
   target: Target,
   limit: number,
   isWanted: boolean,
-): readonly ActivityEntry[] | undefined {
+): { readonly entries: readonly ActivityEntry[] | undefined; readonly error: unknown } {
   const sample = useCardSample();
   const queryKey = ['dashboard', 'activity', target, limit];
   const isWantedNow = isWanted && sample === null;
@@ -327,5 +344,7 @@ export function useActivityEntries(
 
   useActivityFollow(queryKey, target, isWantedNow);
 
-  return sample === null ? query.data : (sample.activity ?? []);
+  return sample === null
+    ? { entries: query.data, error: query.error }
+    : { entries: sample.activity ?? [], error: null };
 }

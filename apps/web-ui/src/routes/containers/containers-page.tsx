@@ -278,7 +278,7 @@ export function ContainersPage() {
                 title={t('containers.containers.status', 'Status')}
                 states={CONTAINER_RUN_STATES}
                 chosen={filter.runs}
-                counts={runCounts}
+                counts={containers.data === undefined ? undefined : runCounts}
                 label={(state) => text(RUN_STATES[state].label)}
                 dot={(state) => RUN_STATES[state].dot}
                 onToggle={toggleRun}

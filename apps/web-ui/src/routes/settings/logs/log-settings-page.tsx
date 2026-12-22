@@ -11,6 +11,7 @@ import {
   ChoiceChips,
   FormMessage,
   GroupLabel,
+  Loading,
   SaveBar,
   Segmented,
   Snippet,
@@ -142,9 +143,7 @@ export function LogSettingsPage() {
         icon: 'sliders-horizontal',
       }}
     >
-      {isPending ? (
-        <p className="text-ui text-foreground-subtle">{t('common.loading', 'Loading…')}</p>
-      ) : null}
+      {isPending ? <Loading size="page" /> : null}
       {loadError === null ? null : <FormMessage>{toMessage(loadError)}</FormMessage>}
 
       {isPending || loadError !== null ? null : (

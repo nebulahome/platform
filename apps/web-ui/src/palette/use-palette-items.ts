@@ -40,7 +40,8 @@ import { reachableTree } from '@/routes/settings/settings-tree';
 /** A list the palette reads, while it is still coming or after it failed. */
 export type PaletteSourceState = {
   readonly group: PaletteGroupId;
-  readonly isPending: boolean;
+
+  /** Whether it failed; otherwise it is on its way. */
   readonly isError: boolean;
 
   /** Reads it again. */
@@ -163,22 +164,24 @@ export function usePaletteItems(): PaletteItems {
     ['tags', tags],
   ] as const;
 
-  const sources = watched.flatMap(([group, query]): PaletteSourceState[] =>
-    // A list the person may not read is never pending: its query is simply not run.
-    (query.isPending && query.fetchStatus !== 'idle') || query.isError
+  const sources = watched.flatMap(([group, query]): PaletteSourceState[] => {
+    // Asked again after a failure too: Try again was pressed. A list the person may not read is
+    // never on its way: its query is simply not run.
+    const isComing = query.data === undefined && query.fetchStatus !== 'idle';
+
+    return isComing || query.isError
       ? [
           {
             group,
-            isPending: query.isPending,
-            isError: query.isError,
+            isError: !isComing,
             /** Reads the list again. */
             retry: () => {
               void query.refetch();
             },
           },
         ]
-      : [],
-  );
+      : [];
+  });
 
   return { items, sources };
 }

@@ -10,7 +10,7 @@
  * removed - with its volumes and its folder, when asked.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 
@@ -20,6 +20,7 @@ import {
   Button,
   DetailPlaceholder,
   FormMessage,
+  Loading,
   Modal,
   Panel,
   PanelNote,
@@ -29,6 +30,7 @@ import {
 
 import { useSession } from '@/auth/session-store';
 import { Fact } from '@/components/fact';
+import { Loaded } from '@/components/loaded';
 import {
   CONTAINER_QUERY_KEYS,
   fetchCompose,
@@ -41,6 +43,7 @@ import { useComposeControl } from '@/containers/use-container-control';
 import { defineMessage, type Message, text, translate } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
 import { formatBytes, formatPercent } from '@/lib/format-bytes';
+import { loadable } from '@/lib/loadable';
 import { ComposeEditorDialog } from '@/routes/containers/compose-editor-dialog';
 import { containerPath } from '@/routes/containers/container-card';
 import { ContainerBadges, ContainerMark, StandingBadge } from '@/routes/containers/container-parts';
@@ -48,7 +51,10 @@ import { LibraryPage } from '@/routes/library/library-page';
 import { MetaLine, Stat } from '@/routes/library/meta-line';
 
 /** The editor, loaded when the file is shown. */
-const YamlEditor = lazy(async () => import('@/routes/containers/yaml-editor'));
+const YamlEditor = loadable(
+  async () => (await import('@/routes/containers/yaml-editor')).default,
+  () => <Loading />,
+);
 
 /** The product's name, which no language translates. */
 const PRODUCT_NAME = 'NebulaHome';
@@ -412,7 +418,7 @@ export function ComposePage() {
         isEmpty={false}
       >
         {group === undefined ? (
-          containers.isPending ? null : (
+          containers.data === undefined ? null : (
             <DetailPlaceholder isProblem>
               {t(
                 'containers.compose.noProjectCalled',
@@ -579,23 +585,19 @@ export function ComposePage() {
               </Panel>
             )}
 
-            {isEditable && document.data !== undefined ? (
+            {isEditable && canInstall ? (
               <Panel title={t('containers.compose.composeFile', 'Compose file')}>
                 <div className="p-3">
-                  <Suspense
-                    fallback={
-                      <p className="px-1 py-2 text-ui text-foreground-subtle">
-                        {t('containers.compose.opening', 'Opening…')}
-                      </p>
-                    }
-                  >
-                    <YamlEditor
-                      label={t('containers.compose.composeFile', 'Compose file')}
-                      value={document.data.file}
-                      isReadOnly
-                      minHeight="6rem"
-                    />
-                  </Suspense>
+                  <Loaded query={document}>
+                    {({ file }) => (
+                      <YamlEditor
+                        label={t('containers.compose.composeFile', 'Compose file')}
+                        value={file}
+                        isReadOnly
+                        minHeight="6rem"
+                      />
+                    )}
+                  </Loaded>
                 </div>
               </Panel>
             ) : null}

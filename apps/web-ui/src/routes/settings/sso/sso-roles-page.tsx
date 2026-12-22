@@ -19,6 +19,7 @@ import {
   GroupLabel,
   IconButton,
   IconWell,
+  Loading,
   Note,
   SaveBar,
   SelectField,
@@ -182,9 +183,7 @@ export function SsoRolesPage() {
           icon: 'shield',
         }}
       >
-        <p className="py-8 text-center text-ui-sm text-foreground-subtle">
-          {t('common.loading', 'Loading…')}
-        </p>
+        <Loading size="page" />
       </SettingsPage>
     );
   }

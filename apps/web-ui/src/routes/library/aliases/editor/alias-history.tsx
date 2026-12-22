@@ -21,6 +21,7 @@ import {
 
 import { useSession } from '@/auth/session-store';
 import { translate } from '@/i18n/messages';
+import { isWaiting } from '@/lib/is-waiting';
 import { runOutcome, type RunOutcome } from '@/lib/run-outcome';
 import { actionOf } from '@/library/alias-draft';
 import { formatPartValue, partLabel, partValueOf } from '@/library/alias-model';
@@ -333,7 +334,8 @@ export function useAliasHistory(only?: {
 
   return {
     runs: entries,
-    isPending: queries.some((query) => query.isPending),
+    isPending: isWaiting(...queries),
+    error: queries.find((query) => query.data === undefined && query.error !== null)?.error,
     isFetching: queries.some((query) => query.isFetching),
     hasMore: false,
     isLoadingMore: false,

@@ -12,7 +12,7 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 
-import { Button, Panel, PanelNote } from '@nebulahome/ui';
+import { Button, Loading, Panel, PanelNote } from '@nebulahome/ui';
 
 import { PackageSlot } from '@/extensions/extension-slot';
 import { PageActionsProvider } from '@/extensions/page-actions';
@@ -80,11 +80,7 @@ export function PackageAppPage() {
           found={found}
           className={bodyClassName}
           target={{ kind: 'page', props: {} }}
-          loading={
-            <p role="status" className="text-ui text-foreground-subtle">
-              {t('packages.packageApp.loadingName', 'Loading {{name}}…', { name: found.name })}
-            </p>
-          }
+          loading={<Loading size="page" />}
           renderProblem={(message) => (
             <Panel title={found.name} elevation="flat">
               <PanelNote>

@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, IconButton, Modal } from '@nebulahome/ui';
+import { AppIcon, IconButton, Loading, Modal } from '@nebulahome/ui';
 
 import { useEntityImage } from '@/library/use-entity-image';
 import { ControlBlock, type ControlProps } from '@/routes/library/entity/controls/control-block';
@@ -24,7 +24,7 @@ export function ImageControl(props: ControlProps) {
 
   const { entity, state } = props;
   const image = state.image;
-  const address = useEntityImage(
+  const { address, hasFailed } = useEntityImage(
     entity.entityId,
     image?.revision ?? null,
     image?.contentType ?? 'image/svg+xml',
@@ -49,11 +49,13 @@ export function ImageControl(props: ControlProps) {
         )
       }
     >
-      {address === null ? (
+      {address === null && image !== undefined && !hasFailed ? (
+        <Loading />
+      ) : address === null ? (
         <p className="text-ui text-foreground-subtle">
           {image === undefined
             ? t('entity.controls.imageControl.nothingDrawnYet', 'Nothing drawn yet.')
-            : t('entity.controls.imageControl.loadingThePicture', 'Loading the picture…')}
+            : t('library.library.couldNotRead', 'Could not read')}
         </p>
       ) : (
         <img

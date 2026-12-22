@@ -15,6 +15,7 @@ import type { SerialPort } from '@nebulahome/contracts';
 import { AppIcon, Button, ConfirmDialog, HeroFact, TabPanel, type MenuItem } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
+import { Loaded } from '@/components/loaded';
 import { toastFailure } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import { useTab } from '@/lib/use-tab';
@@ -30,6 +31,7 @@ import {
 } from '@/library/serial-api';
 import { AddDeviceWizard } from '@/routes/library/add-device/add-device-wizard';
 import { BrokerFailedNote, BrokerPage, BrokerSettingsButton } from '@/routes/library/broker-page';
+import { failuresOf, TabReads } from '@/routes/library/broker-parts';
 import {
   ConsoleDialog,
   NetworkPortDialog,
@@ -137,8 +139,6 @@ export function SerialBrokerPage() {
   });
 
   const current = status.data;
-  const portList = ports.data ?? [];
-  const deviceList = devices.data ?? [];
   const vendorNames = new Map([...vendors].map(([id, vendor]) => [id, vendor.name]));
 
   /**
@@ -255,12 +255,12 @@ export function SerialBrokerPage() {
           {
             id: 'ports',
             label: t('brokers.serial.ports', 'Ports'),
-            count: portList.length,
+            count: ports.data?.length,
           },
           {
             id: 'devices',
             label: t('brokers.serial.devices', 'Devices'),
-            count: deviceList.length,
+            count: devices.data?.length,
           },
         ],
       }}
@@ -278,50 +278,60 @@ export function SerialBrokerPage() {
 
           {tab === 'overview' ? (
             <TabPanel idPrefix="serial" id="overview">
-              <SerialOverview
-                status={current}
-                ports={portList}
-                onAccess={() => {
-                  setTab('ports');
-                }}
-                onUse={
-                  canWrite
-                    ? (port) => {
-                        setOpen({ kind: 'use', port });
-                      }
-                    : undefined
-                }
-                onIgnore={
-                  canWrite
-                    ? (port) => {
-                        ignore.mutate(port);
-                      }
-                    : undefined
-                }
-              />
+              <TabReads queries={[ports]}>
+                <SerialOverview
+                  status={current}
+                  ports={ports.data}
+                  onAccess={() => {
+                    setTab('ports');
+                  }}
+                  onUse={
+                    canWrite
+                      ? (port) => {
+                          setOpen({ kind: 'use', port });
+                        }
+                      : undefined
+                  }
+                  onIgnore={
+                    canWrite
+                      ? (port) => {
+                          ignore.mutate(port);
+                        }
+                      : undefined
+                  }
+                />
+              </TabReads>
             </TabPanel>
           ) : null}
 
           {tab === 'ports' ? (
             <TabPanel idPrefix="serial" id="ports">
-              <SerialPorts
-                status={current}
-                ports={portList}
-                menuOf={menuOf}
-                onNetworkPort={
-                  canWrite
-                    ? () => {
-                        setOpen({ kind: 'network' });
-                      }
-                    : undefined
-                }
-              />
+              <Loaded query={ports}>
+                {(list) => (
+                  <SerialPorts
+                    status={current}
+                    ports={list}
+                    menuOf={menuOf}
+                    onNetworkPort={
+                      canWrite
+                        ? () => {
+                            setOpen({ kind: 'network' });
+                          }
+                        : undefined
+                    }
+                  />
+                )}
+              </Loaded>
             </TabPanel>
           ) : null}
 
           {tab === 'devices' ? (
             <TabPanel idPrefix="serial" id="devices">
-              <SerialDevices devices={deviceList} roomOf={roomOf} vendorNames={vendorNames} />
+              <Loaded query={devices}>
+                {(list) => (
+                  <SerialDevices devices={list} roomOf={roomOf} vendorNames={vendorNames} />
+                )}
+              </Loaded>
             </TabPanel>
           ) : null}
 
@@ -346,7 +356,8 @@ export function SerialBrokerPage() {
           {open?.kind === 'settings' ? (
             <SerialSettingsDialog
               status={current}
-              ports={portList}
+              ports={ports.data}
+              problem={failuresOf(ports)[0]}
               onClose={() => {
                 setOpen(null);
               }}

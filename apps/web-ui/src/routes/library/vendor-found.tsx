@@ -32,6 +32,7 @@ import {
   type UiIconId,
 } from '@nebulahome/ui';
 
+import { Loaded } from '@/components/loaded';
 import { dateTimeFormat, listFormat } from '@/i18n/formatters';
 import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
@@ -280,8 +281,12 @@ export function VendorFound(props: VendorFoundProps) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-ui text-foreground-muted">
-          <span className="font-medium text-foreground tabular">{active.length}</span>{' '}
-          {t('library.vendorFound.foundOnNetwork', 'found on your network')}
+          {found.data === undefined ? null : (
+            <>
+              <span className="font-medium text-foreground tabular">{active.length}</span>{' '}
+              {t('library.vendorFound.foundOnNetwork', 'found on your network')}
+            </>
+          )}
           {isDismissedShown && dismissed.length > 0 ? (
             <>
               {' · '}
@@ -343,226 +348,229 @@ export function VendorFound(props: VendorFoundProps) {
         </span>
       </div>
 
-      {found.isPending ? (
-        <p className="text-ui text-foreground-subtle">
-          {t('library.vendorFound.reading', 'Reading…')}
-        </p>
-      ) : rows.length === 0 ? (
-        <EmptyNote>
-          {t(
-            'library.vendorFound.nothingFound',
-            'Nothing of {{name}} found that the house does not have.',
-            { name: vendor.name },
-          )}
-        </EmptyNote>
-      ) : (
-        <Card className="overflow-x-auto">
-          <table className="w-full min-w-200 border-collapse text-left">
-            <thead>
-              <tr className="border-b border-border">
-                <th scope="col" className="w-12 py-3.5 pl-5">
-                  {canAdopt ? (
-                    <Checkbox
-                      label={
-                        <span className="sr-only">
-                          {t('library.vendorFound.pickPage', 'Pick every row of the page')}
-                        </span>
-                      }
-                      isChecked={pickedOnPage > 0 && pickedOnPage === pageIds.length}
-                      isMixed={pickedOnPage > 0 && pickedOnPage < pageIds.length}
-                      onChange={(isPicked) => {
-                        pick(pageIds, isPicked);
-                      }}
-                    />
-                  ) : null}
-                </th>
-                {[
-                  t('library.vendorFound.model', 'Model'),
-                  t('library.vendorFound.address', 'Address'),
-                  t('library.vendorFound.mac', 'MAC'),
-                  t('library.vendorFound.seen', 'Seen'),
-                  '',
-                ].map((heading, index) => (
-                  <th
-                    // The headings are fixed, in order.
-                    // eslint-disable-next-line react/no-array-index-key -- see above
-                    key={index}
-                    scope="col"
-                    className="py-3.5 pr-4 font-mono text-label font-normal text-foreground-subtle uppercase"
-                  >
-                    {heading}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((row) => {
-                const icon = vendor.drivers.find((driver) => driver.id === row.kind)?.defaultIcon;
-                const note = NOTES.find((each) => row.notes.includes(each.note));
-                const model = row.model ?? row.name ?? row.modelChoices[0] ?? row.kind;
-
-                return (
-                  <tr key={row.id} className="border-t border-border first:border-t-0">
-                    <td className="py-3 pl-5">
-                      {canAdopt && row.movedFrom === null && !row.isDismissed ? (
-                        <span title={isPickable(row) ? undefined : onItsOwn}>
-                          <Checkbox
-                            label={
-                              <span className="sr-only">
-                                {isPickable(row) ? model : `${model}: ${onItsOwn}`}
-                              </span>
-                            }
-                            disabled={!isPickable(row)}
-                            isChecked={picked.has(row.id)}
-                            onChange={(isPicked) => {
-                              pick([row.id], isPicked);
-                            }}
-                          />
-                        </span>
+      <Loaded query={found}>
+        {() =>
+          rows.length === 0 ? (
+            <EmptyNote>
+              {t(
+                'library.vendorFound.nothingFound',
+                'Nothing of {{name}} found that the house does not have.',
+                { name: vendor.name },
+              )}
+            </EmptyNote>
+          ) : (
+            <Card className="overflow-x-auto">
+              <table className="w-full min-w-200 border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-border">
+                    <th scope="col" className="w-12 py-3.5 pl-5">
+                      {canAdopt ? (
+                        <Checkbox
+                          label={
+                            <span className="sr-only">
+                              {t('library.vendorFound.pickPage', 'Pick every row of the page')}
+                            </span>
+                          }
+                          isChecked={pickedOnPage > 0 && pickedOnPage === pageIds.length}
+                          isMixed={pickedOnPage > 0 && pickedOnPage < pageIds.length}
+                          onChange={(isPicked) => {
+                            pick(pageIds, isPicked);
+                          }}
+                        />
                       ) : null}
-                    </td>
-                    <td className="py-3 pr-4">
-                      <span className="flex items-center gap-3">
-                        <span
+                    </th>
+                    {[
+                      t('library.vendorFound.model', 'Model'),
+                      t('library.vendorFound.address', 'Address'),
+                      t('library.vendorFound.mac', 'MAC'),
+                      t('library.vendorFound.seen', 'Seen'),
+                      '',
+                    ].map((heading, index) => (
+                      <th
+                        // The headings are fixed, in order.
+                        // eslint-disable-next-line react/no-array-index-key -- see above
+                        key={index}
+                        scope="col"
+                        className="py-3.5 pr-4 font-mono text-label font-normal text-foreground-subtle uppercase"
+                      >
+                        {heading}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((row) => {
+                    const icon = vendor.drivers.find(
+                      (driver) => driver.id === row.kind,
+                    )?.defaultIcon;
+                    const note = NOTES.find((each) => row.notes.includes(each.note));
+                    const model = row.model ?? row.name ?? row.modelChoices[0] ?? row.kind;
+
+                    return (
+                      <tr key={row.id} className="border-t border-border first:border-t-0">
+                        <td className="py-3 pl-5">
+                          {canAdopt && row.movedFrom === null && !row.isDismissed ? (
+                            <span title={isPickable(row) ? undefined : onItsOwn}>
+                              <Checkbox
+                                label={
+                                  <span className="sr-only">
+                                    {isPickable(row) ? model : `${model}: ${onItsOwn}`}
+                                  </span>
+                                }
+                                disabled={!isPickable(row)}
+                                isChecked={picked.has(row.id)}
+                                onChange={(isPicked) => {
+                                  pick([row.id], isPicked);
+                                }}
+                              />
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className="py-3 pr-4">
+                          <span className="flex items-center gap-3">
+                            <span
+                              className={cn(
+                                'flex size-7.5 shrink-0 items-center justify-center rounded-field bg-surface-raised text-foreground-muted',
+                                row.isDismissed && 'opacity-50',
+                              )}
+                            >
+                              <DeviceIcon
+                                icon={icon === undefined ? undefined : icons.get(icon)}
+                                fallback={icon === undefined ? DEVICE_GLYPH : undefined}
+                                size={15}
+                              />
+                            </span>
+                            <span
+                              className={cn(
+                                'text-ui font-medium',
+                                row.isDismissed ? 'text-foreground-muted' : 'text-foreground',
+                              )}
+                            >
+                              {model}
+                            </span>
+                            {row.isDismissed ? (
+                              <span className="inline-flex items-center gap-1.5 text-caption whitespace-nowrap text-foreground-subtle">
+                                <AppIcon id="eye-off" size={13} />
+                                {row.dismissedAt === null
+                                  ? t('library.vendorFound.dismissedTag', 'Dismissed')
+                                  : t('library.vendorFound.dismissedOn', 'Dismissed {{date}}', {
+                                      date: dateTimeFormat({
+                                        day: 'numeric',
+                                        month: 'short',
+                                      }).format(row.dismissedAt),
+                                    })}
+                              </span>
+                            ) : row.movedFrom === null ? (
+                              note === undefined ? null : (
+                                <span
+                                  className={cn(
+                                    'inline-flex items-center gap-1.5 text-caption whitespace-nowrap',
+                                    note.tone,
+                                    note.icon === null &&
+                                      'h-6 rounded-pill border border-border-strong px-2.5',
+                                  )}
+                                >
+                                  {note.icon === null ? (
+                                    <span
+                                      aria-hidden="true"
+                                      className="size-1.5 rounded-full bg-primary"
+                                    />
+                                  ) : (
+                                    <AppIcon id={note.icon} size={13} />
+                                  )}
+                                  {note.note === 'new'
+                                    ? t('library.vendorFound.new', 'New')
+                                    : note.note === 'also-on-matter'
+                                      ? t('library.vendorFound.alsoOnMatter', 'Also on Matter')
+                                      : note.note === 'wakes'
+                                        ? t('library.vendorFound.wakes', 'Wakes to answer')
+                                        : t('library.vendorFound.password', 'Password')}
+                                </span>
+                              )
+                            ) : (
+                              <span className="text-caption text-warning">
+                                {t('library.vendorFound.wasAt', 'Was at {{address}}', {
+                                  address: row.movedFrom.address,
+                                })}
+                              </span>
+                            )}
+                          </span>
+                        </td>
+                        <td
                           className={cn(
-                            'flex size-7.5 shrink-0 items-center justify-center rounded-field bg-surface-raised text-foreground-muted',
-                            row.isDismissed && 'opacity-50',
-                          )}
-                        >
-                          <DeviceIcon
-                            icon={icon === undefined ? undefined : icons.get(icon)}
-                            fallback={icon === undefined ? DEVICE_GLYPH : undefined}
-                            size={15}
-                          />
-                        </span>
-                        <span
-                          className={cn(
-                            'text-ui font-medium',
+                            'py-3 pr-4 font-mono text-mono-ui',
                             row.isDismissed ? 'text-foreground-muted' : 'text-foreground',
                           )}
                         >
-                          {model}
-                        </span>
-                        {row.isDismissed ? (
-                          <span className="inline-flex items-center gap-1.5 text-caption whitespace-nowrap text-foreground-subtle">
-                            <AppIcon id="eye-off" size={13} />
-                            {row.dismissedAt === null
-                              ? t('library.vendorFound.dismissedTag', 'Dismissed')
-                              : t('library.vendorFound.dismissedOn', 'Dismissed {{date}}', {
-                                  date: dateTimeFormat({ day: 'numeric', month: 'short' }).format(
-                                    row.dismissedAt,
-                                  ),
-                                })}
-                          </span>
-                        ) : row.movedFrom === null ? (
-                          note === undefined ? null : (
-                            <span
-                              className={cn(
-                                'inline-flex items-center gap-1.5 text-caption whitespace-nowrap',
-                                note.tone,
-                                note.icon === null &&
-                                  'h-6 rounded-pill border border-border-strong px-2.5',
-                              )}
+                          {row.address}
+                        </td>
+                        <td
+                          className={cn(
+                            'py-3 pr-4 font-mono text-mono-caption',
+                            row.isDismissed ? 'text-foreground-subtle' : 'text-foreground-muted',
+                          )}
+                        >
+                          {row.mac?.toUpperCase() ?? '—'}
+                        </td>
+                        <td className="py-3 pr-4 text-ui-sm whitespace-nowrap text-foreground-muted">
+                          {relativeTime(row.lastSeenAt)}
+                        </td>
+                        <td className="py-3 pr-5 text-right">
+                          {!canAdopt ? null : row.isDismissed ? (
+                            <Button
+                              variant="bare"
+                              size="compact"
+                              isBusy={restore.isPending && restore.variables === row.id}
+                              onClick={() => {
+                                restore.mutate(row.id);
+                              }}
                             >
-                              {note.icon === null ? (
-                                <span
-                                  aria-hidden="true"
-                                  className="size-1.5 rounded-full bg-primary"
-                                />
-                              ) : (
-                                <AppIcon id={note.icon} size={13} />
-                              )}
-                              {note.note === 'new'
-                                ? t('library.vendorFound.new', 'New')
-                                : note.note === 'also-on-matter'
-                                  ? t('library.vendorFound.alsoOnMatter', 'Also on Matter')
-                                  : note.note === 'wakes'
-                                    ? t('library.vendorFound.wakes', 'Wakes to answer')
-                                    : t('library.vendorFound.password', 'Password')}
-                            </span>
-                          )
-                        ) : (
-                          <span className="text-caption text-warning">
-                            {t('library.vendorFound.wasAt', 'Was at {{address}}', {
-                              address: row.movedFrom.address,
-                            })}
-                          </span>
-                        )}
-                      </span>
-                    </td>
-                    <td
-                      className={cn(
-                        'py-3 pr-4 font-mono text-mono-ui',
-                        row.isDismissed ? 'text-foreground-muted' : 'text-foreground',
-                      )}
-                    >
-                      {row.address}
-                    </td>
-                    <td
-                      className={cn(
-                        'py-3 pr-4 font-mono text-mono-caption',
-                        row.isDismissed ? 'text-foreground-subtle' : 'text-foreground-muted',
-                      )}
-                    >
-                      {row.mac?.toUpperCase() ?? '—'}
-                    </td>
-                    <td className="py-3 pr-4 text-ui-sm whitespace-nowrap text-foreground-muted">
-                      {relativeTime(row.lastSeenAt)}
-                    </td>
-                    <td className="py-3 pr-5 text-right">
-                      {!canAdopt ? null : row.isDismissed ? (
-                        <Button
-                          variant="bare"
-                          size="compact"
-                          isBusy={restore.isPending && restore.variables === row.id}
-                          onClick={() => {
-                            restore.mutate(row.id);
-                          }}
-                        >
-                          <AppIcon id="rotate-ccw" size={14} />
-                          {t('library.vendorFound.restore', 'Restore')}
-                        </Button>
-                      ) : row.movedFrom === null ? (
-                        <Button
-                          variant="ghost"
-                          size="compact"
-                          onClick={() => {
-                            onAdopt(row);
-                          }}
-                        >
-                          {t('library.vendorFound.adopt', 'Adopt')}
-                        </Button>
-                      ) : (
-                        <Button
-                          variant="ghost"
-                          size="compact"
-                          isBusy={mover.movingId === row.id}
-                          onClick={() => {
-                            mover.move(row);
-                          }}
-                        >
-                          {t('library.vendorFound.moveHere', 'Move here')}
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <TableFooter
-            page={shownPage}
-            size={size}
-            total={rows.length}
-            sizes={SIZES}
-            onPage={setPage}
-            onSize={(next) => {
-              setSize(next);
-              setPage(1);
-            }}
-          />
-        </Card>
-      )}
+                              <AppIcon id="rotate-ccw" size={14} />
+                              {t('library.vendorFound.restore', 'Restore')}
+                            </Button>
+                          ) : row.movedFrom === null ? (
+                            <Button
+                              variant="ghost"
+                              size="compact"
+                              onClick={() => {
+                                onAdopt(row);
+                              }}
+                            >
+                              {t('library.vendorFound.adopt', 'Adopt')}
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="ghost"
+                              size="compact"
+                              isBusy={mover.movingId === row.id}
+                              onClick={() => {
+                                mover.move(row);
+                              }}
+                            >
+                              {t('library.vendorFound.moveHere', 'Move here')}
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <TableFooter
+                page={shownPage}
+                size={size}
+                total={rows.length}
+                sizes={SIZES}
+                onPage={setPage}
+                onSize={(next) => {
+                  setSize(next);
+                  setPage(1);
+                }}
+              />
+            </Card>
+          )
+        }
+      </Loaded>
 
       <EditConnectionDialog
         key={goingOn === null ? 'move-shut' : goingOn.found.id}

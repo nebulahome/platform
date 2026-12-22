@@ -18,7 +18,7 @@ import {
   type SceneRun,
   type SceneView,
 } from '@nebulahome/contracts';
-import { AppIcon, cn, UI_ICON_IDS, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, cn, Spinner, UI_ICON_IDS, type UiIconId } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
 import { applyScene } from '@/library/api';
@@ -226,9 +226,7 @@ export function SceneCard(props: SceneCardProps) {
         });
   const note = apply.isPending ? (
     <span className="inline-flex min-w-0 animate-fade-in items-center gap-1.5 text-caption text-cyan">
-      <span className="inline-flex shrink-0 animate-spin">
-        <AppIcon id="loader-circle" size={13} />
-      </span>
+      <Spinner size={13} />
       <span className="truncate">{t('dashboard.cards.sceneCard.applying', 'Applying…')}</span>
     </span>
   ) : (

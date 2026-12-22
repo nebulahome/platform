@@ -16,6 +16,7 @@ import {
   cn,
   Collapse,
   GroupLabel,
+  Loading,
   markMatch,
   matchesQuery,
   queryWords,
@@ -184,9 +185,7 @@ export function TargetPickerEntities(props: TargetPickerEntitiesProps) {
   if (directory.isPending) {
     return (
       <div className="h-113 overflow-y-auto px-2.5 pb-2.5">
-        <p role="status" className="py-6 text-center text-ui text-foreground-muted">
-          {t('entityPicker.entityPicker.reading', 'Reading…')}
-        </p>
+        <Loading />
       </div>
     );
   }

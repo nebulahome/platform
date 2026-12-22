@@ -21,8 +21,8 @@ export type TabItem<TId extends string> = {
   /** What it says. */
   readonly label: ReactNode;
 
-  /** A count beside the label, when the tab holds a list. */
-  readonly count?: number | string;
+  /** A count beside the label, when the tab holds a list; none until it is known. */
+  readonly count?: number | string | undefined;
 
   /** `danger` for a count of things that are wrong, which should catch the eye. */
   readonly countTone?: 'neutral' | 'danger';

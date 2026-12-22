@@ -27,6 +27,7 @@ import {
   cn,
   copyText,
   IconButton,
+  Loading,
   Panel,
   SearchField,
   Segmented,
@@ -395,7 +396,7 @@ export function LogViewer(props: LogViewerProps) {
             <AppIcon
               id="refresh-cw"
               size={15}
-              className={isRereading ? 'animate-spin' : undefined}
+              className={isRereading ? 'animate-orbit' : undefined}
             />
           </IconButton>
         </span>
@@ -513,13 +514,13 @@ export function LogViewer(props: LogViewerProps) {
                 )}
               </p>
             ) : null}
-            {shown.length === 0 ? (
+            {logs.data === undefined ? (
+              <Loading className="font-sans" />
+            ) : shown.length === 0 ? (
               <p className="px-3 py-2 font-sans text-ui text-foreground-subtle">
-                {logs.isPending
-                  ? t('logs.reading', 'Reading…')
-                  : lines.length === 0
-                    ? t('logs.empty', 'It has written nothing.')
-                    : t('logs.noMatch', 'No line matches.')}
+                {lines.length === 0
+                  ? t('logs.empty', 'It has written nothing.')
+                  : t('logs.noMatch', 'No line matches.')}
               </p>
             ) : (
               <ul>
@@ -564,20 +565,22 @@ export function LogViewer(props: LogViewerProps) {
 
       <p className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border px-4 py-2 font-mono text-mono-caption text-foreground-subtle">
         <span className="flex flex-wrap items-center gap-1.5 tabular">
-          <span>
-            {shown.length === lines.length
-              ? t('logs.lineCount', {
-                  count: lines.length,
-                  defaultValue_one: '{{count}} line',
-                  defaultValue_other: '{{count}} lines',
-                })
-              : t('logs.shownOf', {
-                  count: lines.length,
-                  shown: shown.length,
-                  defaultValue_one: '{{shown}} of {{count}} line',
-                  defaultValue_other: '{{shown}} of {{count}} lines',
-                })}
-          </span>
+          {logs.data === undefined ? null : (
+            <span>
+              {shown.length === lines.length
+                ? t('logs.lineCount', {
+                    count: lines.length,
+                    defaultValue_one: '{{count}} line',
+                    defaultValue_other: '{{count}} lines',
+                  })
+                : t('logs.shownOf', {
+                    count: lines.length,
+                    shown: shown.length,
+                    defaultValue_one: '{{shown}} of {{count}} line',
+                    defaultValue_other: '{{shown}} of {{count}} lines',
+                  })}
+            </span>
+          )}
           {errorCount === 0 ? null : (
             <>
               <span aria-hidden="true">·</span>

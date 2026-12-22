@@ -3,12 +3,13 @@
  * panel that tries it. Without the right to change it, or with developer mode off, it is only
  * read, and says which.
  */
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { CODE_BUILTINS, formatCode } from '@nebulahome/contracts';
-import { AppIcon, Button, Note } from '@nebulahome/ui';
+import { AppIcon, Button, Note, Loading } from '@nebulahome/ui';
 
+import { loadable } from '@/lib/loadable';
 import { pythonOf } from '@/library/alias-trial';
 import { readingOf } from '@/library/entity-reading';
 import { useLive } from '@/live/live-store';
@@ -17,7 +18,11 @@ import { useAlias } from '@/routes/library/aliases/editor/alias-store';
 import { TryPanel } from '@/routes/library/aliases/editor/code/try-panel';
 import { useTrial } from '@/routes/library/aliases/editor/code/use-trial';
 
-const AliasCodeEditor = lazy(async () => import('@/routes/library/aliases/alias-code-editor'));
+/** The editor, read when the code is first shown. */
+const AliasCodeEditor = loadable(
+  async () => (await import('@/routes/library/aliases/alias-code-editor')).default,
+  () => <Loading className="h-full" />,
+);
 
 /**
  * Renders the code.
@@ -82,46 +87,44 @@ export function AliasCodeView(props: {
           </div>
         )}
         <div className="min-h-0 grow overflow-auto">
-          <Suspense fallback={<div className="h-80" />}>
-            <AliasCodeEditor
-              label={t('aliasEditor.code.title', 'Code')}
-              value={code}
-              onChange={(next) => {
-                edit((draft) => ({ ...draft, code: next }), { coalesce: 'code' });
-                trial.clear();
-              }}
-              isReadOnly={!canCode}
-              problems={check.problems}
-              entities={house.entities.map((entity) => ({
-                id: entity.entityId,
-                name: entity.name,
-              }))}
-              parts={Object.keys(parts)}
-              describe={(word) => {
-                const entity = house.entityOf(word);
+          <AliasCodeEditor
+            label={t('aliasEditor.code.title', 'Code')}
+            value={code}
+            onChange={(next) => {
+              edit((draft) => ({ ...draft, code: next }), { coalesce: 'code' });
+              trial.clear();
+            }}
+            isReadOnly={!canCode}
+            problems={check.problems}
+            entities={house.entities.map((entity) => ({
+              id: entity.entityId,
+              name: entity.name,
+            }))}
+            parts={Object.keys(parts)}
+            describe={(word) => {
+              const entity = house.entityOf(word);
 
-                if (entity !== undefined) {
-                  return {
-                    title: word,
-                    body: `${entity.name}\n${readingOf(entity, readings[word]).text}`,
-                  };
-                }
+              if (entity !== undefined) {
+                return {
+                  title: word,
+                  body: `${entity.name}\n${readingOf(entity, readings[word]).text}`,
+                };
+              }
 
-                const builtin = CODE_BUILTINS.find((entry) => entry.name === word);
+              const builtin = CODE_BUILTINS.find((entry) => entry.name === word);
 
-                return builtin === undefined
-                  ? null
-                  : { title: builtin.signature, body: `${builtin.summary}\n${builtin.example}` };
-              }}
-              trace={trial.result?.trace ?? null}
-              onRun={trial.run}
-              onSave={onSave}
-              onCursor={(line, column) => {
-                setCursor({ line, column });
-              }}
-              focus={functionName}
-            />
-          </Suspense>
+              return builtin === undefined
+                ? null
+                : { title: builtin.signature, body: `${builtin.summary}\n${builtin.example}` };
+            }}
+            trace={trial.result?.trace ?? null}
+            onRun={trial.run}
+            onSave={onSave}
+            onCursor={(line, column) => {
+              setCursor({ line, column });
+            }}
+            focus={functionName}
+          />
         </div>
         <div className="flex h-9 shrink-0 items-center gap-4 border-t border-border px-4 text-caption text-foreground-subtle">
           {problem === undefined ? (

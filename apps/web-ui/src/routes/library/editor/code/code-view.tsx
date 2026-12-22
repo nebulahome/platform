@@ -7,11 +7,12 @@
  * mono where the caret is and whether it is saved. The edited text is kept in the store, applied
  * when the person goes back to the drawn view or saves (`useCodeSwitch`).
  */
-import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, copyText, playMotion, toast, useIsPhone } from '@nebulahome/ui';
+import { AppIcon, Button, copyText, Loading, playMotion, toast, useIsPhone } from '@nebulahome/ui';
 
+import { loadable } from '@/lib/loadable';
 import {
   changedLines,
   formatCode,
@@ -21,7 +22,11 @@ import {
 import { EditorFoot, EditorHead } from '@/routes/library/editor/code/editor-frame';
 import { isDirty, useEditorShell } from '@/routes/library/editor/document-store';
 
-const CodeEditor = lazy(async () => import('@/routes/library/editor/code/code-editor'));
+/** The editor, read when the code is first shown. */
+const CodeEditor = loadable(
+  async () => (await import('@/routes/library/editor/code/code-editor')).default,
+  () => <Loading className="min-h-0 grow" />,
+);
 
 /** How long the card takes to leave, and how long it is given before it is let go anyway. */
 const LEAVE_MS = 200;
@@ -245,19 +250,16 @@ function CodeCard(
             {t('editor.code.copy', 'Copy')}
           </Button>
         </EditorHead>
-
-        <Suspense fallback={<div className="min-h-0 grow" />}>
-          <CodeEditor
-            value={text}
-            onChange={change}
-            label={label}
-            isReadOnly={isReadOnly}
-            band={lines === undefined ? null : [lines[0] + 1, lines[1] + 1]}
-            onCursor={(line, column) => {
-              setCursor({ line, column });
-            }}
-          />
-        </Suspense>
+        <CodeEditor
+          value={text}
+          onChange={change}
+          label={label}
+          isReadOnly={isReadOnly}
+          band={lines === undefined ? null : [lines[0] + 1, lines[1] + 1]}
+          onCursor={(line, column) => {
+            setCursor({ line, column });
+          }}
+        />
 
         <div
           className={`flex shrink-0 items-center gap-2 border-t border-border bg-canvas px-4 py-2.5 text-ui-sm ${

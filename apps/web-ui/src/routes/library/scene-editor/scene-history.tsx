@@ -11,6 +11,7 @@ import { AppIcon, Button, Note, type RunStripRun, type StatusDotTone } from '@ne
 
 import { useSession } from '@/auth/session-store';
 import { defineMessage, text, translate, type Message } from '@/i18n/messages';
+import { isWaiting } from '@/lib/is-waiting';
 import { fetchSceneRuns, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { namesText } from '@/library/scene-apply-toast';
 import type { EditorRun, RunSource } from '@/routes/library/editor/history/run-source';
@@ -230,7 +231,8 @@ export function useSceneRunSource(sceneId: string | undefined): RunSource<SceneH
 
   return {
     runs,
-    isPending: query.isPending,
+    isPending: isWaiting(query),
+    error: query.data === undefined ? query.error : null,
     isFetching: query.isFetching,
     hasMore: query.hasNextPage,
     isLoadingMore: query.isFetchingNextPage,

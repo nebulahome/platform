@@ -9,7 +9,12 @@
  * webhook is listed as paused, and answers 404. A call opens into what it carried and what it
  * started. Its body was never kept.
  */
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -41,6 +46,7 @@ import {
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
+import { Loaded } from '@/components/loaded';
 import { dateTimeFormat } from '@/i18n/formatters';
 import { translate } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
@@ -171,7 +177,7 @@ function answerTone(status: number): string {
 /**
  * The settings both pages read: whether calls from outside are taken, and the limit a minute.
  *
- * @returns The two values, and whether they have been read.
+ * @returns The two values, and the read they come from: until it has answered they are defaults.
  */
 function useWebhookSettings() {
   const settings = useQuery({
@@ -190,7 +196,7 @@ function useWebhookSettings() {
   const rateSetting = stored.get('webhooks.rate_per_minute');
 
   return {
-    isRead: settings.isSuccess,
+    settings,
     allowInternet: stored.get('webhooks.allow_internet') !== false,
     rate: typeof rateSetting === 'number' ? rateSetting : 30,
   };
@@ -476,57 +482,61 @@ function LastCalls(props: { readonly hook: WebhookView }) {
         signal,
       ),
   });
-  const items = (calls.data?.items ?? []).slice(0, 3);
-
-  if (calls.isSuccess && items.length === 0) {
-    return (
-      <p className="py-2.5 text-ui-sm text-foreground-subtle">
-        {t('settings.webhooks.noCalls', 'No calls in this time.')}
-      </p>
-    );
-  }
 
   return (
-    <div>
-      {items.map((call) => {
-        const said = whatHappened(call, hook, rate);
+    <Loaded query={calls} size="line" className="py-2.5">
+      {({ items }) =>
+        items.length === 0 ? (
+          <p className="py-2.5 text-ui-sm text-foreground-subtle">
+            {t('settings.webhooks.noCalls', 'No calls in this time.')}
+          </p>
+        ) : (
+          <div>
+            {items.slice(0, 3).map((call) => {
+              const said = whatHappened(call, hook, rate);
 
-        return (
-          <div
-            key={call.id}
-            className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border py-2.5 text-ui-sm first:border-t-0"
-          >
-            <span className="min-w-17.5 shrink-0 font-mono whitespace-nowrap text-foreground-subtle">
-              {callTime(call.time)}
-            </span>
-            <span className="w-32.5 shrink-0 truncate font-mono text-foreground">
-              {call.remoteIp}
-            </span>
-            <span
-              translate="no"
-              className={cn(
-                'w-10 shrink-0 font-mono text-caption font-medium',
-                METHOD_TONES[call.method],
-              )}
-            >
-              {call.method}
-            </span>
-            <span
-              className={cn(
-                'flex w-12 shrink-0 items-center gap-1.5 font-mono',
-                answerTone(call.status),
-              )}
-            >
-              <span className="size-1.5 rounded-full bg-current" />
-              {call.status}
-            </span>
-            <span className="min-w-0 flex-[1_1_140px] truncate text-foreground-muted" title={said}>
-              {said}
-            </span>
+              return (
+                <div
+                  key={call.id}
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border py-2.5 text-ui-sm first:border-t-0"
+                >
+                  <span className="min-w-17.5 shrink-0 font-mono whitespace-nowrap text-foreground-subtle">
+                    {callTime(call.time)}
+                  </span>
+                  <span className="w-32.5 shrink-0 truncate font-mono text-foreground">
+                    {call.remoteIp}
+                  </span>
+                  <span
+                    translate="no"
+                    className={cn(
+                      'w-10 shrink-0 font-mono text-caption font-medium',
+                      METHOD_TONES[call.method],
+                    )}
+                  >
+                    {call.method}
+                  </span>
+                  <span
+                    className={cn(
+                      'flex w-12 shrink-0 items-center gap-1.5 font-mono',
+                      answerTone(call.status),
+                    )}
+                  >
+                    <span className="size-1.5 rounded-full bg-current" />
+                    {call.status}
+                  </span>
+                  <span
+                    className="min-w-0 flex-[1_1_140px] truncate text-foreground-muted"
+                    title={said}
+                  >
+                    {said}
+                  </span>
+                </div>
+              );
+            })}
           </div>
-        );
-      })}
-    </div>
+        )
+      }
+    </Loaded>
   );
 }
 
@@ -541,9 +551,8 @@ export function WebhooksSettings() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const { isRead, allowInternet, rate } = useWebhookSettings();
+  const { settings, allowInternet, rate } = useWebhookSettings();
   const webhooks = useWebhooks();
-  const hooks = webhooks.data ?? [];
   const openId = params.get('open');
   const base = `${globalThis.location.origin}/api/hooks/`;
 
@@ -571,136 +580,150 @@ export function WebhooksSettings() {
 
   return (
     <SettingsPage path="/settings/network/webhooks">
-      <SettingsSection label={t('settings.webhooks.endpoint', 'Endpoint')}>
-        <SettingsRow
-          searchId="webhooks.base"
-          title={t('settings.webhooks.baseAddress', 'Base address')}
-          note={t('settings.webhooks.baseAddressNote', 'Every webhook is a path under it.')}
-          control={
-            <>
-              <span translate="no" className="font-mono text-ui-sm text-foreground">
-                {base}
-              </span>
-              <IconButton
-                variant="raised"
-                label={t('settings.webhooks.copyAddress', 'Copy the address')}
+      <Loaded query={settings} size="page">
+        {() => (
+          <>
+            <SettingsSection label={t('settings.webhooks.endpoint', 'Endpoint')}>
+              <SettingsRow
+                searchId="webhooks.base"
+                title={t('settings.webhooks.baseAddress', 'Base address')}
+                note={t('settings.webhooks.baseAddressNote', 'Every webhook is a path under it.')}
+                control={
+                  <>
+                    <span translate="no" className="font-mono text-ui-sm text-foreground">
+                      {base}
+                    </span>
+                    <IconButton
+                      variant="raised"
+                      label={t('settings.webhooks.copyAddress', 'Copy the address')}
+                      onClick={() => {
+                        copyAddress(base, t('settings.webhooks.copied', 'Address copied'));
+                      }}
+                    >
+                      <AppIcon id="copy" size={15} />
+                    </IconButton>
+                  </>
+                }
+              />
+              <SettingsRow
+                searchId="webhooks.allow_internet"
+                title={t('settings.webhooks.fromTheInternet', 'From the internet')}
+                note={t(
+                  'settings.webhooks.fromTheInternetNote',
+                  'Through remote access. Off: webhooks marked Internet answer 404 from outside.',
+                )}
+                control={
+                  <Switch
+                    label={t('settings.webhooks.fromTheInternet', 'From the internet')}
+                    disabled={!canWrite}
+                    isOn={allowInternet}
+                    onChange={(isOn) => {
+                      save('webhooks.allow_internet', isOn);
+                    }}
+                  />
+                }
+              />
+              <SettingsRow
+                searchId="webhooks.rate_per_minute"
+                title={t('settings.webhooks.limit', 'Limit')}
+                note={t('settings.webhooks.limitNote', 'Calls above it get 429 and start nothing.')}
+                control={
+                  <SelectField
+                    label={t('settings.webhooks.limit', 'Limit')}
+                    isLabelHidden
+                    disabled={!canWrite}
+                    value={String(rate)}
+                    options={[...new Set([...RATE_CHOICES, rate])]
+                      .toSorted((left, right) => left - right)
+                      .map((count) => ({
+                        value: String(count),
+                        label: t('settings.webhooks.perMinute', '{{rate}} a minute per webhook', {
+                          rate: count,
+                        }),
+                      }))}
+                    onChange={(value) => {
+                      save('webhooks.rate_per_minute', Number(value));
+                    }}
+                    className="w-56"
+                  />
+                }
+              />
+            </SettingsSection>
+
+            <SettingsSection
+              label={t('settings.webhooks.title', 'Webhooks')}
+              className="overflow-hidden"
+              isBare={webhooks.isLoadingError}
+            >
+              <Loaded query={webhooks}>
+                {(hooks) =>
+                  hooks.length === 0 ? (
+                    <p className="py-4 text-ui text-foreground-muted">
+                      {t(
+                        'settings.webhooks.none',
+                        'No automation starts from a webhook yet. Add a Webhook trigger to one.',
+                      )}
+                    </p>
+                  ) : (
+                    hooks.map((hook) => {
+                      const id = `${hook.automationId}-${hook.hookId}`;
+
+                      return (
+                        <WebhookRow
+                          key={id}
+                          hook={hook}
+                          isOpen={openId === id}
+                          onToggle={() => {
+                            setParams(openId === id ? {} : { open: id }, { replace: true });
+                          }}
+                        />
+                      );
+                    })
+                  )
+                }
+              </Loaded>
+            </SettingsSection>
+
+            <SettingsSection
+              label={t('settings.webhooks.activity', 'Activity')}
+              className="overflow-hidden"
+            >
+              <button
+                type="button"
                 onClick={() => {
-                  copyAddress(base, t('settings.webhooks.copied', 'Address copied'));
+                  void navigate(CALLS_PATH);
                 }}
+                className="group -mx-4 flex w-[calc(100%+2rem)] items-center gap-3 rounded-card px-4 py-3.5 text-left transition-colors hover:bg-surface-raised/40"
               >
-                <AppIcon id="copy" size={15} />
-              </IconButton>
-            </>
-          }
-        />
-        <SettingsRow
-          searchId="webhooks.allow_internet"
-          title={t('settings.webhooks.fromTheInternet', 'From the internet')}
-          note={t(
-            'settings.webhooks.fromTheInternetNote',
-            'Through remote access. Off: webhooks marked Internet answer 404 from outside.',
-          )}
-          control={
-            <Switch
-              label={t('settings.webhooks.fromTheInternet', 'From the internet')}
-              disabled={!canWrite || !isRead}
-              isOn={allowInternet}
-              onChange={(isOn) => {
-                save('webhooks.allow_internet', isOn);
-              }}
-            />
-          }
-        />
-        <SettingsRow
-          searchId="webhooks.rate_per_minute"
-          title={t('settings.webhooks.limit', 'Limit')}
-          note={t('settings.webhooks.limitNote', 'Calls above it get 429 and start nothing.')}
-          control={
-            <SelectField
-              label={t('settings.webhooks.limit', 'Limit')}
-              isLabelHidden
-              disabled={!canWrite || !isRead}
-              value={String(rate)}
-              options={[...new Set([...RATE_CHOICES, rate])]
-                .toSorted((left, right) => left - right)
-                .map((count) => ({
-                  value: String(count),
-                  label: t('settings.webhooks.perMinute', '{{rate}} a minute per webhook', {
-                    rate: count,
-                  }),
-                }))}
-              onChange={(value) => {
-                save('webhooks.rate_per_minute', Number(value));
-              }}
-              className="w-56"
-            />
-          }
-        />
-      </SettingsSection>
-
-      <SettingsSection label={t('settings.webhooks.title', 'Webhooks')} className="overflow-hidden">
-        {webhooks.isError ? (
-          <p role="alert" className="py-4 text-ui text-danger">
-            {toMessage(webhooks.error)}
-          </p>
-        ) : null}
-
-        {webhooks.isSuccess && hooks.length === 0 ? (
-          <p className="py-4 text-ui text-foreground-muted">
-            {t(
-              'settings.webhooks.none',
-              'No automation starts from a webhook yet. Add a Webhook trigger to one.',
-            )}
-          </p>
-        ) : null}
-
-        {hooks.map((hook) => {
-          const id = `${hook.automationId}-${hook.hookId}`;
-
-          return (
-            <WebhookRow
-              key={id}
-              hook={hook}
-              isOpen={openId === id}
-              onToggle={() => {
-                setParams(openId === id ? {} : { open: id }, { replace: true });
-              }}
-            />
-          );
-        })}
-      </SettingsSection>
-
-      <SettingsSection
-        label={t('settings.webhooks.activity', 'Activity')}
-        className="overflow-hidden"
-      >
-        <button
-          type="button"
-          onClick={() => {
-            void navigate(CALLS_PATH);
-          }}
-          className="group -mx-4 flex w-[calc(100%+2rem)] items-center gap-3 rounded-card px-4 py-3.5 text-left transition-colors hover:bg-surface-raised/40"
-        >
-          <RowIcon>
-            <AppIcon id="list" size={16} />
-          </RowIcon>
-          <span className="flex min-w-0 grow flex-col gap-0.5">
-            <span className="text-title text-foreground">
-              {t('settings.webhooks.recentCalls', 'Recent calls')}
-            </span>
-            <span className="text-ui-sm text-foreground-subtle">
-              {t('settings.webhooks.recentCallsNote', '{{count}} in the last 24 h · kept 30 days', {
-                count: hooks.reduce((total, hook) => total + hook.calls24h, 0),
-              })}
-            </span>
-          </span>
-          <AppIcon
-            id="chevron-right"
-            size={15}
-            className="text-foreground-subtle transition-transform duration-150 group-hover:translate-x-0.5"
-          />
-        </button>
-      </SettingsSection>
+                <RowIcon>
+                  <AppIcon id="list" size={16} />
+                </RowIcon>
+                <span className="flex min-w-0 grow flex-col gap-0.5">
+                  <span className="text-title text-foreground">
+                    {t('settings.webhooks.recentCalls', 'Recent calls')}
+                  </span>
+                  <span className="text-ui-sm text-foreground-subtle">
+                    {webhooks.data === undefined
+                      ? t('settings.webhooks.recentCallsPage', 'Every webhook call, kept 30 days.')
+                      : t(
+                          'settings.webhooks.recentCallsNote',
+                          '{{count}} in the last 24 h · kept 30 days',
+                          {
+                            count: webhooks.data.reduce((total, hook) => total + hook.calls24h, 0),
+                          },
+                        )}
+                  </span>
+                </span>
+                <AppIcon
+                  id="chevron-right"
+                  size={15}
+                  className="text-foreground-subtle transition-transform duration-150 group-hover:translate-x-0.5"
+                />
+              </button>
+            </SettingsSection>
+          </>
+        )}
+      </Loaded>
     </SettingsPage>
   );
 }
@@ -718,7 +741,7 @@ export function WebhookCalls() {
     automationId: params.get('automation') ?? '',
   });
   const [openCall, setOpenCall] = useState<string | null>(null);
-  const { rate } = useWebhookSettings();
+  const { settings, rate } = useWebhookSettings();
   const webhooks = useWebhooks();
   const calls = useInfiniteQuery({
     queryKey: [...LIBRARY_QUERY_KEYS.webhookCalls, filter],
@@ -741,6 +764,7 @@ export function WebhookCalls() {
      * @returns Its cursor, or undefined on the last page.
      */
     getNextPageParam: (last) => last.nextCursor,
+    placeholderData: keepPreviousData,
   });
 
   const hooks = webhooks.data ?? [];
@@ -834,162 +858,182 @@ export function WebhookCalls() {
           </FilterSheet>
         </div>
 
-        <SettingsCard className="px-0">
-          <div className={cn(CALL_COLUMNS, 'border-b border-border py-2.5')}>
-            <GroupLabel>{t('settings.webhooks.time', 'Time')}</GroupLabel>
-            <GroupLabel>{t('settings.webhooks.webhook', 'Webhook')}</GroupLabel>
-            <GroupLabel>{t('settings.webhooks.from', 'From')}</GroupLabel>
-            <GroupLabel>{t('settings.webhooks.where', 'Where')}</GroupLabel>
-            <GroupLabel>{t('settings.webhooks.method', 'Method')}</GroupLabel>
-            <GroupLabel>{t('settings.webhooks.answer', 'Answer')}</GroupLabel>
-            <GroupLabel>{t('settings.webhooks.whatHappened', 'What happened')}</GroupLabel>
-            <span />
-          </div>
+        <Loaded query={settings} size="page">
+          {() => (
+            <Loaded query={calls} size="page">
+              {({ pages }) => (
+                <SettingsCard className="px-0">
+                  <div className={cn(CALL_COLUMNS, 'border-b border-border py-2.5')}>
+                    <GroupLabel>{t('settings.webhooks.time', 'Time')}</GroupLabel>
+                    <GroupLabel>{t('settings.webhooks.webhook', 'Webhook')}</GroupLabel>
+                    <GroupLabel>{t('settings.webhooks.from', 'From')}</GroupLabel>
+                    <GroupLabel>{t('settings.webhooks.where', 'Where')}</GroupLabel>
+                    <GroupLabel>{t('settings.webhooks.method', 'Method')}</GroupLabel>
+                    <GroupLabel>{t('settings.webhooks.answer', 'Answer')}</GroupLabel>
+                    <GroupLabel>{t('settings.webhooks.whatHappened', 'What happened')}</GroupLabel>
+                    <span />
+                  </div>
 
-          {calls.isError ? (
-            <p role="alert" className="px-4 py-4 text-ui text-danger">
-              {toMessage(calls.error)}
-            </p>
-          ) : null}
+                  {calls.isError ? (
+                    <p role="alert" className="px-4 py-4 text-ui text-danger">
+                      {toMessage(calls.error)}
+                    </p>
+                  ) : null}
 
-          {calls.isSuccess && calls.data.pages[0]?.items.length === 0 ? (
-            <p className="px-4 py-4 text-ui text-foreground-subtle">
-              {t('settings.webhooks.noCalls', 'No calls in this time.')}
-            </p>
-          ) : null}
+                  {pages[0]?.items.length === 0 ? (
+                    <p className="px-4 py-4 text-ui text-foreground-subtle">
+                      {t('settings.webhooks.noCalls', 'No calls in this time.')}
+                    </p>
+                  ) : null}
 
-          {(calls.data?.pages ?? [])
-            .flatMap((page) => page.items)
-            .map((call) => {
-              const hook = hookOf.get(call.hookId);
-              const said = whatHappened(call, hook, rate);
-              const isOpen = openCall === call.id;
+                  {pages
+                    .flatMap((page) => page.items)
+                    .map((call) => {
+                      const hook = hookOf.get(call.hookId);
+                      const said = whatHappened(call, hook, rate);
+                      const isOpen = openCall === call.id;
 
-              return (
-                <div key={call.id} className="border-b border-border last:border-b-0">
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    className={cn(CALL_COLUMNS, 'w-full py-2.5 text-left hover:bg-surface-high')}
-                    onClick={() => {
-                      setOpenCall(isOpen ? null : call.id);
-                    }}
-                  >
-                    <span className="font-mono text-caption text-foreground-subtle">
-                      {callTime(call.time)}
-                    </span>
-                    <span className="truncate text-ui text-foreground">
-                      {call.automationId === null
-                        ? `…/${call.hookId.slice(0, 8)}`
-                        : (automationNames.get(call.automationId) ??
-                          `…/${call.hookId.slice(0, 8)}`)}
-                    </span>
-                    <span className="truncate font-mono text-caption text-foreground">
-                      {call.remoteIp}
-                    </span>
-                    <span className="flex items-center gap-1.5 text-caption text-foreground-muted">
-                      <AppIcon id={call.isLocal ? 'network' : 'globe'} size={12} />
-                      {call.isLocal
-                        ? t('settings.webhooks.local', 'Local')
-                        : t('settings.webhooks.internet', 'Internet')}
-                    </span>
-                    <span
-                      translate="no"
-                      className={cn(
-                        'font-mono text-caption font-medium',
-                        METHOD_TONES[call.method],
-                      )}
-                    >
-                      {call.method}
-                    </span>
-                    <span
-                      className={cn(
-                        'flex items-center gap-1.5 font-mono text-caption',
-                        answerTone(call.status),
-                      )}
-                    >
-                      <span className="size-1.5 rounded-full bg-current" />
-                      {call.status}
-                    </span>
-                    <span className="truncate text-caption text-foreground-muted" title={said}>
-                      {said}
-                    </span>
-                    <AppIcon
-                      id={isOpen ? 'chevron-down' : 'chevron-right'}
-                      size={13}
-                      className="text-foreground-subtle"
-                    />
-                  </button>
+                      return (
+                        <div key={call.id} className="border-b border-border last:border-b-0">
+                          <button
+                            type="button"
+                            aria-expanded={isOpen}
+                            className={cn(
+                              CALL_COLUMNS,
+                              'w-full py-2.5 text-left hover:bg-surface-high',
+                            )}
+                            onClick={() => {
+                              setOpenCall(isOpen ? null : call.id);
+                            }}
+                          >
+                            <span className="font-mono text-caption text-foreground-subtle">
+                              {callTime(call.time)}
+                            </span>
+                            <span className="truncate text-ui text-foreground">
+                              {call.automationId === null
+                                ? `…/${call.hookId.slice(0, 8)}`
+                                : (automationNames.get(call.automationId) ??
+                                  `…/${call.hookId.slice(0, 8)}`)}
+                            </span>
+                            <span className="truncate font-mono text-caption text-foreground">
+                              {call.remoteIp}
+                            </span>
+                            <span className="flex items-center gap-1.5 text-caption text-foreground-muted">
+                              <AppIcon id={call.isLocal ? 'network' : 'globe'} size={12} />
+                              {call.isLocal
+                                ? t('settings.webhooks.local', 'Local')
+                                : t('settings.webhooks.internet', 'Internet')}
+                            </span>
+                            <span
+                              translate="no"
+                              className={cn(
+                                'font-mono text-caption font-medium',
+                                METHOD_TONES[call.method],
+                              )}
+                            >
+                              {call.method}
+                            </span>
+                            <span
+                              className={cn(
+                                'flex items-center gap-1.5 font-mono text-caption',
+                                answerTone(call.status),
+                              )}
+                            >
+                              <span className="size-1.5 rounded-full bg-current" />
+                              {call.status}
+                            </span>
+                            <span
+                              className="truncate text-caption text-foreground-muted"
+                              title={said}
+                            >
+                              {said}
+                            </span>
+                            <AppIcon
+                              id={isOpen ? 'chevron-down' : 'chevron-right'}
+                              size={13}
+                              className="text-foreground-subtle"
+                            />
+                          </button>
 
-                  {isOpen ? (
-                    <div className="mx-4 mb-3 grid gap-4 rounded-card border border-border px-4 py-3 md:grid-cols-2">
-                      <dl className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-4 gap-y-2 text-caption">
-                        <dt className="text-foreground-subtle">
-                          {t('settings.webhooks.received', 'Received')}
-                        </dt>
-                        <dd className="font-mono text-foreground">{absoluteTime(call.time)}</dd>
-                        <dt className="text-foreground-subtle">
-                          {t('settings.webhooks.from', 'From')}
-                        </dt>
-                        <dd className="font-mono text-foreground">{call.remoteIp}</dd>
-                        <dt className="text-foreground-subtle">
-                          {t('settings.webhooks.request', 'Request')}
-                        </dt>
-                        <dd translate="no" className="font-mono break-all text-foreground">
-                          {`${call.method} ${call.path}`}
-                        </dd>
-                        <dt className="text-foreground-subtle">
-                          {t('settings.webhooks.userAgent', 'User agent')}
-                        </dt>
-                        <dd translate="no" className="font-mono break-all text-foreground">
-                          {call.userAgent ?? '-'}
-                        </dd>
-                        <dt className="text-foreground-subtle">
-                          {t('settings.webhooks.answer', 'Answer')}
-                        </dt>
-                        <dd className="font-mono text-foreground">
-                          {t('settings.webhooks.answerLine', '{{status}} in {{ms}} ms · {{said}}', {
-                            status: call.status,
-                            ms: call.durationMs,
-                            said,
-                          })}
-                        </dd>
-                      </dl>
-                      <div className="flex min-w-0 flex-col gap-2">
-                        <span className="text-caption font-medium text-foreground-muted">
-                          {t('settings.webhooks.headers', 'Headers')}
-                        </span>
-                        <pre
-                          translate="no"
-                          className="overflow-x-auto rounded-field border border-border bg-surface-raised px-3 py-2 font-mono text-caption whitespace-pre-wrap text-foreground"
-                        >
-                          {Object.entries(call.headers)
-                            .map(([name, value]) => `${name}: ${value}`)
-                            .join('\n')}
-                        </pre>
-                      </div>
+                          {isOpen ? (
+                            <div className="mx-4 mb-3 grid gap-4 rounded-card border border-border px-4 py-3 md:grid-cols-2">
+                              <dl className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-4 gap-y-2 text-caption">
+                                <dt className="text-foreground-subtle">
+                                  {t('settings.webhooks.received', 'Received')}
+                                </dt>
+                                <dd className="font-mono text-foreground">
+                                  {absoluteTime(call.time)}
+                                </dd>
+                                <dt className="text-foreground-subtle">
+                                  {t('settings.webhooks.from', 'From')}
+                                </dt>
+                                <dd className="font-mono text-foreground">{call.remoteIp}</dd>
+                                <dt className="text-foreground-subtle">
+                                  {t('settings.webhooks.request', 'Request')}
+                                </dt>
+                                <dd translate="no" className="font-mono break-all text-foreground">
+                                  {`${call.method} ${call.path}`}
+                                </dd>
+                                <dt className="text-foreground-subtle">
+                                  {t('settings.webhooks.userAgent', 'User agent')}
+                                </dt>
+                                <dd translate="no" className="font-mono break-all text-foreground">
+                                  {call.userAgent ?? '-'}
+                                </dd>
+                                <dt className="text-foreground-subtle">
+                                  {t('settings.webhooks.answer', 'Answer')}
+                                </dt>
+                                <dd className="font-mono text-foreground">
+                                  {t(
+                                    'settings.webhooks.answerLine',
+                                    '{{status}} in {{ms}} ms · {{said}}',
+                                    {
+                                      status: call.status,
+                                      ms: call.durationMs,
+                                      said,
+                                    },
+                                  )}
+                                </dd>
+                              </dl>
+                              <div className="flex min-w-0 flex-col gap-2">
+                                <span className="text-caption font-medium text-foreground-muted">
+                                  {t('settings.webhooks.headers', 'Headers')}
+                                </span>
+                                <pre
+                                  translate="no"
+                                  className="overflow-x-auto rounded-field border border-border bg-surface-raised px-3 py-2 font-mono text-caption whitespace-pre-wrap text-foreground"
+                                >
+                                  {Object.entries(call.headers)
+                                    .map(([name, value]) => `${name}: ${value}`)
+                                    .join('\n')}
+                                </pre>
+                              </div>
+                            </div>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+
+                  {calls.hasNextPage ? (
+                    <div className="px-4 py-3">
+                      <button
+                        type="button"
+                        disabled={calls.isFetchingNextPage}
+                        className="flex items-center gap-1 text-ui text-primary hover:text-primary-hover"
+                        onClick={() => {
+                          void calls.fetchNextPage();
+                        }}
+                      >
+                        {t('settings.webhooks.allCalls', 'All calls')}
+                        <AppIcon id="chevron-right" size={13} />
+                      </button>
                     </div>
                   ) : null}
-                </div>
-              );
-            })}
-
-          {calls.hasNextPage ? (
-            <div className="px-4 py-3">
-              <button
-                type="button"
-                disabled={calls.isFetchingNextPage}
-                className="flex items-center gap-1 text-ui text-primary hover:text-primary-hover"
-                onClick={() => {
-                  void calls.fetchNextPage();
-                }}
-              >
-                {t('settings.webhooks.allCalls', 'All calls')}
-                <AppIcon id="chevron-right" size={13} />
-              </button>
-            </div>
-          ) : null}
-        </SettingsCard>
+                </SettingsCard>
+              )}
+            </Loaded>
+          )}
+        </Loaded>
       </div>
     </SettingsPage>
   );

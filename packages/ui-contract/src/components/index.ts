@@ -23,6 +23,7 @@ import type {
   IconButtonProps,
   IconFieldProps,
   IconProps,
+  LoadingProps,
   ModalProps,
   NameIconFieldProps,
   PanelNoteProps,
@@ -165,6 +166,16 @@ export function StatusDot(props: StatusDotProps): ReactElement {
  */
 export function ProgressBar(props: ProgressBarProps): ReactElement {
   return createElement(lent('ProgressBar'), props);
+}
+
+/**
+ * Content being read, for the first time: while a hook says `isLoading` and there is nothing to draw.
+ *
+ * @param props - Whose place it takes, and what is read when that is worth saying.
+ * @returns The mark.
+ */
+export function Loading(props: LoadingProps): ReactElement {
+  return createElement(lent('Loading', '2.3'), props);
 }
 
 /**

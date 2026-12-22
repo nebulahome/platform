@@ -5,7 +5,7 @@
  * top; typing takes the band away.
  *
  * Set up as the alias page's editor is. Loaded only when the Code view opens; the default export
- * is what `React.lazy` loads.
+ * is what `loadable` reads.
  */
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { json } from '@codemirror/lang-json';

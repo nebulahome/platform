@@ -38,6 +38,7 @@ import { useSession } from '@/auth/session-store';
 import { defineMessage, text, type Message } from '@/i18n/messages';
 import { NO_AREA } from '@/lib/area-tree';
 import { DOCS_LINKS } from '@/lib/docs-links';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { useListState } from '@/lib/use-list-state';
 import { usePaging } from '@/lib/use-paging';
@@ -544,7 +545,8 @@ export function AliasesPage(props: { readonly isCreating?: boolean }) {
               />
             </span>
           }
-          isPending={aliases.isPending}
+          // A row says what its alias is now: without the entities it would say it has no value.
+          isPending={aliases.isPending || isWaiting(entities)}
           error={aliases.error}
           isEmpty={items.length === 0}
           empty={

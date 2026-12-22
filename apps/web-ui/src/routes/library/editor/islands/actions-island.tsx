@@ -25,6 +25,7 @@ import {
   OverflowMenu,
   Segmented,
   SHEET_HEIGHT,
+  Spinner,
   useIsPhone,
   type MenuItem,
   type UiIconId,
@@ -428,7 +429,7 @@ export function ActionsIsland(props: ActionsIslandProps) {
               onClick={primary.onPress}
             >
               {isRunning ? (
-                <AppIcon id="loader-circle" size={14} className="animate-spin text-cyan" />
+                <Spinner size={14} className="text-cyan" />
               ) : (
                 <AppIcon id="play" size={14} />
               )}

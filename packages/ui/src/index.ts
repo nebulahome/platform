@@ -215,6 +215,7 @@ export { IconWell, type IconWellProps } from './components/icon-well.js';
 export { ModalMark, type ModalMarkProps, type ModalMarkTone } from './components/modal-mark.js';
 export type { HintSide } from './lib/hint-side.js';
 export { IconButton, iconButtonFace, type IconButtonProps } from './components/icon-button.js';
+export { Loading, LOADING_DELAY_MS, type LoadingProps } from './components/loading.js';
 export { Logo, type LogoProps } from './components/logo.js';
 export { ConfirmDialog, type ConfirmDialogProps } from './components/confirm-dialog.js';
 export {
@@ -309,6 +310,7 @@ export {
 } from './components/segmented.js';
 export { SetupSteps, type SetupStep, type SetupStepsProps } from './components/setup-steps.js';
 export { Slider, sliderPercent, type SliderProps } from './components/slider.js';
+export { Spinner, type SpinnerProps } from './components/spinner.js';
 export { StatusDot, type StatusDotProps, type StatusDotTone } from './components/status-dot.js';
 export { readTypedNumber, Stepper, stepValue, type StepperProps } from './components/stepper.js';
 export { Switch, type SwitchProps } from './components/switch.js';

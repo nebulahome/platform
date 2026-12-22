@@ -13,15 +13,7 @@
  * from.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Suspense,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation, useNavigate, useOutlet } from 'react-router';
 
@@ -667,6 +659,7 @@ export function AutomationsPage() {
                         <Button
                           size="compact"
                           className="shrink-0"
+                          data-opens="/automations/new"
                           onClick={(event) => {
                             openNew(rectOf(event.currentTarget));
                           }}
@@ -737,6 +730,7 @@ export function AutomationsPage() {
                       canWrite ? (
                         <>
                           <Button
+                            data-opens="/automations/new"
                             onClick={(event) => {
                               openNew(rectOf(event.currentTarget));
                             }}
@@ -760,7 +754,12 @@ export function AutomationsPage() {
                       </GroupLabel>
                       <div className={TILE_GRID}>
                         {STARTERS.map((starter) => (
-                          <div key={starter.key} data-starter={starter.key} className="flex">
+                          <div
+                            key={starter.key}
+                            data-starter={starter.key}
+                            data-opens="/automations/new"
+                            className="flex"
+                          >
                             <BrowseTile
                               title={text(starter.name)}
                               note={text(starter.description)}
@@ -880,9 +879,7 @@ export function AutomationsPage() {
           )}
         </LibraryImportFlow>
       </div>
-      <Suspense fallback={null}>
-        <Outlet context={morph} />
-      </Suspense>
+      <Outlet context={morph} />
     </>
   );
 }

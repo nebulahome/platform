@@ -71,8 +71,12 @@ const SNAPSHOT: SystemMonitorSnapshot = {
   },
 };
 
-/** Renders the page around a fresh cache. */
-function renderPage(): void {
+/**
+ * Renders the page around a fresh cache.
+ *
+ * @returns The cache.
+ */
+function renderPage(): QueryClient {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
   render(
@@ -82,6 +86,8 @@ function renderPage(): void {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+
+  return client;
 }
 
 describe('the system monitor page', () => {
@@ -125,6 +131,18 @@ describe('the system monitor page', () => {
     renderPage();
 
     expect(await screen.findByText(/The network cannot be read on this machine/)).toBeTruthy();
+  });
+
+  it('keeps the last reading, marked as old, when a later one fails', async () => {
+    vi.mocked(fetchSystemMonitor).mockResolvedValueOnce(SNAPSHOT);
+    vi.mocked(fetchSystemMonitor).mockRejectedValue(new Error('gone'));
+
+    const client = renderPage();
+
+    expect(await screen.findByText('nebula-box')).toBeTruthy();
+    await client.refetchQueries();
+    expect(await screen.findByText('Not answering')).toBeTruthy();
+    expect(screen.getByText('nebula-box')).toBeTruthy();
   });
 
   it('says why when core cannot be reached', async () => {

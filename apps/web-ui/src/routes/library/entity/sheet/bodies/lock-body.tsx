@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { CapabilityState } from '@nebulahome/contracts';
-import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, cn, Spinner, type UiIconId } from '@nebulahome/ui';
 
 import { clockText } from '@/lib/format-time';
 import { paramsOf } from '@/library/entity-control';
@@ -43,7 +43,7 @@ const LOOKS = {
     ring: `text-danger ${RING}`,
   },
   moving: {
-    icon: 'loader-circle',
+    icon: 'lock-keyhole',
     tone: 'lamp',
     hold: 'bg-lamp/25',
     ring: `border-dashed text-lamp ${RING}`,
@@ -255,10 +255,8 @@ export function LockBody(props: SheetBodyProps) {
             />
           ) : null}
           {/* The bolt pops as the lock changes state. */}
-          <span key={look.icon} className="entity-pop flex">
-            <span className={cn('flex', standing === 'moving' && 'entity-spin')}>
-              <AppIcon id={look.icon} size={44} />
-            </span>
+          <span key={standing} className="entity-pop flex">
+            {standing === 'moving' ? <Spinner size={44} /> : <AppIcon id={look.icon} size={44} />}
           </span>
         </span>
         <div className="flex flex-col items-center gap-1.5 text-center">

@@ -7,7 +7,7 @@
  * row, bulk approval/decline strictly excluding conflicts, and the `ApprovalReviewModal` with
  * `1 / N` cycling.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -24,6 +24,7 @@ import {
   cn,
   FormMessage,
   IconWell,
+  Loading,
   Note,
   Pill,
   SearchField,
@@ -115,6 +116,8 @@ export function ApprovalsQueuePage() {
         signal,
       ),
     ),
+    // The search field is under what was read: it stays while the next answer is on its way.
+    placeholderData: keepPreviousData,
   });
 
   const providerLabel = providerLabelOf(
@@ -247,7 +250,7 @@ export function ApprovalsQueuePage() {
         ),
       }}
       badge={
-        counts.total > 0 ? (
+        approvalsQuery.data === undefined ? undefined : counts.total > 0 ? (
           <Badge tone={counts.conflicts > 0 ? 'warning' : 'accent'}>
             {t('people.approvals.waitingBadge', '{{count}} waiting', { count: counts.total })}
           </Badge>
@@ -257,9 +260,7 @@ export function ApprovalsQueuePage() {
       }
     >
       {approvalsQuery.isPending ? (
-        <p className="py-8 text-center text-ui-sm text-foreground-subtle">
-          {t('people.loading', 'Loading…')}
-        </p>
+        <Loading size="page" />
       ) : approvalsQuery.isError ? (
         <Note tone="danger">{toMessage(approvalsQuery.error)}</Note>
       ) : counts.total === 0 && !hasFilters ? (
@@ -601,7 +602,7 @@ export function ApprovalsQueuePage() {
                   <Button
                     variant="ghost"
                     size="compact"
-                    disabled={nextCursor === undefined}
+                    disabled={nextCursor === undefined || approvalsQuery.isPlaceholderData}
                     onClick={() => {
                       if (nextCursor === undefined) {
                         return;

@@ -49,8 +49,10 @@ import {
 import { listed } from '@/extensions/package-health';
 import { packageAppPath } from '@/extensions/package-paths';
 import { usePackageUpdate } from '@/extensions/use-package-update';
+import { useInstalledPackages } from '@/extensions/use-packages';
 import { text } from '@/i18n/messages';
 import { toMessage, whyFailed } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { useTab } from '@/lib/use-tab';
 import { fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
@@ -139,7 +141,7 @@ function RemoveDialog(props: RemoveDialogProps) {
           <Button
             variant="danger"
             isBusy={remove.isPending}
-            disabled={isBlocked || devices.isLoading || preview.isLoading}
+            disabled={isBlocked || isWaiting(devices, preview)}
             onClick={() => {
               remove.mutate();
             }}
@@ -171,7 +173,12 @@ function RemoveDialog(props: RemoveDialogProps) {
                 'Its data and its containers’ data are kept: installing it again picks up where it left off.',
               )}
         </p>
-        <RemovalBody removal={removal} asked={deviceIds} />
+        <RemovalBody
+          removal={removal}
+          // Which devices are its own is read first: without them nothing is asked.
+          preview={devices.data === undefined ? devices : preview}
+          asked={deviceIds}
+        />
         {remove.error === null ? null : <FormMessage>{toMessage(remove.error)}</FormMessage>}
       </div>
     </Modal>
@@ -208,6 +215,7 @@ export function PackagePage() {
      */
     queryFn: async ({ signal }) => fetchPackage(packageId, signal),
   });
+  const { packages } = useInstalledPackages();
   const available = useQuery({
     queryKey: PACKAGE_QUERY_KEYS.available,
     staleTime: 5 * 60_000,
@@ -315,6 +323,8 @@ export function PackagePage() {
   };
 
   const found = detail.data;
+  // What it is, from the list the rail has read, while the rest of it is.
+  const known = found ?? packages.find((each) => each.id === packageId);
   const offered = available.data?.items.find((each) => each.id === packageId);
   const newer = offered?.hasUpdate === true ? offered.latest?.version : undefined;
   // Another build of the version installed, in the platform's local folder.
@@ -424,8 +434,8 @@ export function PackagePage() {
         hero={
           <DetailHero
             back={<BackLink to="/packages">{t('packages.package.packages', 'Packages')}</BackLink>}
-            mark={found === undefined ? undefined : <PackageLogo found={found} size={56} />}
-            title={found?.name ?? packageId}
+            mark={known === undefined ? undefined : <PackageLogo found={known} size={56} />}
+            title={known?.name ?? packageId}
             description={found?.description}
             facts={
               found === undefined || state === null ? undefined : (
@@ -511,7 +521,7 @@ export function PackagePage() {
                   found={found}
                   newer={newer}
                   hasNewBuild={hasNewBuild}
-                  isOffered={offered !== undefined}
+                  isOffered={available.data === undefined ? null : offered !== undefined}
                   isUpdating={update.isPending}
                   {...(canInstall
                     ? {

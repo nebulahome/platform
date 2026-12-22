@@ -26,7 +26,9 @@ import {
 import { AppIcon, Button, DetailHero, Note, Segmented, toast } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
+import { useWasRead } from '@/lib/use-was-read';
 import { saveJsonFile } from '@/library/library-file';
 import {
   fetchModbusDevices,
@@ -36,7 +38,7 @@ import {
   saveModbusTemplate,
   testModbusTemplate,
 } from '@/library/modbus-api';
-import { DetailFrame } from '@/routes/library/detail-page';
+import { BackLink, DetailFrame } from '@/routes/library/detail-page';
 
 import { AddEntityDialog } from './add-entity-dialog';
 import { EntityBlock, type LiveValue } from './entity-block';
@@ -115,6 +117,7 @@ export function ModbusTemplatePage() {
     queryKey: MODBUS_QUERY_KEYS.found,
     queryFn: signalled(fetchModbusFound),
   });
+  const wasRead = useWasRead(templates, !isNew);
   const record = isNew ? undefined : templates.data?.find((each) => each.id === templateId);
   const choices = testChoicesOf(
     isNew ? undefined : templateId,
@@ -123,7 +126,7 @@ export function ModbusTemplatePage() {
     t('brokers.modbus.unknown', 'Unknown device'),
   );
 
-  if (!isNew && templates.isSuccess && record === undefined) {
+  if (!isNew && wasRead && record === undefined) {
     return (
       <DetailFrame isPending={false} error={null} hero={null}>
         <Note tone="danger">
@@ -136,9 +139,22 @@ export function ModbusTemplatePage() {
     );
   }
 
-  if (!isNew && record === undefined) {
+  if (!isNew && (record === undefined || !wasRead)) {
     return (
-      <DetailFrame isPending error={templates.error} hero={null}>
+      <DetailFrame
+        isPending={templates.fetchStatus !== 'idle'}
+        error={templates.fetchStatus === 'idle' ? templates.error : null}
+        hero={
+          <DetailHero
+            back={
+              <BackLink to="/brokers/modbus?tab=templates">
+                {t('brokers.modbus.templates', 'Templates')}
+              </BackLink>
+            }
+            title={t('brokers.modbus.template', 'Template')}
+          />
+        }
+      >
         {null}
       </DetailFrame>
     );
@@ -150,6 +166,7 @@ export function ModbusTemplatePage() {
       savedId={isNew ? undefined : templateId}
       params={params}
       choices={choices}
+      isFinding={isWaiting(devices, found)}
     />
   );
 }
@@ -163,6 +180,9 @@ type TemplateEditorProps = {
   /** The page's query: what the add dialog knew of the device. */
   readonly params: URLSearchParams;
   readonly choices: readonly TestChoice[];
+
+  /** Whether the devices to choose from are still being read. */
+  readonly isFinding: boolean;
 };
 
 /**
@@ -534,6 +554,7 @@ function TemplateEditor(props: TemplateEditorProps) {
             isLocked={fileError !== null}
             onChange={change}
             choices={choices}
+            isFinding={props.isFinding}
             target={target}
             onTarget={setTarget}
             readAt={readAt}

@@ -97,7 +97,7 @@ export function AreasPage() {
   const can = useSession((state) => state.can);
   const canWrite = can('area:write');
   const queryClient = useQueryClient();
-  const { tree, areas, rooms, loose, icons, isPending, isError } = useRoomSummaries();
+  const { tree, areas, rooms, loose, icons, isPending, error } = useRoomSummaries();
   const roomIcons = useCatalogueIcons(areas.map((area) => area.icon));
   const [{ q }, setFilter] = useListState(AREA_SEARCH_CODEC);
   const [opening, setOpening] = useState<AreasOpening | null>(null);
@@ -424,11 +424,7 @@ export function AreasPage() {
           ) : undefined
         }
         isPending={isPending}
-        error={
-          isError
-            ? new Error(t('library.areas.areasCouldNotBe', 'The areas could not be read'))
-            : undefined
-        }
+        error={error}
         isEmpty={tree === null}
         emptyMessage={t(
           'library.areas.noHouseYetCreate',

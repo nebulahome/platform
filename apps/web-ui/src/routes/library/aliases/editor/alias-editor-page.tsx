@@ -26,7 +26,7 @@ import { type AliasDetail, type AliasPartDef } from '@nebulahome/contracts';
 import {
   Button,
   cn,
-  DetailPlaceholder,
+  Loading,
   isMotionReduced,
   Modal,
   ModalActions,
@@ -153,7 +153,6 @@ export function AliasEditorPage() {
  */
 function AliasLoader(props: { readonly aliasId: string }) {
   const { aliasId } = props;
-  const { t } = useTranslation();
   const entry = (useLocation().state ?? {}) as Partial<EditorEntry>;
   const [search] = useSearchParams();
   const stage = useRef<HTMLDivElement>(null);
@@ -172,14 +171,16 @@ function AliasLoader(props: { readonly aliasId: string }) {
      */
     queryFn: async ({ signal }: { signal: AbortSignal }) => fetchAlias(aliasId, signal),
   });
-  const { data, isFetching } = existing;
+  const { data } = existing;
 
-  // Seeded once, from a read that is not under way (RULES.md 15.2: derived in render).
-  if (store === null && data !== undefined && !isFetching) {
-    const opened = createAliasStore(draftFromAlias(data.alias));
+  // Seeded once, from a read that is over and went well (RULES.md 15.2: derived in render): when the
+  // fresh one fails, or waits for the network, what is in the cache is an old copy to write back.
+  if (store === null && existing.isSuccess && existing.fetchStatus === 'idle') {
+    const opened = createAliasStore(draftFromAlias(existing.data.alias));
     const tab = search.get('tab') ?? '';
     // The JSON is for developer mode, as the island that leads to it.
-    const asked = entry.overlay ?? (tab === 'file' && !data.developerMode ? undefined : TABS[tab]);
+    const asked =
+      entry.overlay ?? (tab === 'file' && !existing.data.developerMode ? undefined : TABS[tab]);
 
     if (asked === 'history') {
       opened.getState().openOverlay('history');
@@ -213,10 +214,10 @@ function AliasLoader(props: { readonly aliasId: string }) {
         <div className="absolute inset-0 max-sm:[--rail-inset:0px]">
           {store === null || data === undefined ? (
             <div className="flex size-full items-center justify-center">
-              {existing.isError ? (
+              {existing.isError && existing.fetchStatus === 'idle' ? (
                 <Refusal>{toMessage(existing.error)}</Refusal>
               ) : (
-                <DetailPlaceholder>{t('library.library.reading', 'Loading…')}</DetailPlaceholder>
+                <Loading size="page" />
               )}
             </div>
           ) : (

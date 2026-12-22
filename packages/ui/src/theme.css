@@ -597,6 +597,13 @@
 
   /** A status dot of something under way (the map being saved): it dims and comes back. */
   --animate-blink: blink 1s ease-in-out infinite alternate;
+
+  /**
+   * A wait showing itself (`Loading`): nothing for 200 ms, so what answers sooner does not flash,
+   * then in. A fade and not motion, so it stays for whoever asked for less: without it the wait
+   * would flash for them alone.
+   */
+  --animate-loading-in: loading-in 160ms ease-out 200ms both;
 }
 
 @keyframes blink {
@@ -800,6 +807,14 @@
 @keyframes fade-in {
   from {
     opacity: 0;
+  }
+}
+
+/* Hidden and not only clear, so a screen reader is not told of a wait nobody sees. */
+@keyframes loading-in {
+  from {
+    opacity: 0;
+    visibility: hidden;
   }
 }
 

@@ -10,10 +10,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { isFieldShown, type SetupField, type SetupGroup } from '@nebulahome/contracts';
-import { FieldShell, RadioGroup, Segmented, SelectField, TextField } from '@nebulahome/ui';
+import { FieldShell, Loading, RadioGroup, Segmented, SelectField, TextField } from '@nebulahome/ui';
 
 import { PasswordField } from '@/components/password-field';
 import { defineMessage, type Message, text, translate } from '@/i18n/messages';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { deviceMatches, type DeviceOptionField } from '@/library/device-match';
@@ -312,7 +313,9 @@ function DevicePicker(props: {
   return (
     <FieldShell label={field.label} hint={field.help} error={error}>
       {() =>
-        devices.data !== undefined && matching.length === 0 ? (
+        isWaiting(devices) ? (
+          <Loading size="line" />
+        ) : devices.data !== undefined && matching.length === 0 ? (
           <p className="text-ui-sm text-foreground-subtle">
             {t('library.setupForm.noMatchingDevice', 'No device in the house works with this.')}
           </p>

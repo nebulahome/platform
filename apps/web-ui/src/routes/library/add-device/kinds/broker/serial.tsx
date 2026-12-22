@@ -23,6 +23,7 @@ import type {
 import { ChoiceCard, ChoiceCards, GroupLabel, IconWell, Note } from '@nebulahome/ui';
 
 import { ThreadLogo } from '@/components/brand-logos';
+import { Loaded } from '@/components/loaded';
 import { ContinueButton, StepFooter, StepHead } from '@/components/wizard-parts';
 import { signalled } from '@/lib/signalled';
 import { createDevice, fetchVendors, LIBRARY_QUERY_KEYS } from '@/library/api';
@@ -247,53 +248,57 @@ export function SerialFlow(props: BrokerFlowProps) {
             { port: port?.name ?? '' },
           )}
         />
-        <ChoiceCards label={t('library.addDevice.broker.integration', 'Integration')}>
-          {recognised.length === 0 ? null : (
-            <>
-              <GroupLabel>{t('brokers.serial.useWith.recognised', 'Recognised')}</GroupLabel>
-              {recognised.map((each) => vendorCard(each, true))}
-            </>
-          )}
-          {others.length === 0 ? null : (
-            <>
+        <Loaded query={vendors}>
+          {() => (
+            <ChoiceCards label={t('library.addDevice.broker.integration', 'Integration')}>
+              {recognised.length === 0 ? null : (
+                <>
+                  <GroupLabel>{t('brokers.serial.useWith.recognised', 'Recognised')}</GroupLabel>
+                  {recognised.map((each) => vendorCard(each, true))}
+                </>
+              )}
+              {others.length === 0 ? null : (
+                <>
+                  <GroupLabel className="mt-1.5">
+                    {t('brokers.serial.useWith.others', 'Other integrations with serial drivers')}
+                  </GroupLabel>
+                  {others.map((each) => vendorCard(each, false))}
+                </>
+              )}
               <GroupLabel className="mt-1.5">
-                {t('brokers.serial.useWith.others', 'Other integrations with serial drivers')}
+                {t('brokers.serial.useWith.brokers', 'Brokers')}
               </GroupLabel>
-              {others.map((each) => vendorCard(each, false))}
-            </>
-          )}
-          <GroupLabel className="mt-1.5">
-            {t('brokers.serial.useWith.brokers', 'Brokers')}
-          </GroupLabel>
-          <ChoiceCard
-            isChosen={useWith?.kind === 'thread'}
-            onSelect={() => {
-              pick({ kind: 'thread' });
-            }}
-            className="py-3.5"
-          >
-            <IconWell className="text-foreground">
-              <ThreadLogo width={18} height={18} />
-            </IconWell>
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-ui font-medium text-foreground">
-                {t('brokers.serial.useWith.threadRadio', 'Thread radio')}
-              </span>
-              <span className="text-ui-sm text-foreground-muted">
+              <ChoiceCard
+                isChosen={useWith?.kind === 'thread'}
+                onSelect={() => {
+                  pick({ kind: 'thread' });
+                }}
+                className="py-3.5"
+              >
+                <IconWell className="text-foreground">
+                  <ThreadLogo width={18} height={18} />
+                </IconWell>
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-ui font-medium text-foreground">
+                    {t('brokers.serial.useWith.threadRadio', 'Thread radio')}
+                  </span>
+                  <span className="text-ui-sm text-foreground-muted">
+                    {t(
+                      'brokers.serial.useWith.threadLine',
+                      'For a SkyConnect or an nRF52840 dongle. Goes on to Thread’s Set up.',
+                    )}
+                  </span>
+                </span>
+              </ChoiceCard>
+              <p className="text-caption leading-normal text-foreground-subtle">
                 {t(
-                  'brokers.serial.useWith.threadLine',
-                  'For a SkyConnect or an nRF52840 dongle. Goes on to Thread’s Set up.',
+                  'brokers.serial.useWith.containers',
+                  'Containers are not offered here: a port given to a managed container is released from the container’s own page.',
                 )}
-              </span>
-            </span>
-          </ChoiceCard>
-          <p className="text-caption leading-normal text-foreground-subtle">
-            {t(
-              'brokers.serial.useWith.containers',
-              'Containers are not offered here: a port given to a managed container is released from the container’s own page.',
-            )}
-          </p>
-        </ChoiceCards>
+              </p>
+            </ChoiceCards>
+          )}
+        </Loaded>
         {useWith?.kind === 'integration' ? (
           <LineFields
             line={config.line}
@@ -336,9 +341,6 @@ export function SerialFlow(props: BrokerFlowProps) {
     );
   }
 
-  // The ports the Serial page shows: plugged in, held ones greyed.
-  const shown = (ports.data ?? []).filter((each) => !each.isIgnored && each.isConnected);
-
   return (
     <>
       <StepHead
@@ -358,28 +360,35 @@ export function SerialFlow(props: BrokerFlowProps) {
         }
       />
       {isFromPage ? (
-        shown.length === 0 ? (
-          <EmptyLine>
-            {t(
-              'library.serialPort.none',
-              'No free port: plug the cable in, or free one on the Serial page.',
-            )}
-          </EmptyLine>
-        ) : (
-          <ChoiceCards label={t('library.serialPort.title', 'Serial port')}>
-            {shown.map((each) => (
-              <PortChoice
-                key={each.id}
-                port={each}
-                isChosen={each.id === config.portId}
-                onSelect={() => {
-                  setPicked(null);
-                  setConfig((current) => ({ ...current, portId: each.id }));
-                }}
-              />
-            ))}
-          </ChoiceCards>
-        )
+        <Loaded query={ports}>
+          {(list) => {
+            // The ports the Serial page shows: plugged in, held ones greyed.
+            const shown = list.filter((each) => !each.isIgnored && each.isConnected);
+
+            return shown.length === 0 ? (
+              <EmptyLine>
+                {t(
+                  'library.serialPort.none',
+                  'No free port: plug the cable in, or free one on the Serial page.',
+                )}
+              </EmptyLine>
+            ) : (
+              <ChoiceCards label={t('library.serialPort.title', 'Serial port')}>
+                {shown.map((each) => (
+                  <PortChoice
+                    key={each.id}
+                    port={each}
+                    isChosen={each.id === config.portId}
+                    onSelect={() => {
+                      setPicked(null);
+                      setConfig((current) => ({ ...current, portId: each.id }));
+                    }}
+                  />
+                ))}
+              </ChoiceCards>
+            );
+          }}
+        </Loaded>
       ) : (
         <SerialPortFields
           vendorId={props.vendor.id}

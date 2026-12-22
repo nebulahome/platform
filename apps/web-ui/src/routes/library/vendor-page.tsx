@@ -24,7 +24,11 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 
-import { INGRESS_PREFIX, type IntegrationState } from '@nebulahome/contracts';
+import {
+  INGRESS_PREFIX,
+  type IntegrationState,
+  type IntegrationVendorView,
+} from '@nebulahome/contracts';
 import { AppIcon, Button, DetailHero, HeroFact, Pill, TabPanel, Tabs, toast } from '@nebulahome/ui';
 
 import { useAppWindows } from '@/app-windows/app-windows-store';
@@ -33,6 +37,7 @@ import { useSession } from '@/auth/session-store';
 import { useInstalledPackages } from '@/extensions/use-packages';
 import { translate } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { useAddressOnce } from '@/lib/use-address-once';
 import { useTab } from '@/lib/use-tab';
@@ -141,6 +146,12 @@ export function VendorPage() {
   });
 
   const found = vendor.data;
+  // Who it is, from the list the rail has read, while the rest of it is.
+  const known =
+    found ??
+    queryClient
+      .getQueryData<readonly IntegrationVendorView[]>(LIBRARY_QUERY_KEYS.vendors)
+      ?.find((each) => each.id === vendorId);
   // A vendor that adds its own devices has nothing to propose, and nothing to look for.
   const isAutomatic = found !== undefined && addsDevicesByItself(found);
   const foundDevices = (discovered.data ?? []).filter(
@@ -234,8 +245,11 @@ export function VendorPage() {
       </Button>
     ) : undefined;
 
+  // How it stands counts its devices: not said before they are read.
   const status =
-    found === undefined ? null : vendorStatusOf({ ...found, deviceCount: devices.length });
+    found === undefined || all.data === undefined
+      ? null
+      : vendorStatusOf({ ...found, deviceCount: devices.length });
 
   return (
     <>
@@ -249,8 +263,8 @@ export function VendorPage() {
                 {t('library.vendor.integrations', 'Integrations')}
               </BackLink>
             }
-            mark={found === undefined ? undefined : <VendorLogo vendor={found} size={56} />}
-            title={found?.name ?? vendorId}
+            mark={known === undefined ? undefined : <VendorLogo vendor={known} size={56} />}
+            title={known?.name ?? vendorId}
             description={found?.description}
             facts={
               found === undefined || status === null ? undefined : (
@@ -330,7 +344,9 @@ export function VendorPage() {
                       {t('library.vendor.webPage', 'Web page')}
                     </Button>
                   )}
-                  {hasPairing ? <PairingButton pairing={pairing} /> : null}
+                  {hasPairing && all.data !== undefined ? (
+                    <PairingButton pairing={pairing} />
+                  ) : null}
                   {canDiscover ? (
                     <Button
                       variant="ghost"
@@ -364,10 +380,14 @@ export function VendorPage() {
                       {t('library.vendor.settings', 'Settings')}
                     </Button>
                   ) : null}
-                  <VendorInstallMenu
-                    vendor={found}
-                    deviceIds={devices.map((device) => device.id)}
-                  />
+                  {isWaiting(all) ? null : (
+                    <VendorInstallMenu
+                      vendor={found}
+                      deviceIds={
+                        all.data === undefined ? undefined : devices.map((device) => device.id)
+                      }
+                    />
+                  )}
                 </>
               )
             }
@@ -383,14 +403,14 @@ export function VendorPage() {
                     {
                       id: 'devices',
                       label: t('library.vendor.devices', 'Devices'),
-                      count: devices.length,
+                      count: all.data === undefined ? undefined : devices.length,
                     },
                     ...(hasFound
                       ? [
                           {
                             id: 'found' as const,
                             label: t('library.vendor.found', 'Found'),
-                            count: foundDevices.length,
+                            count: discovered.data === undefined ? undefined : foundDevices.length,
                           },
                         ]
                       : []),

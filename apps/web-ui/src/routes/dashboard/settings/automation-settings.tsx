@@ -4,7 +4,7 @@
 import { useTranslation } from 'react-i18next';
 
 import type { DashboardAutomationCard } from '@nebulahome/contracts';
-import { SelectField } from '@nebulahome/ui';
+import { Loading, SelectField } from '@nebulahome/ui';
 
 import { NO_AUTOMATION } from '@/dashboard/new-cards';
 import { useAutomationList } from '@/routes/dashboard/cards/timeline-data';
@@ -20,7 +20,12 @@ export function AutomationSettings(props: TypeSettingsProps<DashboardAutomationC
   const { t } = useTranslation();
 
   const { card, onChange, onSettled } = props;
-  const automations = useAutomationList();
+  const { automations, isWaiting } = useAutomationList();
+
+  // Until they are read, the card's own is not among them and would look unset.
+  if (isWaiting) {
+    return <Loading size="line" />;
+  }
 
   return (
     <SelectField

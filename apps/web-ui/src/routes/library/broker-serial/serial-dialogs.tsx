@@ -25,7 +25,9 @@ import {
   Button,
   cn,
   Collapse,
+  FormMessage,
   GroupLabel,
+  Loading,
   Modal,
   ModalActions,
   Note,
@@ -387,7 +389,12 @@ export function NetworkPortDialog(props: NetworkPortDialogProps) {
 /** What Settings needs. */
 export type SerialSettingsDialogProps = {
   readonly status: SerialStatus;
-  readonly ports: readonly SerialPort[];
+
+  /** Every port; undefined until they are read. */
+  readonly ports: readonly SerialPort[] | undefined;
+
+  /** Why they could not be read. */
+  readonly problem?: string | undefined;
   readonly onClose: () => void;
 };
 
@@ -401,7 +408,7 @@ export function SerialSettingsDialog(props: SerialSettingsDialogProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [showBuiltin, setShowBuiltin] = useState(props.status.settings.showBuiltin);
-  const ignored = props.ports.filter((port) => port.isIgnored);
+  const ignored = props.ports?.filter((port) => port.isIgnored);
 
   /** Reads the broker again. */
   const refresh = (): void => {
@@ -478,7 +485,13 @@ export function SerialSettingsDialog(props: SerialSettingsDialogProps) {
         </div>
         <div className="flex flex-col gap-2">
           <GroupLabel>{t('brokers.serial.settings.ignored', 'Ignored ports')}</GroupLabel>
-          {ignored.length === 0 ? (
+          {ignored === undefined ? (
+            props.problem === undefined ? (
+              <Loading size="line" />
+            ) : (
+              <FormMessage>{props.problem}</FormMessage>
+            )
+          ) : ignored.length === 0 ? (
             <span className="text-ui-sm text-foreground-muted">
               {t('brokers.serial.settings.noIgnored', 'None: every port is offered.')}
             </span>
@@ -782,11 +795,14 @@ export function ConsoleDialog(props: ConsoleDialogProps) {
           className="flex h-75 flex-col overflow-y-auto rounded-inner border border-border bg-rail px-4 py-3 font-mono text-mono-caption leading-relaxed"
         >
           {chunks.length === 0 ? (
-            <li className="text-foreground-subtle">
-              {open.isPending && props.sample === undefined
-                ? t('brokers.serial.console.opening', 'Opening the port…')
-                : t('brokers.serial.console.quiet', 'Nothing has crossed the port yet.')}
-            </li>
+            // A port that did not open says why under the log.
+            open.error !== null ? null : (
+              <li className="text-foreground-subtle">
+                {open.isPending && props.sample === undefined
+                  ? t('brokers.serial.console.opening', 'Opening the port…')
+                  : t('brokers.serial.console.quiet', 'Nothing has crossed the port yet.')}
+              </li>
+            )
           ) : (
             chunks.map((chunk) => (
               <li key={chunk.seq} className="flex gap-4 whitespace-pre">

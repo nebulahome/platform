@@ -7,14 +7,10 @@
 import { useTranslation } from 'react-i18next';
 
 import type { EntityView } from '@nebulahome/contracts';
+import { Loading } from '@nebulahome/ui';
 
 import { ActivityList } from '@/routes/library/entity/sheet/activity-list';
-import {
-  BandChart,
-  ChartLoading,
-  LineChart,
-  StatsLoading,
-} from '@/routes/library/entity/sheet/charts';
+import { BandChart, LineChart, StatsPlace } from '@/routes/library/entity/sheet/charts';
 import { axisLabels, type DrawerContent } from '@/routes/library/entity/sheet/history';
 import {
   EndLabels,
@@ -96,7 +92,11 @@ export function HistorySheet(props: HistorySheetProps) {
             className="flex shrink-0 flex-col gap-2.5 rounded-panel border border-border bg-well p-4"
           >
             {history.isLoading === true ? (
-              <ChartLoading className={content.kind === 'band' ? 'h-12' : 'h-30'} />
+              content.kind === 'band' ? (
+                <Loading size="line" className="flex h-12 justify-center" />
+              ) : (
+                <Loading className="h-30" />
+              )
             ) : content.kind === 'band' ? (
               <BandChart
                 segments={content.segments}
@@ -126,7 +126,7 @@ export function HistorySheet(props: HistorySheetProps) {
         )}
         {history.isLoading === true ? (
           <div className="shrink-0">
-            <StatsLoading isBoxed />
+            <StatsPlace isBoxed />
           </div>
         ) : content.stats.length === 0 ? null : (
           <div className="shrink-0">
@@ -145,11 +145,10 @@ export function HistorySheet(props: HistorySheetProps) {
             )}
           </div>
           {history.isLoading === true ? (
-            <div className="flex flex-col gap-1.5">
-              {['h-11', 'h-11 opacity-70', 'h-11 opacity-40'].map((look) => (
-                <ChartLoading key={look} className={look} />
-              ))}
-            </div>
+            // With a chart over it, the mark is there.
+            content.kind === 'changes' ? (
+              <Loading />
+            ) : null
           ) : (
             <ActivityList entity={entity} points={history.states} window={history.window} />
           )}

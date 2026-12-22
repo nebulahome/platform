@@ -12,7 +12,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isUpdateOffered } from '@nebulahome/contracts';
-import { AppIcon, Button, ChipGroup, cn, ProgressBar } from '@nebulahome/ui';
+import { AppIcon, Button, ChipGroup, cn, ProgressBar, Spinner } from '@nebulahome/ui';
 
 import { numberFormat } from '@/i18n/formatters';
 import { paramsOf } from '@/library/entity-control';
@@ -118,9 +118,7 @@ export function SelectCard(props: { readonly model: EntityCardModel }) {
         {shown}
       </span>
       {command.sending === 'select' ? (
-        <span className="inline-flex shrink-0 animate-spin text-cyan">
-          <AppIcon id="loader-circle" size={14} />
-        </span>
+        <Spinner size={14} className="text-cyan" />
       ) : (
         <AppIcon id="chevron-down" size={14} className="shrink-0 text-foreground-subtle" />
       )}

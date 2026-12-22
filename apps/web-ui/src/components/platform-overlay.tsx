@@ -17,7 +17,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import type { PlatformUpdateOutcome } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, FormMessage, Logo } from '@nebulahome/ui';
+import { AppIcon, Button, cn, FormMessage, Logo, Spinner } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { numberFormat } from '@/i18n/formatters';
@@ -184,7 +184,7 @@ function StepLine(props: { readonly step: PlatformStep; readonly label: string }
         </span>
       ) : step.status === 'running' ? (
         <span className="flex size-5.5 shrink-0 items-center justify-center text-primary-hover">
-          <AppIcon id="loader-circle" size={18} className="animate-spin" />
+          <Spinner size={18} />
         </span>
       ) : (
         <span className="flex size-5.5 shrink-0 items-center justify-center">

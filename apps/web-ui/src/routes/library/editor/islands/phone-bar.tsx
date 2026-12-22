@@ -5,7 +5,16 @@
  */
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, cn, Island, Menu, type MenuItem, type UiIconId } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  cn,
+  Island,
+  Menu,
+  type MenuItem,
+  Spinner,
+  type UiIconId,
+} from '@nebulahome/ui';
 
 import { isDirty, useEditorShell } from '@/routes/library/editor/document-store';
 import type { ActionsIslandProps } from '@/routes/library/editor/islands/actions-island';
@@ -125,7 +134,7 @@ export function PhoneBar(props: PhoneBarProps) {
           onClick={primary.onPress}
         >
           {primary.isBusy ? (
-            <AppIcon id="loader-circle" size={15} className="animate-spin text-cyan" />
+            <Spinner size={15} className="text-cyan" />
           ) : (
             <AppIcon id={isJustSaved ? 'check' : 'play'} size={15} />
           )}
