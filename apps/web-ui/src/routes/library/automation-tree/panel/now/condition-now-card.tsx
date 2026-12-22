@@ -17,7 +17,7 @@ import { AppIcon, DayStrip, NowCard, ReadingBar } from '@nebulahome/ui';
 
 import { dateTimeFormat, listFormat } from '@/i18n/formatters';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
-import { readingOf } from '@/routes/library/automation/entity-match-fields';
+import { readingText } from '@/routes/library/automation/entity-match-fields';
 import { stateLabel } from '@/routes/library/automation/state-choices';
 import { clockWords, SunArc } from '@/routes/library/automation-tree/panel/fields/sun-arc';
 import {
@@ -162,7 +162,6 @@ export function ConditionNow(props: { readonly condition: ConditionNode }) {
 
       if (condition.match.kind === 'numeric') {
         const reading = numericReadingOf(state) ?? null;
-        const unit = readingOf(entity)?.unit ?? '';
 
         return (
           <NowCard
@@ -172,7 +171,7 @@ export function ConditionNow(props: { readonly condition: ConditionNode }) {
             value={value}
             note={t('automationPanels.now.reads', '{{entity}} reads {{reading}}.', {
               entity: name,
-              reading: reading === null ? '—' : `${String(reading)} ${unit}`.trim(),
+              reading: reading === null ? '—' : readingText(reading, entity),
             })}
           >
             <ReadingBar

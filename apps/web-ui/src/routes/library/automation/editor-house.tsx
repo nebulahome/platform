@@ -36,6 +36,7 @@ import {
 } from '@/library/api';
 import { capabilityStateOf, isPasswordText } from '@/library/entity-control';
 import { CALENDAR_QUERY_KEYS, fetchCalendars } from '@/routes/calendar/api';
+import { thresholdText } from '@/routes/library/automation/entity-match-fields';
 import { stateLabel } from '@/routes/library/automation/state-choices';
 import { useTargetDirectory } from '@/routes/library/targets/use-target-directory';
 
@@ -246,6 +247,18 @@ export function EditorHouseProvider(props: { readonly children: ReactNode }) {
           const entity = byId.get(entityId);
 
           return entity === undefined ? undefined : stateLabel(token, entity);
+        },
+        /**
+         * A number an entity is compared with, as the house reads it.
+         *
+         * @param entityId - The address.
+         * @param value - The number.
+         * @returns It with its unit, or undefined for an entity the house does not have.
+         */
+        threshold: (entityId, value) => {
+          const entity = byId.get(entityId);
+
+          return entity === undefined ? undefined : thresholdText(value, entity);
         },
         /**
          * A calendar's name.

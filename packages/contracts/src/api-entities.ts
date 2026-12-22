@@ -17,6 +17,7 @@ import { integrationIdSchema } from './integrations.js';
 import { jsonObjectSchema } from './json.js';
 import { entityLinkViewSchema } from './links.js';
 import { ENTITY_STATE_CLASSES } from './registration.js';
+import { entityDisplaySchema } from './sensor-classes.js';
 import { TAGS_PER_ROW_MAXIMUM, tagKeySchema } from './tags.js';
 import { timestampSchema } from './timestamp.js';
 
@@ -81,6 +82,15 @@ export const entityViewSchema = z.object({
 
   /** How many decimals a numeric reading is shown with, when the integration says. */
   displayPrecision: z.int().min(0).max(6).nullable().optional(),
+
+  /** How its integration or package has it shown, where it says so; the owner's choice wins. */
+  declaredDisplay: entityDisplaySchema.nullable().optional(),
+
+  /** The unit its owner reads it in, one of its class's; null or absent for the closest one. */
+  displayUnit: z.string().nullable().optional(),
+
+  /** The decimals its owner reads it with; null or absent for its class's own. */
+  displayDecimals: z.int().min(0).max(6).nullable().optional(),
 
   /** Whether the entity is disabled in the registry. A disabled entity reports no state. */
   isEnabled: z.boolean(),
@@ -181,6 +191,15 @@ export const entityUpdateSchema = z
      * in, read only; null to show it in none.
      */
     calendarId: z.uuid().nullable(),
+
+    /**
+     * For a numeric sensor: the unit it is read in, one of its class's (`displayUnitsOf`); null
+     * for the closest to the value. Only the reading is written in it: what is stored stays.
+     */
+    displayUnit: z.string().min(1).max(32).nullable(),
+
+    /** For a numeric sensor: the decimals it is read with; null for its class's own. */
+    displayDecimals: z.int().min(0).max(6).nullable(),
   })
   .partial()
   .refine((body) => Object.keys(body).length > 0, { message: 'Nothing to change' });

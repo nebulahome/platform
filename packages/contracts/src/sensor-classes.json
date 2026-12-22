@@ -6,6 +6,7 @@
       "valueKind": "number",
       "canonicalUnit": "g/m³",
       "stateClassDefault": "measurement",
+      "decimals": 1,
       "units": [
         {
           "id": "g/m³",
@@ -25,6 +26,8 @@
       "valueKind": "number",
       "canonicalUnit": "VA",
       "stateClassDefault": "measurement",
+      "decimals": 1,
+      "displayUnits": ["VA", "kVA"],
       "units": [
         {
           "id": "mVA",
@@ -34,7 +37,8 @@
         {
           "id": "VA",
           "symbol": "VA",
-          "scale": 1
+          "scale": 1,
+          "decimals": 0
         },
         {
           "id": "kVA",
@@ -49,6 +53,7 @@
       "valueKind": "number",
       "canonicalUnit": null,
       "stateClassDefault": "measurement",
+      "decimals": 0,
       "units": []
     },
     {
@@ -57,6 +62,8 @@
       "valueKind": "number",
       "canonicalUnit": "m²",
       "stateClassDefault": "measurement",
+      "decimals": 1,
+      "imperialUnits": ["ft²"],
       "units": [
         {
           "id": "mm²",
@@ -86,7 +93,8 @@
         {
           "id": "ft²",
           "symbol": "ft²",
-          "scale": 0.09290304
+          "scale": 0.09290304,
+          "decimals": 0
         },
         {
           "id": "yd²",
@@ -116,6 +124,9 @@
       "valueKind": "number",
       "canonicalUnit": "Pa",
       "stateClassDefault": "measurement",
+      "decimals": 0,
+      "displayUnits": ["hPa"],
+      "imperialUnits": ["inHg"],
       "units": [
         {
           "id": "mPa",
@@ -165,7 +176,8 @@
         {
           "id": "inHg",
           "symbol": "inHg",
-          "scale": 3386.389
+          "scale": 3386.389,
+          "decimals": 2
         },
         {
           "id": "inH₂O",
@@ -185,6 +197,7 @@
       "valueKind": "number",
       "canonicalUnit": "%",
       "stateClassDefault": "measurement",
+      "decimals": 0,
       "units": [
         {
           "id": "%",
@@ -199,6 +212,7 @@
       "valueKind": "number",
       "canonicalUnit": "mg/dL",
       "stateClassDefault": "measurement",
+      "decimals": 0,
       "units": [
         {
           "id": "mg/dL",
@@ -218,6 +232,7 @@
       "valueKind": "number",
       "canonicalUnit": "ppm",
       "stateClassDefault": "measurement",
+      "decimals": 0,
       "units": [
         {
           "id": "ppm",
@@ -233,6 +248,7 @@
       "canonicalUnit": "ppm",
       "stateClassDefault": "measurement",
       "molarMass": 28.01,
+      "decimals": 0,
       "units": [
         {
           "id": "ppb",
@@ -262,6 +278,8 @@
       "valueKind": "number",
       "canonicalUnit": "S/cm",
       "stateClassDefault": "measurement",
+      "decimals": 2,
+      "displayUnits": ["µS/cm", "mS/cm"],
       "units": [
         {
           "id": "S/cm",
@@ -276,7 +294,8 @@
         {
           "id": "µS/cm",
           "symbol": "µS/cm",
-          "scale": 0.000001
+          "scale": 0.000001,
+          "decimals": 0
         }
       ]
     },
@@ -286,6 +305,8 @@
       "valueKind": "number",
       "canonicalUnit": "A",
       "stateClassDefault": "measurement",
+      "decimals": 2,
+      "displayUnits": ["mA", "A"],
       "units": [
         {
           "id": "A",
@@ -295,7 +316,8 @@
         {
           "id": "mA",
           "symbol": "mA",
-          "scale": 0.001
+          "scale": 0.001,
+          "decimals": 0
         },
         {
           "id": "µA",
@@ -310,6 +332,8 @@
       "valueKind": "number",
       "canonicalUnit": "B/s",
       "stateClassDefault": "measurement",
+      "decimals": 1,
+      "displayUnits": ["B/s", "kB/s", "MB/s", "GB/s"],
       "units": [
         {
           "id": "bit/s",
@@ -334,7 +358,8 @@
         {
           "id": "B/s",
           "symbol": "B/s",
-          "scale": 1
+          "scale": 1,
+          "decimals": 0
         },
         {
           "id": "kB/s",
@@ -374,6 +399,8 @@
       "valueKind": "number",
       "canonicalUnit": "B",
       "stateClassDefault": "measurement",
+      "decimals": 1,
+      "displayUnits": ["B", "kB", "MB", "GB", "TB", "PB"],
       "units": [
         {
           "id": "bit",
@@ -398,7 +425,8 @@
         {
           "id": "B",
           "symbol": "B",
-          "scale": 1
+          "scale": 1,
+          "decimals": 0
         },
         {
           "id": "kB",
@@ -495,11 +523,15 @@
       "valueKind": "number",
       "canonicalUnit": "m",
       "stateClassDefault": "measurement",
+      "decimals": 1,
+      "displayUnits": ["mm", "cm", "m", "km"],
+      "imperialUnits": ["in", "ft", "mi"],
       "units": [
         {
           "id": "mm",
           "symbol": "mm",
-          "scale": 0.001
+          "scale": 0.001,
+          "decimals": 0
         },
         {
           "id": "cm",
@@ -509,7 +541,8 @@
         {
           "id": "m",
           "symbol": "m",
-          "scale": 1
+          "scale": 1,
+          "decimals": 2
         },
         {
           "id": "km",
@@ -549,6 +582,8 @@
       "valueKind": "number",
       "canonicalUnit": "s",
       "stateClassDefault": "measurement",
+      "decimals": 1,
+      "displayUnits": ["ms", "s", "min", "h", "d"],
       "units": [
         {
           "id": "µs",
@@ -558,12 +593,14 @@
         {
           "id": "ms",
           "symbol": "ms",
-          "scale": 0.001
+          "scale": 0.001,
+          "decimals": 0
         },
         {
           "id": "s",
           "symbol": "s",
-          "scale": 1
+          "scale": 1,
+          "decimals": 0
         },
         {
           "id": "min",
@@ -588,6 +625,8 @@
       "valueKind": "number",
       "canonicalUnit": "Wh",
       "stateClassDefault": "total_increasing",
+      "decimals": 1,
+      "displayUnits": ["Wh", "kWh", "MWh"],
       "units": [
         {
           "id": "J",
@@ -617,7 +656,8 @@
         {
           "id": "Wh",
           "symbol": "Wh",
-          "scale": 1
+          "scale": 1,
+          "decimals": 0
         },
         {
           "id": "kWh",
@@ -627,7 +667,8 @@
         {
           "id": "MWh",
           "symbol": "MWh",
-          "scale": 1000000
+          "scale": 1000000,
+          "decimals": 2
         },
         {
           "id": "GWh",
@@ -672,6 +713,8 @@
       "valueKind": "number",
       "canonicalUnit": "Wh/km",
       "stateClassDefault": "measurement",
+      "decimals": 1,
+      "displayUnits": ["kWh/100km"],
       "units": [
         {
           "id": "Wh/km",
@@ -701,6 +744,8 @@
       "valueKind": "number",
       "canonicalUnit": "Wh",
       "stateClassDefault": "measurement",
+      "decimals": 1,
+      "displayUnits": ["Wh", "kWh", "MWh"],
       "units": [
         {
           "id": "J",
@@ -730,7 +775,8 @@
         {
           "id": "Wh",
           "symbol": "Wh",
-          "scale": 1
+          "scale": 1,
+          "decimals": 0
         },
         {
           "id": "kWh",
@@ -740,7 +786,8 @@
         {
           "id": "MWh",
           "symbol": "MWh",
-          "scale": 1000000
+          "scale": 1000000,
+          "decimals": 2
         },
         {
           "id": "GWh",
@@ -785,6 +832,8 @@
       "valueKind": "number",
       "canonicalUnit": "Hz",
       "stateClassDefault": "measurement",
+      "decimals": 2,
+      "displayUnits": ["Hz", "kHz", "MHz", "GHz"],
       "units": [
         {
           "id": "mHz",
@@ -819,6 +868,8 @@
       "valueKind": "number",
       "canonicalUnit": "m³",
       "stateClassDefault": "total_increasing",
+      "decimals": 2,
+      "imperialUnits": ["ft³"],
       "units": [
         {
           "id": "L",
@@ -833,7 +884,8 @@
         {
           "id": "ft³",
           "symbol": "ft³",
-          "scale": 0.028316846592
+          "scale": 0.028316846592,
+          "decimals": 1
         },
         {
           "id": "CCF",
@@ -853,6 +905,7 @@
       "valueKind": "number",
       "canonicalUnit": "%",
       "stateClassDefault": "measurement",
+      "decimals": 0,
       "units": [
         {
           "id": "%",
@@ -867,6 +920,7 @@
       "valueKind": "number",
       "canonicalUnit": "lx",
       "stateClassDefault": "measurement",
+      "decimals": 0,
       "units": [
         {
           "id": "lx",
@@ -881,6 +935,7 @@
       "valueKind": "number",
       "canonicalUnit": "W/m²",
       "stateClassDefault": "measurement",
+      "decimals": 0,
       "units": [
         {
           "id": "W/m²",
@@ -909,6 +964,7 @@
       "canonicalUnit": "µg/m³",
       "stateClassDefault": "measurement",
       "molarMass": 46.0055,
+      "decimals": 0,
       "units": [
         {
           "id": "ppb",
@@ -934,6 +990,7 @@
       "canonicalUnit": "µg/m³",
       "stateClassDefault": "measurement",
       "molarMass": 30.006,
+      "decimals": 0,
       "units": [
         {
           "id": "ppb",
@@ -954,6 +1011,7 @@
       "canonicalUnit": "µg/m³",
       "stateClassDefault": "measurement",
       "molarMass": 44.013,
+      "decimals": 0,
       "units": [
         {
           "id": "µg/m³",
@@ -969,6 +1027,7 @@
       "canonicalUnit": "µg/m³",
       "stateClassDefault": "measurement",
       "molarMass": 48,
+      "decimals": 0,
       "units": [
         {
           "id": "ppb",
@@ -993,6 +1052,7 @@
       "valueKind": "number",
       "canonicalUnit": null,
       "stateClassDefault": "measurement",
+      "decimals": 1,
       "units": []
     },
     {
@@ -1001,6 +1061,7 @@
       "valueKind": "number",
       "canonicalUnit": "µg/m³",
       "stateClassDefault": "measurement",
+      "decimals": 0,
       "units": [
         {
           "id": "µg/m³",
@@ -1015,6 +1076,7 @@
       "valueKind": "number",
       "canonicalUnit": "µg/m³",
       "stateClassDefault": "measurement",
+      "decimals": 0,
       "units": [
         {
           "id": "µg/m³",
@@ -1029,6 +1091,7 @@
       "valueKind": "number",
       "canonicalUnit": "µg/m³",
       "stateClassDefault": "measurement",
+      "decimals": 0,
       "units": [
         {
           "id": "µg/m³",
@@ -1043,6 +1106,7 @@
       "valueKind": "number",
       "canonicalUnit": "µg/m³",
       "stateClassDefault": "measurement",
+      "decimals": 0,
       "units": [
         {
           "id": "µg/m³",
@@ -1057,16 +1121,20 @@
       "valueKind": "number",
       "canonicalUnit": "W",
       "stateClassDefault": "measurement",
+      "decimals": 1,
+      "displayUnits": ["mW", "W", "kW", "MW"],
       "units": [
         {
           "id": "mW",
           "symbol": "mW",
-          "scale": 0.001
+          "scale": 0.001,
+          "decimals": 0
         },
         {
           "id": "W",
           "symbol": "W",
-          "scale": 1
+          "scale": 1,
+          "decimals": 0
         },
         {
           "id": "kW",
@@ -1076,7 +1144,8 @@
         {
           "id": "MW",
           "symbol": "MW",
-          "scale": 1000000
+          "scale": 1000000,
+          "decimals": 2
         },
         {
           "id": "GW",
@@ -1096,11 +1165,13 @@
       "valueKind": "number",
       "canonicalUnit": null,
       "stateClassDefault": "measurement",
+      "decimals": 2,
       "units": [
         {
           "id": "%",
           "symbol": "%",
-          "scale": 0.01
+          "scale": 0.01,
+          "decimals": 0
         }
       ]
     },
@@ -1110,6 +1181,8 @@
       "valueKind": "number",
       "canonicalUnit": "mm",
       "stateClassDefault": "total_increasing",
+      "decimals": 1,
+      "imperialUnits": ["in"],
       "units": [
         {
           "id": "mm",
@@ -1124,7 +1197,8 @@
         {
           "id": "in",
           "symbol": "in",
-          "scale": 25.4
+          "scale": 25.4,
+          "decimals": 2
         }
       ]
     },
@@ -1134,6 +1208,8 @@
       "valueKind": "number",
       "canonicalUnit": "mm/h",
       "stateClassDefault": "measurement",
+      "decimals": 1,
+      "imperialUnits": ["in/h"],
       "units": [
         {
           "id": "mm/h",
@@ -1148,7 +1224,8 @@
         {
           "id": "in/h",
           "symbol": "in/h",
-          "scale": 25.4
+          "scale": 25.4,
+          "decimals": 2
         },
         {
           "id": "in/d",
@@ -1163,6 +1240,9 @@
       "valueKind": "number",
       "canonicalUnit": "Pa",
       "stateClassDefault": "measurement",
+      "decimals": 2,
+      "displayUnits": ["bar"],
+      "imperialUnits": ["psi"],
       "units": [
         {
           "id": "mPa",
@@ -1202,7 +1282,8 @@
         {
           "id": "psi",
           "symbol": "psi",
-          "scale": 6894.757293168
+          "scale": 6894.757293168,
+          "decimals": 1
         },
         {
           "id": "mmHg",
@@ -1232,6 +1313,7 @@
       "valueKind": "number",
       "canonicalUnit": "Bq/m³",
       "stateClassDefault": "measurement",
+      "decimals": 0,
       "units": [
         {
           "id": "Bq/m³",
@@ -1251,11 +1333,14 @@
       "valueKind": "number",
       "canonicalUnit": "varh",
       "stateClassDefault": "total_increasing",
+      "decimals": 1,
+      "displayUnits": ["varh", "kvarh"],
       "units": [
         {
           "id": "varh",
           "symbol": "varh",
-          "scale": 1
+          "scale": 1,
+          "decimals": 0
         },
         {
           "id": "kvarh",
@@ -1270,6 +1355,8 @@
       "valueKind": "number",
       "canonicalUnit": "var",
       "stateClassDefault": "measurement",
+      "decimals": 1,
+      "displayUnits": ["var", "kvar"],
       "units": [
         {
           "id": "mvar",
@@ -1279,7 +1366,8 @@
         {
           "id": "var",
           "symbol": "var",
-          "scale": 1
+          "scale": 1,
+          "decimals": 0
         },
         {
           "id": "kvar",
@@ -1294,6 +1382,7 @@
       "valueKind": "number",
       "canonicalUnit": "dBm",
       "stateClassDefault": "measurement",
+      "decimals": 0,
       "units": [
         {
           "id": "dBm",
@@ -1312,6 +1401,7 @@
       "valueKind": "number",
       "canonicalUnit": "dB",
       "stateClassDefault": "measurement",
+      "decimals": 0,
       "units": [
         {
           "id": "dB",
@@ -1330,6 +1420,9 @@
       "valueKind": "number",
       "canonicalUnit": "m/s",
       "stateClassDefault": "measurement",
+      "decimals": 1,
+      "displayUnits": ["km/h"],
+      "imperialUnits": ["mph"],
       "units": [
         {
           "id": "mm/s",
@@ -1390,6 +1483,7 @@
       "canonicalUnit": "µg/m³",
       "stateClassDefault": "measurement",
       "molarMass": 64.066,
+      "decimals": 0,
       "units": [
         {
           "id": "ppb",
@@ -1409,6 +1503,7 @@
       "valueKind": "number",
       "canonicalUnit": "°C",
       "stateClassDefault": "measurement",
+      "decimals": 1,
       "units": [
         {
           "id": "°C",
@@ -1433,6 +1528,7 @@
       "valueKind": "number",
       "canonicalUnit": "°C",
       "stateClassDefault": "measurement",
+      "decimals": 1,
       "units": [
         {
           "id": "°C",
@@ -1471,6 +1567,7 @@
       "valueKind": "number",
       "canonicalUnit": "µg/m³",
       "stateClassDefault": "measurement",
+      "decimals": 0,
       "units": [
         {
           "id": "µg/m³",
@@ -1490,6 +1587,8 @@
       "valueKind": "number",
       "canonicalUnit": "ppm",
       "stateClassDefault": "measurement",
+      "decimals": 1,
+      "displayUnits": ["ppb", "ppm"],
       "units": [
         {
           "id": "ppm",
@@ -1499,7 +1598,8 @@
         {
           "id": "ppb",
           "symbol": "ppb",
-          "scale": 0.001
+          "scale": 0.001,
+          "decimals": 0
         }
       ]
     },
@@ -1509,6 +1609,8 @@
       "valueKind": "number",
       "canonicalUnit": "V",
       "stateClassDefault": "measurement",
+      "decimals": 1,
+      "displayUnits": ["mV", "V"],
       "units": [
         {
           "id": "µV",
@@ -1518,7 +1620,8 @@
         {
           "id": "mV",
           "symbol": "mV",
-          "scale": 0.001
+          "scale": 0.001,
+          "decimals": 0
         },
         {
           "id": "V",
@@ -1543,11 +1646,15 @@
       "valueKind": "number",
       "canonicalUnit": "m³",
       "stateClassDefault": "total_increasing",
+      "decimals": 1,
+      "displayUnits": ["mL", "L", "m³"],
+      "imperialUnits": ["fl. oz.", "gal"],
       "units": [
         {
           "id": "mL",
           "symbol": "mL",
-          "scale": 0.000001
+          "scale": 0.000001,
+          "decimals": 0
         },
         {
           "id": "L",
@@ -1557,7 +1664,8 @@
         {
           "id": "m³",
           "symbol": "m³",
-          "scale": 1
+          "scale": 1,
+          "decimals": 2
         },
         {
           "id": "ft³",
@@ -1592,6 +1700,9 @@
       "valueKind": "number",
       "canonicalUnit": "m³/h",
       "stateClassDefault": "measurement",
+      "decimals": 1,
+      "displayUnits": ["L/min"],
+      "imperialUnits": ["gal/min"],
       "units": [
         {
           "id": "m³/s",
@@ -1656,11 +1767,15 @@
       "valueKind": "number",
       "canonicalUnit": "m³",
       "stateClassDefault": "measurement",
+      "decimals": 1,
+      "displayUnits": ["mL", "L", "m³"],
+      "imperialUnits": ["fl. oz.", "gal"],
       "units": [
         {
           "id": "mL",
           "symbol": "mL",
-          "scale": 0.000001
+          "scale": 0.000001,
+          "decimals": 0
         },
         {
           "id": "L",
@@ -1670,7 +1785,8 @@
         {
           "id": "m³",
           "symbol": "m³",
-          "scale": 1
+          "scale": 1,
+          "decimals": 2
         },
         {
           "id": "ft³",
@@ -1705,6 +1821,9 @@
       "valueKind": "number",
       "canonicalUnit": "m³",
       "stateClassDefault": "total_increasing",
+      "decimals": 1,
+      "displayUnits": ["L", "m³"],
+      "imperialUnits": ["gal"],
       "units": [
         {
           "id": "L",
@@ -1714,7 +1833,8 @@
         {
           "id": "m³",
           "symbol": "m³",
-          "scale": 1
+          "scale": 1,
+          "decimals": 2
         },
         {
           "id": "ft³",
@@ -1744,6 +1864,9 @@
       "valueKind": "number",
       "canonicalUnit": "kg",
       "stateClassDefault": "measurement",
+      "decimals": 1,
+      "displayUnits": ["g", "kg"],
+      "imperialUnits": ["oz", "lb"],
       "units": [
         {
           "id": "µg",
@@ -1758,7 +1881,8 @@
         {
           "id": "g",
           "symbol": "g",
-          "scale": 0.001
+          "scale": 0.001,
+          "decimals": 0
         },
         {
           "id": "kg",
@@ -1788,6 +1912,7 @@
       "valueKind": "number",
       "canonicalUnit": "°",
       "stateClassDefault": "measurement",
+      "decimals": 0,
       "units": [
         {
           "id": "°",
@@ -1802,6 +1927,9 @@
       "valueKind": "number",
       "canonicalUnit": "m/s",
       "stateClassDefault": "measurement",
+      "decimals": 1,
+      "displayUnits": ["km/h"],
+      "imperialUnits": ["mph"],
       "units": [
         {
           "id": "m/s",

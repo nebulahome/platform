@@ -16,9 +16,9 @@ import { useTranslation } from 'react-i18next';
 import type { JsonObject, StateHistoryPoint, THERMOSTAT_MODES } from '@nebulahome/contracts';
 import { AppIcon, cn, IconButton, Pill, Segmented } from '@nebulahome/ui';
 
-import { numberFormat } from '@/i18n/formatters';
 import { defineMessage, text, type Message } from '@/i18n/messages';
 import { paramsOf } from '@/library/entity-control';
+import { temperatureText } from '@/library/reading-format';
 import {
   BigValue,
   Caption,
@@ -54,14 +54,6 @@ const MODE_WORDS: Readonly<Record<Mode, Message>> = {
 
 /** How many ticks the dial has, from the lowest target to the highest. */
 const TICKS = 41;
-
-/**
- * How a temperature is written.
- *
- * @returns The formatter, in the reader's language.
- */
-const temperature = (): Intl.NumberFormat =>
-  numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /**
  * A thermostat's state as on or off - working, or not - so its day reads as a switch's does. A
@@ -272,7 +264,7 @@ export function ThermostatCard(props: { readonly model: EntityCardModel }) {
   const min = params?.minTemperature ?? 5;
   const max = params?.maxTemperature ?? 35;
   const step = params?.temperatureStep ?? 0.5;
-  const unit = entity.unitOfMeasurement ?? '°C';
+  const { unit } = temperatureText(0);
   const modes = params?.supportedModes ?? [];
   // A target that cannot move - a range of one value - only reads (`K-Capabilities`).
   const isReadOnly = !model.canControl || params === null || max <= min;
@@ -306,7 +298,7 @@ export function ThermostatCard(props: { readonly model: EntityCardModel }) {
    * @returns The temperature, written.
    */
   const degrees = (value: number | null | undefined, after: string): string =>
-    value === null || value === undefined ? '—' : `${temperature().format(value)}${after}`;
+    value === null || value === undefined ? '—' : `${temperatureText(value).figure}${after}`;
 
   /**
    * Moves the target one step.
@@ -378,7 +370,7 @@ export function ThermostatCard(props: { readonly model: EntityCardModel }) {
         <div className="mt-3.5 flex flex-col gap-1.5">
           <BigValue
             value={degrees(now, '')}
-            unit={now === undefined ? undefined : unit}
+            unit={now === undefined ? undefined : (unit ?? undefined)}
             size={now === undefined ? 22 : 36}
             className={model.isOffline || now === undefined ? 'text-foreground-subtle' : undefined}
           />
@@ -481,7 +473,7 @@ export function ThermostatCard(props: { readonly model: EntityCardModel }) {
           ) : (
             <div className="flex flex-col gap-2.5">
               {modeSwitch}
-              {stepper(` ${unit}`)}
+              {stepper(` ${unit ?? ''}`)}
             </div>
           )}
           {command.hasFailed ? (

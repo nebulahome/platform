@@ -9,7 +9,12 @@ import type { ComparisonOperator, EntityView } from '@nebulahome/contracts';
 import type { ReadingBarProps } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
-import { readingOf } from '@/routes/library/automation/entity-match-fields';
+import { readingUnit } from '@/library/reading-format';
+import {
+  readingOf,
+  readingText,
+  thresholdText,
+} from '@/routes/library/automation/entity-match-fields';
 
 /** The units a 0–100 scale is meant for. */
 const PERCENT = '%';
@@ -28,16 +33,6 @@ function niceStep(span: number): number {
 }
 
 /**
- * A number in a few characters.
- *
- * @param value - The number.
- * @returns It, to a tenth at most.
- */
-function short(value: number): string {
-  return String(Math.round(value * 10) / 10);
-}
-
-/**
  * The bar for a threshold.
  *
  * @param entity - The entity read.
@@ -52,14 +47,21 @@ export function readingBarOf(
   value: number,
   reading: number | null,
 ): ReadingBarProps {
-  const unit = readingOf(entity)?.unit ?? '';
+  const compared = readingOf(entity);
+  const unit = compared?.unit ?? '';
   const isPercent = unit === PERCENT;
   const low = isPercent ? 0 : Math.min(0, value, reading ?? value);
   const high = isPercent ? 100 : Math.max(value, reading ?? value) * 1.25;
   const step = niceStep(high - low);
   const min = isPercent ? 0 : Math.floor(low / step) * step;
   const max = isPercent ? 100 : Math.max(min + step, Math.ceil(high / step) * step);
-  const said = `${short(value)} ${unit}`.trim();
+  // One unit for the whole bar, the one its far end reads best in. The places stay in the stored
+  // number: only what is written changes.
+  const shown =
+    compared?.readAs === undefined
+      ? undefined
+      : readingUnit(Math.max(Math.abs(min), Math.abs(max)), compared.readAs);
+  const said = thresholdText(value, entity, shown);
   const zones: ReadingBarProps['zones'] =
     operator === 'lt' || operator === 'lte'
       ? [{ from: min, to: value, tone: 'lane' }]
@@ -77,7 +79,7 @@ export function readingBarOf(
       'automationPanels.now.readingBar',
       'Reads {{reading}}; threshold is {{line}}',
       {
-        reading: reading === null ? '—' : `${short(reading)} ${unit}`.trim(),
+        reading: reading === null ? '—' : readingText(reading, entity, shown),
         line: said,
       },
     ),
@@ -87,6 +89,6 @@ export function readingBarOf(
     reading,
     line: { at: value, text: said },
     zones,
-    ends: [`${short(min)} ${unit}`.trim(), `${short(max)} ${unit}`.trim()],
+    ends: [thresholdText(min, entity, shown), thresholdText(max, entity, shown)],
   };
 }

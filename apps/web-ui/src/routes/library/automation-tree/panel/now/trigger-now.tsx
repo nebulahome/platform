@@ -30,7 +30,7 @@ import { formatDuration } from '@/lib/duration';
 import { clockText, runDayTime } from '@/lib/format-time';
 import { cancelAutomationTest, fetchWebhooks, testAutomationBlock } from '@/library/api';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
-import { readingOf } from '@/routes/library/automation/entity-match-fields';
+import { readingText, thresholdText } from '@/routes/library/automation/entity-match-fields';
 import { stateLabel } from '@/routes/library/automation/state-choices';
 import { clockWords, SunArc } from '@/routes/library/automation-tree/panel/fields/sun-arc';
 import {
@@ -206,7 +206,6 @@ export function TriggerNow(props: { readonly trigger: AutomationTrigger }) {
 
             return reading !== undefined && compareNumbers(operator, reading, value);
           }).length;
-          const unit = readingOf(resolved.entity)?.unit ?? '';
 
           return (
             <NowCard
@@ -223,7 +222,7 @@ export function TriggerNow(props: { readonly trigger: AutomationTrigger }) {
                 'Triggers when it {{cross}} {{value}}{{hold}}.',
                 {
                   cross: text(CROSSINGS[operator]),
-                  value: `${String(value)} ${unit}`.trim(),
+                  value: thresholdText(value, resolved.entity),
                   hold:
                     hold === null
                       ? ''
@@ -301,7 +300,6 @@ export function TriggerNow(props: { readonly trigger: AutomationTrigger }) {
 
       if (trigger.change.kind === 'numeric') {
         const { operator, value } = trigger.change;
-        const unit = readingOf(entity)?.unit ?? '';
         const reading = numericReadingOf(state);
 
         return (
@@ -309,13 +307,13 @@ export function TriggerNow(props: { readonly trigger: AutomationTrigger }) {
             tone="lane"
             icon={<AppIcon id="gauge" size={19} />}
             label={t('automationPanels.now.rightNow', 'Right now')}
-            value={reading === undefined ? '—' : `${String(reading)} ${unit}`.trim()}
+            value={reading === undefined ? '—' : readingText(reading, entity)}
             note={t(
               'automationPanels.now.crossNote',
               'Triggers when it {{cross}} {{value}}{{hold}}.',
               {
                 cross: text(CROSSINGS[operator]),
-                value: `${String(value)} ${unit}`.trim(),
+                value: thresholdText(value, entity),
                 hold:
                   hold === null
                     ? ''

@@ -1,4 +1,4 @@
-import { A as UiHooksHost, C as Theme, D as Translate, E as Toasts, F as TelemetryPoint, H as DeviceFieldFilter, I as TelemetryResolution, L as JsonObject, M as ChangeCause, N as HistorySeries, O as Translation, P as StateHistoryPoint, S as TelemetryQuery, T as ToastMessage, U as EntityFieldFilter, V as CardSize, W as ExtensionSource, _ as PictureOptions, a as DeviceView, b as SendCommand, c as EntityPicture, d as HistoryQuery, f as HistoryWindow, g as OutsideTarget, h as OpenEntityCard, ht as EntityId, i as AreaView, j as Viewer, k as TranslationValues, l as EntityView, m as Locale, n as AreaDraft, o as EntitiesFilter, p as LinkAttributes, r as AreaKind, s as EntityCardView, t as AreaActions, u as History, v as PlatformTarget$1, w as ThemeColors, x as Telemetry, y as PluralEnglish, z as JsonValue } from "./chunks/types.js";
+import { A as Translation, C as Telemetry, D as ToastMessage, E as ThemeColors, F as HistorySeries, G as EntityFieldFilter, I as StateHistoryPoint, K as ExtensionSource, L as TelemetryPoint, M as UiHooksHost, N as Viewer, O as Toasts, P as ChangeCause, R as TelemetryResolution, S as SendCommand, T as Theme, U as CardSize, V as JsonValue, W as DeviceFieldFilter, _ as OutsideTarget, _t as EntityId, a as DeviceView, b as PluralEnglish, c as EntityPicture, d as History, f as HistoryQuery, g as OpenEntityCard, h as Locale, i as AreaView, j as TranslationValues, k as Translate, l as EntityView, m as LinkAttributes, n as AreaDraft, o as EntitiesFilter, p as HistoryWindow, r as AreaKind, s as EntityCardView, t as AreaActions, u as FormatReading, v as PictureOptions, w as TelemetryQuery, x as ReadingText, y as PlatformTarget$1, z as JsonObject } from "./chunks/types.js";
 import { C as FormValues, H as ValueOfField, c as EntityTypeDefinition, i as ArgsOf, l as ValuesOf, s as CommandsOf, t as SettingsDefinition } from "./chunks/settings.js";
 import { n as CardProps, o as PageProps, r as EntityViewProps, t as BackgroundProps } from "./chunks/props.js";
 import { ComponentType, ReactElement, ReactNode } from "react";
@@ -44,6 +44,15 @@ export declare function useViewer(): Viewer;
  * @returns Them, for `Intl`.
  */
 export declare function useLocale(): Locale;
+/**
+ * Writes the readings of entities as the interface does everywhere: the closest unit of their scale,
+ * or what their owner chose.
+ *
+ * A figure the extension works out itself - a sum, a forecast - is its own to write.
+ *
+ * @returns The writer: `format(entity).text`.
+ */
+export declare function useFormatReading(): FormatReading;
 /**
  * The extension's strings in the viewer's language, from the catalogues in its `locales` folder.
  *
@@ -567,4 +576,4 @@ export declare function usePageScheme(scheme: PageScheme): void;
  */
 export declare function usePageScroller(): PageScroller;
 //#endregion
-export type { AreaActions, AreaDraft, AreaKind, AreaView, BackgroundProps, CardProps, CardSize, ChangeCause, CustomEntityState, DeviceFieldFilter, DeviceView, EntitiesFilter, EntityCardView, EntityFieldFilter, EntityPicture, EntityView, EntityViewProps, ExtensionSource, FloatingProps, History, HistoryQuery, HistorySeries, HistoryWindow, LinkAttributes, LiveOptions, LiveState, Locale, Mutation, MutationOptions, OpenEntityCard, OutsideTarget, PackageCall, PackageInfo, PackageLinkProps, PackageNavigate, PackageRoute, PackageSend, PackageSettings, PackageUiHost, PageActionsProps, PageBackdropProps, PageBarProps, PageLayout, PageProps, PageScheme, PageScrollProps, PageScroller, PictureOptions, PlatformLinkProps, PlatformNavigate, PlatformTarget, PluralEnglish, RpcOptions, RpcState, SendCommand, SettingsPatch, StateHistoryPoint, Telemetry, TelemetryPoint, TelemetryQuery, TelemetryResolution, Theme, ThemeColors, ToastMessage, Toasts, Translate, Translation, TranslationValues, UiHooksHost, Viewer, VisibleSettings };
+export type { AreaActions, AreaDraft, AreaKind, AreaView, BackgroundProps, CardProps, CardSize, ChangeCause, CustomEntityState, DeviceFieldFilter, DeviceView, EntitiesFilter, EntityCardView, EntityFieldFilter, EntityPicture, EntityView, EntityViewProps, ExtensionSource, FloatingProps, FormatReading, History, HistoryQuery, HistorySeries, HistoryWindow, LinkAttributes, LiveOptions, LiveState, Locale, Mutation, MutationOptions, OpenEntityCard, OutsideTarget, PackageCall, PackageInfo, PackageLinkProps, PackageNavigate, PackageRoute, PackageSend, PackageSettings, PackageUiHost, PageActionsProps, PageBackdropProps, PageBarProps, PageLayout, PageProps, PageScheme, PageScrollProps, PageScroller, PictureOptions, PlatformLinkProps, PlatformNavigate, PlatformTarget, PluralEnglish, ReadingText, RpcOptions, RpcState, SendCommand, SettingsPatch, StateHistoryPoint, Telemetry, TelemetryPoint, TelemetryQuery, TelemetryResolution, Theme, ThemeColors, ToastMessage, Toasts, Translate, Translation, TranslationValues, UiHooksHost, Viewer, VisibleSettings };

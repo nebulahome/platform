@@ -24,6 +24,7 @@ import {
   saturationGradient,
   warmthGradient,
 } from '@/library/entity-control';
+import { temperatureText } from '@/library/reading-format';
 
 /** Playback options the editor offers. */
 const PLAYBACK_OPTIONS = [
@@ -300,7 +301,7 @@ export function SceneMemberFields(props: SceneMemberFieldsProps) {
               max={range?.maxTemperature ?? 35}
               step={range?.temperatureStep ?? 0.5}
               value={thermostat.targetTemperature}
-              format={(value) => `${value.toFixed(1)} °C`}
+              format={(value) => temperatureText(value).text}
               onChange={(targetTemperature) => {
                 onChange(
                   withCapability(targetState, 'thermostat', { ...thermostat, targetTemperature }),

@@ -18,17 +18,19 @@
  * migration - so a key with no row is a database that does not match this build, which is worth
  * saying out loud rather than papering over with an insert the role would be refused anyway.
  */
-import { asc, eq, sql } from 'drizzle-orm';
+import { asc, eq, inArray, sql } from 'drizzle-orm';
 
 import {
   FIREWALL_SETTING_PREFIX,
+  houseUnitsSchema,
   InternalError,
-  RETENTION_LADDER_FIELDS,
-  SETTINGS,
-  ValidationError,
   resolveDisplayLocale,
+  RETENTION_LADDER_FIELDS,
   retentionLadderSchema,
+  SETTINGS,
   settingViewSchema,
+  ValidationError,
+  type HouseUnits,
   type JsonValue,
   type SettingDefinition,
   type SettingView,
@@ -296,21 +298,40 @@ export function auditableChanges(
   });
 }
 
+/** What of the house's settings every session carries, whoever's it is. */
+export type HousePreferences = {
+  readonly houseLocale: SupportedLocale;
+  readonly houseUnits: HouseUnits;
+};
+
+/** The settings {@link readHousePreferences} reads. */
+const PREFERENCE_KEYS = ['house.locale', 'units.temperature', 'units.system'];
+
 /**
- * Reads the house language, which every session carries and the sign-in screen speaks.
+ * Reads the house language, which the sign-in screen speaks too, and the units it reads in.
  *
- * Read on its own rather than with {@link readSettingValues}: it is asked on every sign-in and
- * every session read, by people who may not read the settings themselves. A missing row or a
- * language this build no longer carries reads as English rather than failing a sign-in.
+ * Read on their own rather than with {@link readSettingValues}: they are asked on every sign-in
+ * and every session read, by people who may not read the settings themselves. A missing row or a
+ * language this build no longer carries reads as English, and units it does not know as metric,
+ * rather than failing a sign-in.
  *
  * @param db - The database.
- * @returns The house language.
+ * @returns The language and the units.
  */
-export async function readHouseLocale(db: Database): Promise<SupportedLocale> {
-  const [row] = await db
-    .select({ value: schema.system.settings.value })
+export async function readHousePreferences(db: Database): Promise<HousePreferences> {
+  const rows = await db
+    .select({ key: schema.system.settings.key, value: schema.system.settings.value })
     .from(schema.system.settings)
-    .where(eq(schema.system.settings.key, 'house.locale'));
+    .where(inArray(schema.system.settings.key, PREFERENCE_KEYS));
+  const values = new Map(rows.map((row) => [row.key, row.value]));
+  const locale = values.get('house.locale');
+  const units = houseUnitsSchema.safeParse({
+    temperature: values.get('units.temperature'),
+    system: values.get('units.system'),
+  });
 
-  return resolveDisplayLocale(null, typeof row?.value === 'string' ? row.value : null);
+  return {
+    houseLocale: resolveDisplayLocale(null, typeof locale === 'string' ? locale : null),
+    houseUnits: units.success ? units.data : { temperature: 'celsius', system: 'metric' },
+  };
 }

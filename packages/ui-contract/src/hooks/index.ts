@@ -20,6 +20,7 @@ import type {
   EntitiesFilter,
   EntityPicture,
   EntityView,
+  FormatReading,
   History,
   HistoryQuery,
   Locale,
@@ -112,6 +113,18 @@ export function useViewer(): Viewer {
  */
 export function useLocale(): Locale {
   return hooks('useLocale')();
+}
+
+/**
+ * Writes the readings of entities as the interface does everywhere: the closest unit of their scale,
+ * or what their owner chose.
+ *
+ * A figure the extension works out itself - a sum, a forecast - is its own to write.
+ *
+ * @returns The writer: `format(entity).text`.
+ */
+export function useFormatReading(): FormatReading {
+  return hooks('useFormatReading', '2.2')();
 }
 
 /**

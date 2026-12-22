@@ -46,6 +46,7 @@ import type {
   EntitiesFilter,
   EntityPicture,
   EntityView,
+  FormatReading,
   FloatingProps,
   LiveOptions,
   LiveState,
@@ -105,6 +106,16 @@ import { signalled } from '@/lib/signalled';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { commandEntity, fetchDevices, fetchEntities, LIBRARY_QUERY_KEYS } from '@/library/api';
+import { NO_READING } from '@/library/entity-reading';
+import {
+  CELSIUS,
+  formatChange,
+  formatReading,
+  formatSetting,
+  settingChange,
+  type ReadingEntity,
+  type ReadingText,
+} from '@/library/reading-format';
 import { useLive, type LiveReading } from '@/live/live-store';
 import { newPageId, packageLive } from '@/live/package-live';
 import { usePreferences } from '@/settings/preferences';
@@ -240,7 +251,6 @@ export function viewOf(
   devices?: ReadonlyMap<string, string>,
 ): EntityView {
   const lastChanged = reading?.changedAt ?? entity.lastChanged ?? entity.lastUpdated;
-  const precision = entity.attributes['display_precision'];
 
   return {
     entityId: entity.entityId,
@@ -260,7 +270,7 @@ export function viewOf(
     lastChanged: lastChanged === null ? '' : new Date(lastChanged).toISOString(),
     unitOfMeasurement: entity.unitOfMeasurement,
     deviceClass: entity.deviceClass,
-    displayPrecision: typeof precision === 'number' ? precision : null,
+    displayPrecision: entity.displayPrecision ?? null,
   };
 }
 
@@ -736,6 +746,78 @@ function useLocale(): Locale {
 }
 
 /**
+ * Writes the readings of entities as the interface does.
+ *
+ * What an entity's owner chose is looked up here rather than put on the SDK's view of it: an
+ * extension computes with the stored unit, and never has to know how the number is read.
+ *
+ * @returns The writer.
+ */
+function useFormatReading(): FormatReading {
+  const entities = useQuery({
+    queryKey: LIBRARY_QUERY_KEYS.entities,
+    queryFn: signalled(fetchEntities),
+  }).data;
+
+  // The writer reads the house's units itself: it is a new one when they change.
+  const temperature = useSession((state) => state.user?.houseUnits?.temperature);
+  const system = useSession((state) => state.user?.houseUnits?.system);
+
+  return useMemo(() => {
+    const byId = new Map((entities ?? []).map((entity) => [String(entity.entityId), entity]));
+
+    /**
+     * What an entity's numbers are written from: a thermostat's are temperatures, whatever its row
+     * says.
+     *
+     * @param entity - The entity, as the SDK shows it.
+     * @returns Its class, its unit and what its owner chose.
+     */
+    const readAs = (entity: EntityView): ReadingEntity =>
+      entity.capabilities.thermostat === undefined
+        ? (byId.get(entity.entityId) ?? entity)
+        : CELSIUS;
+
+    /**
+     * Writes a number of an entity.
+     *
+     * @param entity - The entity.
+     * @param value - The number; its reading now when left out.
+     * @param unit - The unit to write it in, when it is to match others.
+     * @returns The reading.
+     */
+    const write = (entity: EntityView, value?: number, unit?: string | null): ReadingText => {
+      const { sensor_numeric: sensor, thermostat, number: setting } = entity.state;
+      const number =
+        value ?? sensor?.value ?? thermostat?.currentTemperature ?? setting?.value ?? undefined;
+
+      if (number === undefined) {
+        return { figure: NO_READING, unit: null, text: NO_READING };
+      }
+
+      return entity.capabilities.number === undefined
+        ? formatReading(number, readAs(entity), unit)
+        : formatSetting(number, entity);
+    };
+
+    return Object.assign(write, {
+      /**
+       * Writes how far a reading moved.
+       *
+       * @param entity - The entity.
+       * @param change - The difference.
+       * @returns It, or null when it rounds to nothing.
+       */
+      change: (entity: EntityView, change: number) =>
+        entity.capabilities.number === undefined
+          ? formatChange(change, readAs(entity))
+          : settingChange(change, entity),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the units are read when it writes
+  }, [entities, temperature, system]);
+}
+
+/**
  * The package's strings, in the viewer's language: its namespace of the interface's catalogues,
  * which its loader filled from the package's `locales/`.
  *
@@ -1053,6 +1135,7 @@ export const UI_HOOKS_HOST = {
   useEntityPicture,
   useTranslation: useExtensionStrings,
   useLocale,
+  useFormatReading,
   useTheme,
   useThemeColors,
   useViewer,

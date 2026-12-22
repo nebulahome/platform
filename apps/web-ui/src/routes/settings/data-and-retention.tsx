@@ -145,9 +145,9 @@ export function DataAndRetention() {
   const [isAsking, setAsking] = useState(false);
   const { isPending, loadError, stored, effective, draft, error, isBusy, edit, discard, save } =
     useSettingsDraft(async (changes) => {
-      // The house language is what the session carries for whoever follows it: read it back, so
-      // this page switches at once when its reader is one of them.
-      if ('house.locale' in changes) {
+      // The house language and its units come with the session: read it back, so this page
+      // switches at once.
+      if (Object.keys(changes).some((key) => key === 'house.locale' || key.startsWith('units.'))) {
         await refreshUser();
       }
     });
@@ -330,6 +330,31 @@ export function DataAndRetention() {
               ]}
               onChange={(next) => {
                 edit('units.temperature', next);
+              }}
+            />
+          }
+        />
+
+        <SettingsRow
+          searchId="units.system"
+          title={t('settings.data.measurements', 'Measurements')}
+          note={
+            <>
+              {settingDescription('units.system', stored.get('units.system')?.description)}
+              {provenance('units.system')}
+            </>
+          }
+          control={
+            <Segmented
+              label={t('settings.data.measurements', 'Measurements')}
+              disabled={!canWrite}
+              value={asWord(effective.get('units.system'), 'metric')}
+              options={[
+                { value: 'metric', label: t('firstRun.home.metric', 'Metric') },
+                { value: 'imperial', label: t('firstRun.home.imperial', 'Imperial') },
+              ]}
+              onChange={(next) => {
+                edit('units.system', next);
               }}
             />
           }

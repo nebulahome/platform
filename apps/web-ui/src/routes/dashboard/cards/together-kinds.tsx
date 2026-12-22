@@ -13,9 +13,9 @@ import { useTranslation } from 'react-i18next';
 
 import { AppIcon, cn, IconButton, Pill } from '@nebulahome/ui';
 
-import { numberFormat } from '@/i18n/formatters';
 import { defineMessage, text, translate } from '@/i18n/messages';
 import { paramsOf } from '@/library/entity-control';
+import { temperatureChange, temperatureText } from '@/library/reading-format';
 import {
   BarSlider,
   BigValue,
@@ -677,22 +677,6 @@ export function TogetherLocks(props: { readonly view: TogetherView }) {
   );
 }
 
-/**
- * How a temperature is written: one decimal.
- *
- * @returns The formatter, in the reader's language.
- */
-const temperature = (): Intl.NumberFormat =>
-  numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
-
-/**
- * How the ends of a range of targets are written: whole degrees bare, "20 – 22°".
- *
- * @returns The formatter, in the reader's language.
- */
-const rangeEnd = (): Intl.NumberFormat =>
-  numberFormat({ minimumFractionDigits: 0, maximumFractionDigits: 1 });
-
 /** What a thermostat that says nothing of its own steps moves by. */
 const STEP = 0.5;
 
@@ -737,15 +721,14 @@ export function TogetherClimate(props: { readonly view: TogetherView }) {
   // How far the targets were moved and not yet confirmed; a command left unanswered goes back.
   const shift = usePendingValue(0, view.reportedAt, command.sending === 'thermostat');
   const offset = command.hasFailed ? 0 : shift.shown;
-  const unit = members[0]?.entity.unitOfMeasurement ?? '°C';
   const tone = heating > 0 ? 'heat' : cooling > 0 ? 'cyan' : null;
   const glow = view.isOffline || tone === null ? undefined : `var(--color-${tone})`;
   const target =
     targets === null
       ? '—'
       : targets.min === targets.max
-        ? `${temperature().format(targets.min + offset)}°`
-        : `${rangeEnd().format(targets.min + offset)} – ${rangeEnd().format(targets.max + offset)}°`;
+        ? `${temperatureText(targets.min + offset).figure}°`
+        : `${temperatureText(targets.min + offset).figure} – ${temperatureText(targets.max + offset).figure}°`;
 
   /**
    * Moves every target one step, each from its own and within its own limits.
@@ -822,8 +805,8 @@ export function TogetherClimate(props: { readonly view: TogetherView }) {
       : now.min === now.max
         ? t('dashboard.cards.togetherCard.allOf', 'all {{count}}', { count: counted.length })
         : t('dashboard.cards.togetherCard.range', '{{min}} to {{max}}', {
-            min: temperature().format(now.min),
-            max: temperature().format(now.max),
+            min: temperatureText(now.min).figure,
+            max: temperatureText(now.max).figure,
           });
 
   /**
@@ -855,8 +838,8 @@ export function TogetherClimate(props: { readonly view: TogetherView }) {
    */
   const figure = (figureSize: 26 | 36 | 40) => (
     <BigValue
-      value={now === null ? '—' : temperature().format(now.average)}
-      unit={now === null ? undefined : unit}
+      value={now === null ? '—' : temperatureText(now.average).figure}
+      unit={now === null ? undefined : (temperatureText(now.average).unit ?? undefined)}
       size={now === null ? 22 : figureSize}
       className={view.isOffline || now === null ? 'text-foreground-subtle' : undefined}
     />
@@ -881,10 +864,10 @@ export function TogetherClimate(props: { readonly view: TogetherView }) {
       </CommandNote>
       {targets === null || targets.min === targets.max || size === '2x2' ? null : (
         <Caption>
-          {step === STEP
+          {step === STEP && temperatureText(step).unit === '°C'
             ? t('dashboard.cards.togetherCard.halfDegreeEach', 'half a degree each')
             : t('dashboard.cards.togetherCard.stepEach', '{{step}}° each', {
-                step: rangeEnd().format(step),
+                step: temperatureChange(step)?.figure ?? '',
               })}
         </Caption>
       )}
@@ -934,7 +917,7 @@ export function TogetherClimate(props: { readonly view: TogetherView }) {
             ? t('dashboard.cards.kit.offline', 'Offline')
             : thermostat?.currentTemperature === undefined
               ? '—'
-              : `${temperature().format(thermostat.currentTemperature)}°`
+              : `${temperatureText(thermostat.currentTemperature).figure}°`
         }
         height={height}
       />
@@ -993,7 +976,7 @@ export function TogetherClimate(props: { readonly view: TogetherView }) {
           now === null
             ? undefined
             : t('dashboard.cards.togetherCard.averageNow', '{{value}} average · {{range}}', {
-                value: `${temperature().format(now.average)} ${unit}`,
+                value: temperatureText(now.average).text,
                 range,
               }),
         )}

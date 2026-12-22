@@ -4,9 +4,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  displayUnitsOf,
   fromCanonical,
   getSensorClass,
   SENSOR_CLASS_LIST,
+  sensorClassSchema,
   sensorRegistrationIssue,
   toCanonical,
   type SensorUnit,
@@ -112,5 +114,47 @@ describe('sensor class catalogue', () => {
     expect(
       sensorRegistrationIssue({ deviceClass: undefined, unitOfMeasurement: '%' }),
     ).toBeUndefined();
+  });
+});
+
+describe('the units a reading is shown in', () => {
+  const power = getSensorClass('power');
+
+  it('says decimals for every numeric class but money', () => {
+    const silent = SENSOR_CLASS_LIST.filter(
+      (entry) => entry.valueKind === 'number' && entry.decimals === undefined,
+    );
+
+    expect(silent.map((entry) => entry.id)).toEqual(['monetary']);
+    expect(getSensorClass('temperature')?.decimals).toBe(1);
+  });
+
+  it('refuses a class without decimals, an unlisted unit and a list out of order', () => {
+    expect(sensorClassSchema.safeParse({ ...power, decimals: undefined }).success).toBe(false);
+    expect(sensorClassSchema.safeParse({ ...power, displayUnits: ['W', 'hp'] }).success).toBe(
+      false,
+    );
+    expect(sensorClassSchema.safeParse({ ...power, displayUnits: ['kW', 'W'] }).success).toBe(
+      false,
+    );
+    expect(sensorClassSchema.safeParse(power).success).toBe(true);
+  });
+
+  it('offers the units of one scale, whatever unit the reading is stored in', () => {
+    expect(displayUnitsOf('power', 'W', 'metric')).toEqual(['mW', 'W', 'kW', 'MW']);
+    expect(displayUnitsOf('power', 'kW', 'metric')).toEqual(['mW', 'W', 'kW', 'MW']);
+    expect(displayUnitsOf('distance', 'm', 'metric')).toEqual(['mm', 'cm', 'm', 'km']);
+    expect(displayUnitsOf('distance', 'm', 'imperial')).toEqual(['in', 'ft', 'mi']);
+    expect(displayUnitsOf('power', 'W', 'imperial')).toEqual(['mW', 'W', 'kW', 'MW']);
+  });
+
+  it('offers nothing where there is no choice', () => {
+    expect(displayUnitsOf('temperature', '°C', 'metric')).toEqual([]);
+    expect(displayUnitsOf('atmospheric_pressure', 'Pa', 'metric')).toEqual([]);
+    expect(displayUnitsOf('humidity', '%', 'metric')).toEqual([]);
+    expect(displayUnitsOf('power', 'hp', 'metric')).toEqual([]);
+    expect(displayUnitsOf('power', null, 'metric')).toEqual([]);
+    expect(displayUnitsOf('sparkle', 'W', 'metric')).toEqual([]);
+    expect(displayUnitsOf(null, 'W', 'metric')).toEqual([]);
   });
 });

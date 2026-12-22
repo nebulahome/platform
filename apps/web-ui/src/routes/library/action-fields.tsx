@@ -77,6 +77,7 @@ import {
   warmthGradient,
 } from '@/library/entity-control';
 import { capabilityLabel } from '@/library/entity-kind';
+import { temperatureText } from '@/library/reading-format';
 import { EntityFormulaInput } from '@/routes/library/aliases/entity-formula-input';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import { HttpRequestFields } from '@/routes/library/automation/http-request-fields';
@@ -1099,7 +1100,7 @@ function NumberFieldControl(props: {
         max={max}
         step={range?.temperatureStep ?? 0.5}
         value={number ?? Math.min(max, Math.max(min, 21))}
-        format={(next) => `${next.toFixed(1)} °C`}
+        format={(next) => temperatureText(next).text}
         onChange={onChange}
       />
     );

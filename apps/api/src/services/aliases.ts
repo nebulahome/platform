@@ -1454,7 +1454,7 @@ export async function createAlias(
           : {
               unitOfMeasurement: display.unit,
               deviceClass: display.deviceClass,
-              displayPrecision: display.precision,
+              displayDecimals: display.precision,
             }),
       })
       .returning({ id: schema.registry.entities.id });
@@ -1581,7 +1581,7 @@ export async function updateAlias(
         ...(body.isEnabled === undefined ? {} : { isEnabled: body.isEnabled }),
         unitOfMeasurement: display.unit,
         deviceClass: display.deviceClass,
-        displayPrecision: display.precision,
+        displayDecimals: display.precision,
         updatedAt: new Date(),
       })
       .where(eq(schema.registry.entities.id, row.rowId));

@@ -1,4 +1,4 @@
-import { A as Translation, B as CardSize, C as Telemetry, D as ToastMessage, E as ThemeColors, F as HistorySeries, H as EntityFieldFilter, I as StateHistoryPoint, L as TelemetryPoint, M as UiHooksHost, N as Viewer, O as Toasts, P as ChangeCause, R as TelemetryResolution, S as SendCommand, T as Theme, U as ExtensionSource, V as DeviceFieldFilter, W as EntityId, _ as PictureOptions, a as DeviceView, b as PlatformTarget, c as EntityPicture, d as HistoryQuery, f as HistoryWindow, g as OutsideTarget, h as OpenEntityCard, i as AreaView, j as TranslationValues, k as Translate, l as EntityView, m as Locale, n as AreaDraft, o as EntitiesFilter, p as LinkAttributes, r as AreaKind, s as EntityCardView, t as AreaActions, u as History, v as PlatformLinkProps, w as TelemetryQuery, x as PluralEnglish, y as PlatformNavigate, z as CardProps } from "./chunks/types.js";
+import { A as Toasts, B as TelemetryResolution, C as ReadingText, D as Theme, E as TelemetryQuery, F as Viewer, G as ExtensionSource, H as CardSize, I as ChangeCause, K as EntityId, L as HistorySeries, M as Translation, N as TranslationValues, O as ThemeColors, P as UiHooksHost, R as StateHistoryPoint, S as PluralEnglish, T as Telemetry, U as DeviceFieldFilter, V as CardProps, W as EntityFieldFilter, _ as OutsideTarget, a as DeviceView, b as PlatformNavigate, c as EntityPicture, d as History, f as HistoryQuery, g as OpenEntityCard, h as Locale, i as AreaView, j as Translate, k as ToastMessage, l as EntityView, m as LinkAttributes, n as AreaDraft, o as EntitiesFilter, p as HistoryWindow, r as AreaKind, s as EntityCardView, t as AreaActions, u as FormatReading, v as PictureOptions, w as SendCommand, x as PlatformTarget, y as PlatformLinkProps, z as TelemetryPoint } from "./chunks/types.js";
 import { ReactElement } from "react";
 //#region ../ui-contract/dist/hooks/index.d.ts
 /**
@@ -42,6 +42,15 @@ export declare function useViewer(): Viewer;
  * @returns Them, for `Intl`.
  */
 export declare function useLocale(): Locale;
+/**
+ * Writes the readings of entities as the interface does everywhere: the closest unit of their scale,
+ * or what their owner chose.
+ *
+ * A figure the extension works out itself - a sum, a forecast - is its own to write.
+ *
+ * @returns The writer: `format(entity).text`.
+ */
+export declare function useFormatReading(): FormatReading;
 /**
  * The extension's strings in the viewer's language, from the catalogues in its `locales` folder.
  *
@@ -179,4 +188,4 @@ export declare function useUnsavedGuard(isDirty: boolean): void;
  */
 export declare function useReducedMotion(): boolean;
 //#endregion
-export type { AreaActions, AreaDraft, AreaKind, AreaView, CardProps, CardSize, ChangeCause, DeviceFieldFilter, DeviceView, EntitiesFilter, EntityCardView, EntityFieldFilter, EntityPicture, EntityView, ExtensionSource, History, HistoryQuery, HistorySeries, HistoryWindow, LinkAttributes, Locale, OpenEntityCard, OutsideTarget, PictureOptions, PlatformLinkProps, PlatformNavigate, PlatformTarget, PluralEnglish, SendCommand, StateHistoryPoint, Telemetry, TelemetryPoint, TelemetryQuery, TelemetryResolution, Theme, ThemeColors, ToastMessage, Toasts, Translate, Translation, TranslationValues, UiHooksHost, Viewer };
+export type { AreaActions, AreaDraft, AreaKind, AreaView, CardProps, CardSize, ChangeCause, DeviceFieldFilter, DeviceView, EntitiesFilter, EntityCardView, EntityFieldFilter, EntityPicture, EntityView, ExtensionSource, FormatReading, History, HistoryQuery, HistorySeries, HistoryWindow, LinkAttributes, Locale, OpenEntityCard, OutsideTarget, PictureOptions, PlatformLinkProps, PlatformNavigate, PlatformTarget, PluralEnglish, ReadingText, SendCommand, StateHistoryPoint, Telemetry, TelemetryPoint, TelemetryQuery, TelemetryResolution, Theme, ThemeColors, ToastMessage, Toasts, Translate, Translation, TranslationValues, UiHooksHost, Viewer };

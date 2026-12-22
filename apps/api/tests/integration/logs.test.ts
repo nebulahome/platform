@@ -269,6 +269,13 @@ describe('GET /logs/problems/:fingerprint', () => {
     expect(detail.steps.at(-1)?.message).toBe('Socket did not open now');
   });
 
+  it('is the occurrence asked for, when it happened again since', async () => {
+    const until = new Date(Date.now() - 3_600_000).toISOString();
+    const detail = await read<LogProblemDetail>(`/problems/${socket}?until=${until}`);
+
+    expect(detail.line.message).toBe('Socket did not open');
+  });
+
   it('answers 404 for a problem no line is kept of', async () => {
     const response = await server.inject({
       method: 'GET',
@@ -278,6 +285,49 @@ describe('GET /logs/problems/:fingerprint', () => {
 
     expect(response.statusCode).toBe(404);
   });
+});
+
+it('tells who asked to nobody the audit trail is closed to, in any of the ways to read a line', async () => {
+  await write({
+    secondsAgo: 100,
+    message: 'Handled',
+    traceId: `${run}-who`,
+    context: { userId: 'u-1', status: 204 },
+  });
+
+  const who = `${mine}&trace=${run}-who`;
+  const line = async (...permissions: string[]) =>
+    (await read<{ items: LogLineView[] }>(`?${who}`, ...permissions)).items[0]?.context;
+
+  expect(await line('audit:read')).toEqual({ userId: 'u-1', status: 204 });
+  expect(await line()).toEqual({ status: 204 });
+
+  const file = await server.inject({
+    method: 'GET',
+    url: `/api/v1/logs.txt?${who}`,
+    headers: { authorization: await bearer('logs:read') },
+  });
+
+  expect(file.body).toContain('Handled');
+  expect(file.body).not.toContain('u-1');
+});
+
+it('refuses a cursor nobody was given', async () => {
+  const cursor = Buffer.from('{"key":"x"}').toString('base64url');
+
+  for (const url of [
+    `/logs?cursor=${cursor}`,
+    `/logs/tail?since=${cursor}`,
+    `/audit?cursor=${cursor}`,
+  ]) {
+    const response = await server.inject({
+      method: 'GET',
+      url: `/api/v1${url}`,
+      headers: { authorization: await bearer('logs:read', 'audit:read') },
+    });
+
+    expect(response.statusCode, url).toBe(400);
+  }
 });
 
 describe('GET /logs/tail', () => {

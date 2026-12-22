@@ -10,10 +10,9 @@
 import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { EntityView } from '@nebulahome/contracts';
 import { cn, Segmented } from '@nebulahome/ui';
 
-import { dateTimeFormat, numberFormat } from '@/i18n/formatters';
+import { dateTimeFormat } from '@/i18n/formatters';
 import { translate } from '@/i18n/messages';
 import { clockText } from '@/lib/format-time';
 import type { HistoryRange, TimeWindow } from '@/library/history-series';
@@ -64,44 +63,6 @@ export function stateCaption(model: EntityCardModel, hasValue: boolean): string 
   }
 
   return hasValue ? null : translate('dashboard.cards.readingParts.noReadingYet', 'No reading yet');
-}
-
-/**
- * How many decimals a reading is written with: its own precision when it declares one, else as
- * many as it has, up to three under one (a price) and two otherwise.
- *
- * @param value - The reading.
- * @param entity - Its declared precision.
- * @returns The decimals: 1 for 21.4, 2 for 3.42, 3 for 0.098.
- */
-export function decimalsOf(value: number, entity: Pick<EntityView, 'displayPrecision'>): number {
-  if (entity.displayPrecision !== undefined && entity.displayPrecision !== null) {
-    return entity.displayPrecision;
-  }
-
-  const rounded = Number(value.toFixed(Math.abs(value) < 1 && value !== 0 ? 3 : 2));
-
-  return String(rounded).split('.')[1]?.length ?? 0;
-}
-
-/**
- * Writes a reading, or a number worked out from readings - an average, a change - with the
- * decimals the reading itself shows.
- *
- * @param value - The number.
- * @param entity - Its declared precision.
- * @param decimals - How many decimals at most; the number's own by default.
- * @returns "21.4", "3.42", "0.098".
- */
-export function formatReading(
-  value: number,
-  entity: Pick<EntityView, 'displayPrecision'>,
-  decimals: number = decimalsOf(value, entity),
-): string {
-  return numberFormat({
-    minimumFractionDigits: Math.min(decimals, entity.displayPrecision ?? 0),
-    maximumFractionDigits: decimals,
-  }).format(value);
 }
 
 /** How wide the line's drawing is, in its own units; it is stretched to the card's width. */

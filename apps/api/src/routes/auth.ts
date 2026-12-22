@@ -36,7 +36,6 @@ import {
   type SessionAuthMethod,
   type SessionUser,
   type SessionUserSso,
-  type SupportedLocale,
   UpstreamError,
 } from '@nebulahome/contracts';
 import { isSealed, schema, sealSecret } from '@nebulahome/db';
@@ -69,7 +68,7 @@ import { requireSession } from '../http/guard.js';
 import { definePublicRoute, defineRoute, type RouteEnvironment } from '../http/route.js';
 import { auditOrigin } from '../services/audit.js';
 import { readAvatarUrl } from '../services/avatars.js';
-import { readHouseLocale } from '../services/settings.js';
+import { readHousePreferences, type HousePreferences } from '../services/settings.js';
 import {
   evaluateGroupAccess,
   loadRolesById,
@@ -184,7 +183,7 @@ export async function readSessionUserSso(
  * @param permissions - Their resolved grants.
  * @param isTwoFactorEnabled - Whether they have confirmed a second factor.
  * @param avatarUrl - Their picture, or null when they have not set one.
- * @param houseLocale - The house language, which they read while they have chosen none.
+ * @param house - The house language, which they read while they have chosen none, and its units.
  * @param extras - Optional auth method, SSO summary, and re-authentication grace expiry.
  * @returns The session user.
  */
@@ -193,7 +192,7 @@ export function toSessionUser(
   permissions: readonly GrantedPermission[],
   isTwoFactorEnabled: boolean,
   avatarUrl: string | null,
-  houseLocale: SupportedLocale,
+  house: HousePreferences,
   extras: SessionUserExtras = {},
 ): SessionUser {
   const emailCheck = user.email === null ? null : validEmailSchema.safeParse(user.email);
@@ -208,7 +207,7 @@ export function toSessionUser(
     avatarUrl,
     // A language a later build stopped carrying reads as no choice, not as a failed sign-in.
     locale: isSupportedLocale(user.locale) ? user.locale : null,
-    houseLocale,
+    ...house,
     timezone: user.timezone,
     isTwoFactorEnabled,
     mustChangePassword: user.mustChangePassword,
@@ -239,25 +238,23 @@ export async function issueSession(
   const refresh = generateOpaqueToken();
   const authMethod = request.authMethod ?? 'password';
 
-  const [permissions, isTwoFactorEnabled, avatarUrl, houseLocale, sso, session] = await Promise.all(
-    [
-      readIdentityGrants(context.db, user, (roleGrants, userGrants) =>
-        resolveGrants(roleGrants, userGrants, now),
-      ),
-      hasConfirmedTotp(context.db, user.id),
-      readAvatarUrl(context.db, user.id),
-      readHouseLocale(context.db),
-      readSessionUserSso(context.db, user.id),
-      openSession(context.db, {
-        userId: user.id,
-        ipAddress: request.ipAddress,
-        userAgent: request.userAgent,
-        refreshDigest: refresh.digest,
-        now,
-        authMethod,
-      }),
-    ],
-  );
+  const [permissions, isTwoFactorEnabled, avatarUrl, house, sso, session] = await Promise.all([
+    readIdentityGrants(context.db, user, (roleGrants, userGrants) =>
+      resolveGrants(roleGrants, userGrants, now),
+    ),
+    hasConfirmedTotp(context.db, user.id),
+    readAvatarUrl(context.db, user.id),
+    readHousePreferences(context.db),
+    readSessionUserSso(context.db, user.id),
+    openSession(context.db, {
+      userId: user.id,
+      ipAddress: request.ipAddress,
+      userAgent: request.userAgent,
+      refreshDigest: refresh.digest,
+      now,
+      authMethod,
+    }),
+  ]);
 
   const accessToken = await signAccessToken(
     {
@@ -285,7 +282,7 @@ export async function issueSession(
       expiresIn: ACCESS_TOKEN_TTL_SECONDS,
       refreshToken: refresh.secret,
     },
-    user: toSessionUser(user, permissions, isTwoFactorEnabled, avatarUrl, houseLocale, {
+    user: toSessionUser(user, permissions, isTwoFactorEnabled, avatarUrl, house, {
       authMethod,
       sso,
       reauthValidUntil: context.reauth.validUntil(session.sessionId),
@@ -1359,7 +1356,7 @@ export function registerAuthRoutes(environment: RouteEnvironment, context: ApiCo
         readSessionUserSso(context.db, user.id),
       ]);
       const avatarUrl = await readAvatarUrl(context.db, user.id);
-      const houseLocale = await readHouseLocale(context.db);
+      const house = await readHousePreferences(context.db);
 
       const accessToken = await signAccessToken(
         {
@@ -1381,7 +1378,7 @@ export function registerAuthRoutes(environment: RouteEnvironment, context: ApiCo
           expiresIn: ACCESS_TOKEN_TTL_SECONDS,
           refreshToken: next.secret,
         },
-        user: toSessionUser(user, permissions, isTwoFactorEnabled, avatarUrl, houseLocale, {
+        user: toSessionUser(user, permissions, isTwoFactorEnabled, avatarUrl, house, {
           authMethod: narrowAuthMethod(record.authMethod),
           sso,
           reauthValidUntil: context.reauth.validUntil(record.sessionId),
@@ -1473,31 +1470,24 @@ export function registerAuthRoutes(environment: RouteEnvironment, context: ApiCo
         throw new AuthenticationError('This account no longer exists');
       }
 
-      const [isTwoFactorEnabled, avatarUrl, houseLocale, sessionSummary, sso] = await Promise.all([
+      const [isTwoFactorEnabled, avatarUrl, house, sessionSummary, sso] = await Promise.all([
         hasConfirmedTotp(context.db, user.id),
         readAvatarUrl(context.db, user.id),
-        readHouseLocale(context.db),
+        readHousePreferences(context.db),
         route.identity.sessionId === undefined
           ? Promise.resolve(undefined)
           : findSessionSummary(context.db, route.identity.sessionId),
         readSessionUserSso(context.db, user.id),
       ]);
 
-      return toSessionUser(
-        user,
-        route.identity.permissions,
-        isTwoFactorEnabled,
-        avatarUrl,
-        houseLocale,
-        {
-          ...(sessionSummary === undefined ? {} : { authMethod: sessionSummary.authMethod }),
-          sso,
-          reauthValidUntil:
-            route.identity.sessionId === undefined
-              ? null
-              : context.reauth.validUntil(route.identity.sessionId),
-        },
-      );
+      return toSessionUser(user, route.identity.permissions, isTwoFactorEnabled, avatarUrl, house, {
+        ...(sessionSummary === undefined ? {} : { authMethod: sessionSummary.authMethod }),
+        sso,
+        reauthValidUntil:
+          route.identity.sessionId === undefined
+            ? null
+            : context.reauth.validUntil(route.identity.sessionId),
+      });
     },
   );
 }

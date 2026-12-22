@@ -73,6 +73,17 @@ describe('entityUpdateSchema', () => {
     expect(entityUpdateSchema.safeParse({ tagIds: ['exterior'] }).success).toBe(false);
   });
 
+  it('takes the unit and the decimals a reading is shown with, or null for the usual ones', () => {
+    expect(entityUpdateSchema.parse({ displayUnit: 'kW' })).toEqual({ displayUnit: 'kW' });
+    expect(entityUpdateSchema.parse({ displayDecimals: 0 })).toEqual({ displayDecimals: 0 });
+    expect(entityUpdateSchema.parse({ displayUnit: null, displayDecimals: null })).toEqual({
+      displayUnit: null,
+      displayDecimals: null,
+    });
+    expect(entityUpdateSchema.safeParse({ displayDecimals: 7 }).success).toBe(false);
+    expect(entityUpdateSchema.safeParse({ displayUnit: '' }).success).toBe(false);
+  });
+
   it('never takes the identifier: renaming changes the name, not the address', () => {
     expect(entityUpdateSchema.safeParse({ entityId: 'switch.other' }).success).toBe(false);
   });

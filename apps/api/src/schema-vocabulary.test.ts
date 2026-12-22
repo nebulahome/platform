@@ -111,7 +111,7 @@ describe('the vocabularies the database constrains', () => {
 
 /**
  * Reads the rows the migrations seed into `system.settings`: what each inserts, less what a later
- * one deletes (0006 split two settings into one per component), as a later one leaves it (0029 moved
+ * one deletes (0006 split two settings into one per component), as a later one leaves it (0030 moved
  * the level lines are saved from).
  *
  * @returns Each seeded key with the value it is seeded with.

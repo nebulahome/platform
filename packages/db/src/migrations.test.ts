@@ -76,7 +76,8 @@ describe('the migration set', () => {
       '0026_targets.sql',
       '0027_sso.sql',
       '0028_backup_archives.sql',
-      '0029_logs.sql',
+      '0029_entity_display.sql',
+      '0030_logs.sql',
     ]);
   });
 
@@ -110,7 +111,7 @@ describe('the brokers migrations', () => {
     // The backup catalog: written by backup alone.
     '0028_backup_archives.sql',
     // The log lines: written by `logger` alone.
-    '0029_logs.sql',
+    '0030_logs.sql',
   ];
   const later = files.slice(1).filter(({ name }) => !CORE_MIGRATIONS.includes(name));
 
@@ -189,7 +190,7 @@ describe('the brokers migrations', () => {
 });
 
 describe('the logs migration', () => {
-  const logs = files.find(({ name }) => name === '0029_logs.sql')?.sql ?? '';
+  const logs = files.find(({ name }) => name === '0030_logs.sql')?.sql ?? '';
 
   it('refuses to drop a table that has rows', () => {
     expect(logs.indexOf('RAISE EXCEPTION')).toBeLessThan(logs.indexOf('DROP TABLE history.logs;'));

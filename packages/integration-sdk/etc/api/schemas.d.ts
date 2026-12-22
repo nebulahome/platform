@@ -104,8 +104,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -128,8 +128,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -157,8 +157,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -189,8 +189,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -215,8 +215,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -245,8 +245,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -275,8 +275,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -326,8 +326,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -354,8 +354,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -380,8 +380,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -411,8 +411,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         use: z.ZodEnum<{
           latitude: "latitude";
           longitude: "longitude";
-          username: "username";
           password: "password";
+          username: "username";
           host: "host";
           port: "port";
           token: "token";
@@ -435,8 +435,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         use: z.ZodOptional<z.ZodEnum<{
           latitude: "latitude";
           longitude: "longitude";
-          username: "username";
           password: "password";
+          username: "username";
           host: "host";
           port: "port";
           token: "token";
@@ -464,8 +464,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         use: z.ZodOptional<z.ZodEnum<{
           latitude: "latitude";
           longitude: "longitude";
-          username: "username";
           password: "password";
+          username: "username";
           host: "host";
           port: "port";
           token: "token";
@@ -496,8 +496,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         use: z.ZodOptional<z.ZodEnum<{
           latitude: "latitude";
           longitude: "longitude";
-          username: "username";
           password: "password";
+          username: "username";
           host: "host";
           port: "port";
           token: "token";
@@ -522,8 +522,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         use: z.ZodOptional<z.ZodEnum<{
           latitude: "latitude";
           longitude: "longitude";
-          username: "username";
           password: "password";
+          username: "username";
           host: "host";
           port: "port";
           token: "token";
@@ -552,8 +552,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         use: z.ZodOptional<z.ZodEnum<{
           latitude: "latitude";
           longitude: "longitude";
-          username: "username";
           password: "password";
+          username: "username";
           host: "host";
           port: "port";
           token: "token";
@@ -582,8 +582,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         use: z.ZodOptional<z.ZodEnum<{
           latitude: "latitude";
           longitude: "longitude";
-          username: "username";
           password: "password";
+          username: "username";
           host: "host";
           port: "port";
           token: "token";
@@ -633,8 +633,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         use: z.ZodOptional<z.ZodEnum<{
           latitude: "latitude";
           longitude: "longitude";
-          username: "username";
           password: "password";
+          username: "username";
           host: "host";
           port: "port";
           token: "token";
@@ -661,8 +661,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         use: z.ZodOptional<z.ZodEnum<{
           latitude: "latitude";
           longitude: "longitude";
-          username: "username";
           password: "password";
+          username: "username";
           host: "host";
           port: "port";
           token: "token";
@@ -687,8 +687,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         use: z.ZodOptional<z.ZodEnum<{
           latitude: "latitude";
           longitude: "longitude";
-          username: "username";
           password: "password";
+          username: "username";
           host: "host";
           port: "port";
           token: "token";
@@ -720,7 +720,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         patternMessage?: string | undefined;
         minLength?: number | undefined;
         default?: string | undefined;
-        use?: "host" | "port" | "latitude" | "longitude" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        use?: "host" | "port" | "latitude" | "longitude" | "password" | "username" | "token" | "apiKey" | "serial" | "unitId" | undefined;
         help?: string | undefined;
         shownWhen?: {
           key: string;
@@ -738,7 +738,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         pattern?: string | undefined;
         patternMessage?: string | undefined;
         minLength?: number | undefined;
-        use?: "host" | "port" | "latitude" | "longitude" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        use?: "host" | "port" | "latitude" | "longitude" | "password" | "username" | "token" | "apiKey" | "serial" | "unitId" | undefined;
         help?: string | undefined;
         shownWhen?: {
           key: string;
@@ -759,7 +759,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         default?: number | undefined;
         warnBelow?: number | undefined;
         warning?: string | undefined;
-        use?: "host" | "port" | "latitude" | "longitude" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        use?: "host" | "port" | "latitude" | "longitude" | "password" | "username" | "token" | "apiKey" | "serial" | "unitId" | undefined;
         help?: string | undefined;
         shownWhen?: {
           key: string;
@@ -774,7 +774,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         label: string;
         isRequired: boolean;
         default?: boolean | undefined;
-        use?: "host" | "port" | "latitude" | "longitude" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        use?: "host" | "port" | "latitude" | "longitude" | "password" | "username" | "token" | "apiKey" | "serial" | "unitId" | undefined;
         help?: string | undefined;
         shownWhen?: {
           key: string;
@@ -793,7 +793,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         label: string;
         isRequired: boolean;
         default?: string | undefined;
-        use?: "host" | "port" | "latitude" | "longitude" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        use?: "host" | "port" | "latitude" | "longitude" | "password" | "username" | "token" | "apiKey" | "serial" | "unitId" | undefined;
         help?: string | undefined;
         shownWhen?: {
           key: string;
@@ -812,7 +812,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         placeholder?: string | undefined;
         pattern?: string | undefined;
         patternMessage?: string | undefined;
-        use?: "host" | "port" | "latitude" | "longitude" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        use?: "host" | "port" | "latitude" | "longitude" | "password" | "username" | "token" | "apiKey" | "serial" | "unitId" | undefined;
         help?: string | undefined;
         shownWhen?: {
           key: string;
@@ -828,7 +828,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         isRequired: boolean;
         domains?: ("number" | "image" | "light" | "switch" | "sensor" | "binary_sensor" | "cover" | "lock" | "climate" | "media_player" | "camera" | "button" | "event" | "update" | "lawn_mower" | "select" | "time" | "vacuum" | "fan" | "device_tracker" | "geo_location" | "custom" | "alias")[] | undefined;
         capabilities?: string[] | undefined;
-        use?: "host" | "port" | "latitude" | "longitude" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        use?: "host" | "port" | "latitude" | "longitude" | "password" | "username" | "token" | "apiKey" | "serial" | "unitId" | undefined;
         help?: string | undefined;
         shownWhen?: {
           key: string;
@@ -845,7 +845,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         vendor?: string | undefined;
         drivers?: string[] | undefined;
         models?: string[] | undefined;
-        use?: "host" | "port" | "latitude" | "longitude" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        use?: "host" | "port" | "latitude" | "longitude" | "password" | "username" | "token" | "apiKey" | "serial" | "unitId" | undefined;
         help?: string | undefined;
         shownWhen?: {
           key: string;
@@ -860,7 +860,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         label: string;
         isRequired: boolean;
         default?: string | undefined;
-        use?: "host" | "port" | "latitude" | "longitude" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        use?: "host" | "port" | "latitude" | "longitude" | "password" | "username" | "token" | "apiKey" | "serial" | "unitId" | undefined;
         help?: string | undefined;
         shownWhen?: {
           key: string;
@@ -874,7 +874,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       constants: Record<string, string | number | boolean>;
       fields: ({
         key: string;
-        use: "host" | "port" | "latitude" | "longitude" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId";
+        use: "host" | "port" | "latitude" | "longitude" | "password" | "username" | "token" | "apiKey" | "serial" | "unitId";
         help?: string | undefined;
         isRequired?: boolean | undefined;
         fromAccount?: boolean | undefined;
@@ -889,7 +889,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         patternMessage?: string | undefined;
         minLength?: number | undefined;
         default?: string | undefined;
-        use?: "host" | "port" | "latitude" | "longitude" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        use?: "host" | "port" | "latitude" | "longitude" | "password" | "username" | "token" | "apiKey" | "serial" | "unitId" | undefined;
         help?: string | undefined;
         shownWhen?: {
           key: string;
@@ -907,7 +907,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         pattern?: string | undefined;
         patternMessage?: string | undefined;
         minLength?: number | undefined;
-        use?: "host" | "port" | "latitude" | "longitude" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        use?: "host" | "port" | "latitude" | "longitude" | "password" | "username" | "token" | "apiKey" | "serial" | "unitId" | undefined;
         help?: string | undefined;
         shownWhen?: {
           key: string;
@@ -928,7 +928,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         default?: number | undefined;
         warnBelow?: number | undefined;
         warning?: string | undefined;
-        use?: "host" | "port" | "latitude" | "longitude" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        use?: "host" | "port" | "latitude" | "longitude" | "password" | "username" | "token" | "apiKey" | "serial" | "unitId" | undefined;
         help?: string | undefined;
         shownWhen?: {
           key: string;
@@ -943,7 +943,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         label: string;
         isRequired: boolean;
         default?: boolean | undefined;
-        use?: "host" | "port" | "latitude" | "longitude" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        use?: "host" | "port" | "latitude" | "longitude" | "password" | "username" | "token" | "apiKey" | "serial" | "unitId" | undefined;
         help?: string | undefined;
         shownWhen?: {
           key: string;
@@ -962,7 +962,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         label: string;
         isRequired: boolean;
         default?: string | undefined;
-        use?: "host" | "port" | "latitude" | "longitude" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        use?: "host" | "port" | "latitude" | "longitude" | "password" | "username" | "token" | "apiKey" | "serial" | "unitId" | undefined;
         help?: string | undefined;
         shownWhen?: {
           key: string;
@@ -981,7 +981,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         placeholder?: string | undefined;
         pattern?: string | undefined;
         patternMessage?: string | undefined;
-        use?: "host" | "port" | "latitude" | "longitude" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        use?: "host" | "port" | "latitude" | "longitude" | "password" | "username" | "token" | "apiKey" | "serial" | "unitId" | undefined;
         help?: string | undefined;
         shownWhen?: {
           key: string;
@@ -997,7 +997,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         isRequired: boolean;
         domains?: ("number" | "image" | "light" | "switch" | "sensor" | "binary_sensor" | "cover" | "lock" | "climate" | "media_player" | "camera" | "button" | "event" | "update" | "lawn_mower" | "select" | "time" | "vacuum" | "fan" | "device_tracker" | "geo_location" | "custom" | "alias")[] | undefined;
         capabilities?: string[] | undefined;
-        use?: "host" | "port" | "latitude" | "longitude" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        use?: "host" | "port" | "latitude" | "longitude" | "password" | "username" | "token" | "apiKey" | "serial" | "unitId" | undefined;
         help?: string | undefined;
         shownWhen?: {
           key: string;
@@ -1014,7 +1014,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         vendor?: string | undefined;
         drivers?: string[] | undefined;
         models?: string[] | undefined;
-        use?: "host" | "port" | "latitude" | "longitude" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        use?: "host" | "port" | "latitude" | "longitude" | "password" | "username" | "token" | "apiKey" | "serial" | "unitId" | undefined;
         help?: string | undefined;
         shownWhen?: {
           key: string;
@@ -1029,7 +1029,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         label: string;
         isRequired: boolean;
         default?: string | undefined;
-        use?: "host" | "port" | "latitude" | "longitude" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        use?: "host" | "port" | "latitude" | "longitude" | "password" | "username" | "token" | "apiKey" | "serial" | "unitId" | undefined;
         help?: string | undefined;
         shownWhen?: {
           key: string;
@@ -1184,8 +1184,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -1208,8 +1208,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -1237,8 +1237,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -1269,8 +1269,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -1295,8 +1295,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -1325,8 +1325,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -1355,8 +1355,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -1406,8 +1406,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -1434,8 +1434,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -1460,8 +1460,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -1638,8 +1638,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -1662,8 +1662,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -1691,8 +1691,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -1723,8 +1723,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -1749,8 +1749,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -1779,8 +1779,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -1809,8 +1809,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -1860,8 +1860,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -1888,8 +1888,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -1914,8 +1914,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -1975,8 +1975,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -1999,8 +1999,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2028,8 +2028,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2060,8 +2060,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2086,8 +2086,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2116,8 +2116,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2146,8 +2146,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2197,8 +2197,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2225,8 +2225,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2251,8 +2251,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2330,8 +2330,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2354,8 +2354,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2383,8 +2383,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2415,8 +2415,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2441,8 +2441,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2471,8 +2471,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2501,8 +2501,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2552,8 +2552,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2580,8 +2580,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2606,8 +2606,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2674,8 +2674,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2698,8 +2698,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2727,8 +2727,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2759,8 +2759,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2785,8 +2785,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2815,8 +2815,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2845,8 +2845,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2896,8 +2896,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2924,8 +2924,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -2950,8 +2950,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3018,8 +3018,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3042,8 +3042,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3071,8 +3071,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3103,8 +3103,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3129,8 +3129,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3159,8 +3159,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3189,8 +3189,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3240,8 +3240,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3268,8 +3268,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3294,8 +3294,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3380,8 +3380,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3404,8 +3404,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3433,8 +3433,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3465,8 +3465,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3491,8 +3491,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3521,8 +3521,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3551,8 +3551,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3602,8 +3602,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3630,8 +3630,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3656,8 +3656,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3740,8 +3740,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3764,8 +3764,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3793,8 +3793,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3825,8 +3825,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3851,8 +3851,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3881,8 +3881,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3911,8 +3911,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3962,8 +3962,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -3990,8 +3990,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4016,8 +4016,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4224,8 +4224,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4248,8 +4248,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4277,8 +4277,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4309,8 +4309,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4335,8 +4335,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4365,8 +4365,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4395,8 +4395,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4446,8 +4446,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4474,8 +4474,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4500,8 +4500,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4542,8 +4542,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4566,8 +4566,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4595,8 +4595,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4627,8 +4627,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4653,8 +4653,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4683,8 +4683,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4713,8 +4713,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4764,8 +4764,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4792,8 +4792,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4818,8 +4818,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4932,8 +4932,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4956,8 +4956,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -4985,8 +4985,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -5017,8 +5017,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -5043,8 +5043,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -5073,8 +5073,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -5103,8 +5103,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -5154,8 +5154,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -5182,8 +5182,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -5208,8 +5208,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -5420,6 +5420,10 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         total_increasing: "total_increasing";
       }>>;
       displayPrecision: z.ZodOptional<z.ZodInt>;
+      display: z.ZodOptional<z.ZodObject<{
+        unit: z.ZodOptional<z.ZodString>;
+        decimals: z.ZodOptional<z.ZodInt>;
+      }, z.core.$strict>>;
       link: z.ZodOptional<z.ZodObject<{
         matter: z.ZodOptional<z.ZodObject<{
           endpoint: z.ZodInt;
@@ -5477,8 +5481,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -5501,8 +5505,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -5530,8 +5534,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -5562,8 +5566,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -5588,8 +5592,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -5618,8 +5622,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -5648,8 +5652,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -5699,8 +5703,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -5727,8 +5731,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";
@@ -5753,8 +5757,8 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       use: z.ZodOptional<z.ZodEnum<{
         latitude: "latitude";
         longitude: "longitude";
-        username: "username";
         password: "password";
+        username: "username";
         host: "host";
         port: "port";
         token: "token";

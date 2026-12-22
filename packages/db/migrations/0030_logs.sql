@@ -1,4 +1,4 @@
--- 0029_logs.sql
+-- 0030_logs.sql
 --
 -- What `logger` writes: every service's lines, with who wrote them (a service, an integration, a
 -- package, the browser), the device they are about, and what makes two problems the same one.
@@ -16,7 +16,7 @@
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM history.logs LIMIT 1) THEN
-    RAISE EXCEPTION 'history.logs has rows: 0029 would delete them';
+    RAISE EXCEPTION 'history.logs has rows: 0030 would delete them';
   END IF;
 END
 $$;
@@ -74,6 +74,15 @@ GRANT INSERT ON system.audit_log TO nebula_backup;
 INSERT INTO system.settings (key, value, schema_ref) VALUES
   ('logs.docker.level', '"problems"'::jsonb, 'settings:logs.docker.level'),
   ('logs.docker.hidden', '["lock", "camera", "position", "calendar"]'::jsonb, 'settings:logs.docker.hidden');
+
+-- A lock commanded by hand left the whole command in the audit trail, the code it was opened with
+-- included. From here on an entry keeps the command's name, as a scene's always did, and the codes
+-- already written are taken out: this is the only thing ever changed in what the trail says.
+UPDATE system.audit_log
+  SET details = jsonb_set(details, '{command}', details #> '{command,command}')
+  WHERE action = 'entity.command'
+    AND jsonb_typeof(details -> 'command') = 'object'
+    AND details #> '{command,command}' IS NOT NULL;
 
 -- Nothing read this value before, and 20 meant "with every step".
 UPDATE system.settings SET value = '30'::jsonb

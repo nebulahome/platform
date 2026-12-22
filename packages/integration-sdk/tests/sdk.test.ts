@@ -459,7 +459,7 @@ describe('cards', () => {
     const cards = entry.default['cards'] as Record<string, () => Promise<unknown>>;
     const locales = entry.default['locales'] as Record<string, () => Promise<{ default: unknown }>>;
 
-    expect(entry.default).toMatchObject({ kind: 'nebula.ui', contract: '2.1' });
+    expect(entry.default).toMatchObject({ kind: 'nebula.ui', contract: '2.2' });
     expect(Object.keys(cards)).toEqual(['light']);
     expect(typeof (await cards['light']?.())).toBe('function');
     expect((await locales['en']?.())?.default).toEqual({ cards: { light: { on: 'On' } } });

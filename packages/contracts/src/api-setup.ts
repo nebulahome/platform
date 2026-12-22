@@ -12,6 +12,7 @@ import { authenticatedResponseSchema } from './api-auth.js';
 import { latitudeSchema, longitudeSchema } from './areas.js';
 import { timeZoneSchema } from './backup.js';
 import { DEFAULT_LOCALE, supportedLocaleSchema } from './locale.js';
+import { TEMPERATURE_UNITS, UNIT_SYSTEMS } from './sensor-classes.js';
 import { tagNameSchema } from './tags.js';
 
 /** What `GET /api/v1/setup` answers. */
@@ -46,7 +47,8 @@ export const setupHomeSchema = z.object({
   latitude: latitudeSchema,
   longitude: longitudeSchema,
   timeZone: timeZoneSchema,
-  temperatureUnit: z.enum(['celsius', 'fahrenheit']),
+  temperatureUnit: z.enum(TEMPERATURE_UNITS),
+  unitSystem: z.enum(UNIT_SYSTEMS),
 });
 
 /** The house, as the first-run setup asks for it. */

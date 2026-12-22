@@ -357,7 +357,7 @@ describe('DevicePage', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText('215')).toBeTruthy();
+      expect(screen.getByText('215.0')).toBeTruthy();
       expect(screen.getAllByText('Reporting').length).toBeGreaterThan(0);
     });
   });

@@ -53,9 +53,54 @@ export type EntityView = {
   readonly attributes: JsonObject;
   readonly isAvailable: boolean;
   readonly lastChanged: string;
+  /**
+   * The unit its number is stored in, whatever the unit it is read in: what to compute with.
+   * `useFormatReading` writes it as the house reads it.
+   */
   readonly unitOfMeasurement: string | null;
   readonly deviceClass: string | null;
+
+  /** The decimals of a number without a class, when its integration says. */
   readonly displayPrecision: number | null;
+};
+
+/** A reading, written as the interface writes it. */
+export type ReadingText = {
+  /** The number, in the viewer's language: "1.5"; a dash when there is none. */
+  readonly figure: string;
+
+  /** Its unit: "GB"; null when it has none. */
+  readonly unit: string | null;
+
+  /** Both: "1.5 GB", "62%". */
+  readonly text: string;
+};
+
+/** Writes the numbers of entities as the whole interface does. */
+export type FormatReading = {
+  /**
+   * Writes a number of an entity - a numeric sensor's, a thermostat's temperature - in the closest
+   * unit of its scale, or in the unit and the decimals its owner chose, and in the units of the
+   * house. A number a person sets, a `number` entity's, is written in its own unit. Other entities
+   * have no number: left without a `value`, they are written as a dash.
+   *
+   * @param entity - The entity.
+   * @param value - The number, as the entity stores it: in its `unitOfMeasurement`, or in °C for a
+   * thermostat. Its reading now when left out.
+   * @param unit - The unit to write it in, to keep the numbers of one chart alike: that of the
+   * largest of them, `format(entity, largest).unit`.
+   * @returns The reading.
+   */
+  (entity: EntityView, value?: number, unit?: string | null): ReadingText;
+
+  /**
+   * Writes how far a reading moved: 0.5 °C is 0.9 °F, where the temperature 0.5 °C is 32.9.
+   *
+   * @param entity - The entity.
+   * @param change - The difference between two of its numbers as it stores them, whatever its sign.
+   * @returns It without its sign, in the unit it reads best in; null when it rounds to nothing.
+   */
+  readonly change: (entity: EntityView, change: number) => ReadingText | null;
 };
 
 /**
@@ -374,6 +419,7 @@ export type UiHooksHost = {
   readonly useEntityPicture: (entityId: EntityId, options?: PictureOptions) => EntityPicture;
   readonly useTranslation: () => Translation;
   readonly useLocale: () => Locale;
+  readonly useFormatReading: () => FormatReading;
   readonly useTheme: () => Theme;
   readonly useThemeColors: () => ThemeColors;
   readonly useViewer: () => Viewer;

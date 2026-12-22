@@ -333,6 +333,7 @@ export async function syncPackageDevices(
             deviceClass: entity.deviceClass ?? null,
             stateClass: entity.stateClass ?? null,
             displayPrecision: entity.displayPrecision ?? null,
+            config: entity.display === undefined ? {} : { display: entity.display },
           })),
         )
         .onConflictDoUpdate({
@@ -345,6 +346,7 @@ export async function syncPackageDevices(
             deviceClass: sql`excluded.device_class`,
             stateClass: sql`excluded.state_class`,
             displayPrecision: sql`excluded.display_precision`,
+            config: sql`(${entities.config} - 'display') || excluded.config`,
             updatedAt: new Date(),
           },
         })

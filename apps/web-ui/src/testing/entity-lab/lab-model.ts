@@ -52,6 +52,10 @@ export type LabRow = {
   readonly stateClass: EntityStateClass | null;
   readonly precision: number | null;
 
+  /** The unit and the decimals its owner reads it with, as its settings save them. */
+  readonly displayUnit: string | null;
+  readonly displayDecimals: number | null;
+
   /** Whether it answers, whether a command is on its way, and whether it is enabled. */
   readonly isAvailable: boolean;
   readonly isSending: boolean;
@@ -139,6 +143,8 @@ export function initialRows(domain: EntityDomain): LabRow[] {
       unit: sensor?.canonicalUnit ?? null,
       stateClass: sensor === undefined ? null : 'measurement',
       precision: sensor === undefined ? null : 1,
+      displayUnit: null,
+      displayDecimals: null,
       isAvailable: true,
       isSending: false,
       isEnabled: true,
@@ -245,6 +251,8 @@ export function buildRow(row: LabRow, now: number): LabBuild {
     unitOfMeasurement: row.unit,
     stateClass: row.stateClass,
     displayPrecision: row.precision,
+    displayUnit: row.displayUnit,
+    displayDecimals: row.displayDecimals,
     isAvailable: row.isAvailable,
     isEnabled: row.isEnabled,
     lastChanged: new Date(now - 42 * 60_000),

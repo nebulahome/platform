@@ -15,7 +15,7 @@ import {
   LineChart,
   StatsLoading,
 } from '@/routes/library/entity/sheet/charts';
-import { axisLabels, withUnit, type DrawerContent } from '@/routes/library/entity/sheet/history';
+import { axisLabels, type DrawerContent } from '@/routes/library/entity/sheet/history';
 import {
   EndLabels,
   MonoLabel,
@@ -114,7 +114,7 @@ export function HistorySheet(props: HistorySheetProps) {
                 tone={tone}
                 isStepped
                 isStale={isStale}
-                format={(value) => withUnit(value, content.unit)}
+                format={content.write}
                 label={t('entity.sheet.history.overTime', '{{what}} over the last {{range}}', {
                   what: content.label,
                   range: history.range,
