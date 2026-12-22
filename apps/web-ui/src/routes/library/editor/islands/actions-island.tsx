@@ -1,15 +1,16 @@
 /**
- * The island at the top right of the editor: History and Details, which open the panel, the
- * automation's rarer actions under ⋮, and one primary action at a time (round 11).
+ * The island at the top right of an editor: History and Details, which open the panel, the
+ * document's rarer actions under ⋮, and one primary action at a time (round 11).
  *
- * With nothing to save it ends in Run now, which runs the saved automation as a trigger would; it
- * says Running, with a spinner, while a run goes on, and a short «Saved» stands beside it just
- * after a save. While there are changes, Undo, Redo, Discard and Save stand in its place, so Run
- * now never meets a tree that is not saved. Every change is one movement (`island-flip.ts`).
+ * With nothing to save it ends in what the document is for - Run now, Apply now - which acts on
+ * the saved document; it says so, with a spinner, while that goes on, and a short «Saved» stands
+ * beside it just after a save. While there are changes, Undo, Redo, Discard and Save stand in its
+ * place, so it never meets a document that is not saved. Every change is one movement
+ * (`island-flip.ts`).
  *
  * History and Details look pressed while their panel is open and no block is selected. When the
- * island would touch the identity island, History and Details keep only their icons, then Tree and
- * Code too.
+ * island would touch the identity island, History and Details keep only their icons, then the
+ * views too.
  */
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
@@ -24,16 +25,17 @@ import {
   OverflowMenu,
   Segmented,
   type MenuItem,
+  type UiIconId,
 } from '@nebulahome/ui';
 
 import { signalled } from '@/lib/signalled';
-import { useViewSwitch } from '@/routes/library/automation-tree/code/use-view-switch';
 import {
   isDirty,
-  useEditor,
+  useEditorShell,
   type EditorOverlay,
-} from '@/routes/library/automation-tree/editor-store';
-import { settledWidth, useIslandFlip } from '@/routes/library/automation-tree/islands/island-flip';
+  type EditorView,
+} from '@/routes/library/editor/document-store';
+import { settledWidth, useIslandFlip } from '@/routes/library/editor/islands/island-flip';
 import { fetchServerSettings, SETTINGS_QUERY_KEYS } from '@/settings/api';
 
 /** The setting that shows the Code view: developer mode (the alias page's rule). */
@@ -42,13 +44,33 @@ const DEVELOPER_MODE = 'system.developer_mode';
 /** The least room kept between the two islands at the top. */
 const ISLAND_GAP = 12;
 
+/** What the document is for, done to it as saved: Run now, Apply now. */
+export type PrimaryAction = {
+  readonly label: string;
+
+  /** What it says while it goes on. */
+  readonly busyLabel: string;
+
+  /** A longer line on hover: what it does, or why it cannot be done now. */
+  readonly title: string;
+
+  readonly isDisabled: boolean;
+  readonly isBusy: boolean;
+  readonly onPress: () => void;
+};
+
 /** What the island needs. */
-export type ViewIslandProps = {
-  /** The automation's rarer actions: Duplicate, Export, Delete. */
+export type ActionsIslandProps = {
+  /** The document's rarer actions: Duplicate, Export, Delete. */
   readonly menu: readonly MenuItem[];
 
-  /** Runs it now. */
-  readonly onRunNow: () => void;
+  /** What the drawn view is called: Tree, Grid. */
+  readonly canvas: { readonly label: string; readonly icon: UiIconId };
+
+  /** Shows the drawn view, or the code. */
+  readonly onView: (view: EditorView) => void;
+
+  readonly primary: PrimaryAction;
 
   /** Saves it. */
   readonly onSave: () => void;
@@ -59,13 +81,7 @@ export type ViewIslandProps = {
   /** Whether it is being saved. */
   readonly isSaving: boolean;
 
-  /** Whether a run of it is going on. */
-  readonly isRunning: boolean;
-
-  /** Whether it was never saved: there is nothing to run yet. */
-  readonly isNew: boolean;
-
-  /** Just saved: «Saved» stands beside Run now for a moment. */
+  /** Just saved: «Saved» stands beside the primary action for a moment. */
   readonly isJustSaved: boolean;
 
   /** The island at the top left, which this one must not touch. */
@@ -75,22 +91,22 @@ export type ViewIslandProps = {
 /**
  * Renders the island.
  *
- * @param props - See {@link ViewIslandProps}.
+ * @param props - See {@link ActionsIslandProps}.
  * @returns The island.
  */
-export function ViewIsland(props: ViewIslandProps) {
-  const { menu, onRunNow, onSave, onDiscard, isSaving, isRunning, isNew, isJustSaved, identity } =
+export function ActionsIsland(props: ActionsIslandProps) {
+  const { menu, canvas, onView, primary, onSave, onDiscard, isSaving, isJustSaved, identity } =
     props;
+  const isRunning = primary.isBusy;
   const { t } = useTranslation();
-  const overlay = useEditor((state) => (state.selectedId === null ? state.overlay : null));
-  const openOverlay = useEditor((state) => state.openOverlay);
-  const view = useEditor((state) => state.view);
-  const hasChanges = useEditor(isDirty);
-  const canUndo = useEditor((state) => state.past.length > 0);
-  const canRedo = useEditor((state) => state.future.length > 0);
-  const undo = useEditor((state) => state.undo);
-  const redo = useEditor((state) => state.redo);
-  const switchView = useViewSwitch();
+  const overlay = useEditorShell((state) => (state.selectedId === null ? state.overlay : null));
+  const openOverlay = useEditorShell((state) => state.openOverlay);
+  const view = useEditorShell((state) => state.view);
+  const hasChanges = useEditorShell(isDirty);
+  const canUndo = useEditorShell((state) => state.past.length > 0);
+  const canRedo = useEditorShell((state) => state.future.length > 0);
+  const undo = useEditorShell((state) => state.undo);
+  const redo = useEditorShell((state) => state.redo);
   const settings = useQuery({
     queryKey: SETTINGS_QUERY_KEYS.server,
     queryFn: signalled(fetchServerSettings),
@@ -160,34 +176,27 @@ export function ViewIsland(props: ViewIslandProps) {
     openOverlay(overlay === which ? null : which);
   };
 
-  const historyWord = t('automationTree.view.history', 'History');
-  const detailsWord = t('automationTree.view.details', 'Details');
-  const runTitle = isRunning
-    ? t('automationTree.view.runningTitle', 'It is running now')
-    : isNew
-      ? t('automationTree.view.runNewTitle', 'Add a trigger and an action, then save, to run it')
-      : t('automationTree.view.runTitle', 'Run it now, as if a trigger fired');
+  const historyWord = t('editor.view.history', 'History');
+  const detailsWord = t('editor.view.details', 'Details');
 
   return (
     <Island
       ref={island}
-      label={t('automationTree.view.label', 'Views and actions')}
+      label={t('editor.view.label', 'Views and actions')}
       className="absolute top-4 right-4 z-10 justify-end"
     >
       {isDeveloper ? (
         <>
           <Segmented
-            label={t('automationTree.view.view', 'View')}
+            label={t('editor.view.view', 'View')}
             size="toolbar"
             isIconOnly={fold >= 2}
             options={[
-              { value: 'tree', label: t('automationTree.view.tree', 'Tree'), icon: 'workflow' },
-              { value: 'code', label: t('automationTree.view.code', 'Code'), icon: 'code-xml' },
+              { value: 'canvas', label: canvas.label, icon: canvas.icon },
+              { value: 'code', label: t('editor.view.code', 'Code'), icon: 'code-xml' },
             ]}
             value={view}
-            onChange={(next) => {
-              switchView(next);
-            }}
+            onChange={onView}
           />
           <IslandDivider />
         </>
@@ -220,12 +229,12 @@ export function ViewIsland(props: ViewIslandProps) {
         <AppIcon id="sliders-horizontal" size={14} />
         {fold >= 1 ? null : detailsWord}
       </Button>
-      <OverflowMenu label={t('automationTree.view.more', 'More')} items={menu} />
+      <OverflowMenu label={t('editor.view.more', 'More')} items={menu} />
       {hasChanges ? (
         <span
           key="save"
           role="group"
-          aria-label={t('automationTree.unsaved', 'Unsaved changes')}
+          aria-label={t('editor.unsaved', 'Unsaved changes')}
           data-island-group=""
           className="flex items-center gap-1"
         >
@@ -266,24 +275,22 @@ export function ViewIsland(props: ViewIslandProps) {
               className="flex h-8 shrink-0 items-center gap-1.5 pr-1.5 pl-1 text-ui-sm font-medium whitespace-nowrap text-success"
             >
               <AppIcon id="check" size={14} />
-              {t('automationTree.view.saved', 'Saved')}
+              {t('editor.view.saved', 'Saved')}
             </span>
           ) : null}
           <Button
             variant="ghost"
             size="compact"
-            disabled={isRunning || isNew}
-            title={runTitle}
-            onClick={onRunNow}
+            disabled={isRunning || primary.isDisabled}
+            title={primary.title}
+            onClick={primary.onPress}
           >
             {isRunning ? (
               <AppIcon id="loader-circle" size={14} className="animate-spin text-cyan" />
             ) : (
               <AppIcon id="play" size={14} />
             )}
-            {isRunning
-              ? t('automationTree.view.running', 'Running')
-              : t('automationTree.view.runNow', 'Run now')}
+            {isRunning ? primary.busyLabel : primary.label}
           </Button>
         </span>
       )}

@@ -52,7 +52,6 @@ export {
   type BlockGlyphProps,
   type BlockLaneHeaderProps,
   type BlockLaneHeadProps,
-  type BlockNodePoint,
   type BlockNodeProps,
   type BlockNoticeProps,
   type BlockProps,
@@ -60,6 +59,8 @@ export {
   type BlockStatusProps,
   type BlockStatusTone,
 } from './components/block.js';
+export { BlockCell, type BlockCellProps } from './components/block-cell.js';
+export type { BlockNodePoint } from './components/block-shell.js';
 export {
   ColorWheel,
   colorAt,

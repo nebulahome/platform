@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cardsFor, fitStepToEntity } from '@/routes/library/automation-tree/panel/set-entity/cards';
+import { cardsFor, fitStepToEntity } from '@/routes/library/set-entity/cards';
 import { anEntity } from '@/testing/fixtures';
 
 import { groupEntityOf } from './group-entity';

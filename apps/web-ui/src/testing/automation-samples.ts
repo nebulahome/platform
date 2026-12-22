@@ -18,11 +18,7 @@ import {
   type JsonValue,
 } from '@nebulahome/contracts';
 
-import {
-  cardNew,
-  type CardContext,
-  type CardKey,
-} from '@/routes/library/automation-tree/panel/set-entity/cards';
+import { cardNew, type CardContext, type CardKey } from '@/routes/library/set-entity/cards';
 import { buildRow, initialRows, withCapability, type LabRow } from '@/testing/entity-lab/lab-model';
 import { sampleValue } from '@/testing/entity-lab/sample';
 import { capabilityFields, type SchemaField } from '@/testing/entity-lab/schema-fields';

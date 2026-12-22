@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toast } from '@nebulahome/ui';
 
 import { emptyDraft, type AutomationDraft } from '@/library/automation-draft';
-import { CodeView } from '@/routes/library/automation-tree/code/code-view';
-import { useViewSwitch } from '@/routes/library/automation-tree/code/use-view-switch';
+import { TreeCodeView } from '@/routes/library/automation-tree/code/tree-code-view';
+import { useTreeCode } from '@/routes/library/automation-tree/code/use-tree-code';
 import {
   createEditorStore,
   EditorStoreProvider,
@@ -68,31 +68,48 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('useViewSwitch', () => {
+describe('useTreeCode', () => {
   it('leaves the code with nothing to apply when the text was not edited', () => {
     const store = codeStore();
-    const { result } = renderHook(() => useViewSwitch(), { wrapper: wrapperOf(store) });
+    const { result } = renderHook(() => useTreeCode(), { wrapper: wrapperOf(store) });
 
-    expect(result.current('tree')).toBe(true);
-    expect(store.getState().view).toBe('tree');
+    expect(result.current.switchView('canvas')).toBe(true);
+    expect(store.getState().view).toBe('canvas');
     expect(store.getState().past).toEqual([]);
   });
 
   it('stays in the code while the text has a problem', () => {
     const error = vi.spyOn(toast, 'error');
     const store = codeStore();
-    const { result } = renderHook(() => useViewSwitch(), { wrapper: wrapperOf(store) });
+    const { result } = renderHook(() => useTreeCode(), { wrapper: wrapperOf(store) });
 
     store.getState().setCodeText('{ "triggers": [');
-    expect(result.current('tree')).toBe(false);
+    expect(result.current.switchView('canvas')).toBe(false);
     expect(store.getState().view).toBe('code');
     expect(error).toHaveBeenCalledWith(expect.objectContaining({ title: 'Fix the code first' }));
+  });
+
+  it('applies what was typed before a save, staying in the code, and refuses what does not read', () => {
+    vi.spyOn(toast, 'error');
+
+    const store = codeStore();
+    const { result } = renderHook(() => useTreeCode(), { wrapper: wrapperOf(store) });
+
+    store.getState().setCodeText('{ "triggers": [');
+    expect(result.current.applyCode()).toBe(false);
+    store
+      .getState()
+      .setCodeText('{ "triggers": [{ "type": "manual" }], "then": [{ "type": "stop" }] }');
+    expect(result.current.applyCode()).toBe(true);
+    expect(store.getState().draft.then).toHaveLength(1);
+    expect(store.getState().codeText).toBeNull();
+    expect(store.getState().view).toBe('code');
   });
 
   it('applies edited text in one step Undo takes back', () => {
     const success = vi.spyOn(toast, 'success');
     const store = codeStore();
-    const { result } = renderHook(() => useViewSwitch(), { wrapper: wrapperOf(store) });
+    const { result } = renderHook(() => useTreeCode(), { wrapper: wrapperOf(store) });
 
     store.getState().select('somewhere');
     store
@@ -100,11 +117,11 @@ describe('useViewSwitch', () => {
       .setCodeText(
         '{ "triggers": [{ "type": "manual" }], "then": [{ "type": "stop" }, { "type": "stop" }] }',
       );
-    expect(result.current('tree')).toBe(true);
+    expect(result.current.switchView('canvas')).toBe(true);
 
     const state = store.getState();
 
-    expect(state.view).toBe('tree');
+    expect(state.view).toBe('canvas');
     expect(state.codeText).toBeNull();
     expect(state.selectedId).toBeNull();
     expect(state.draft.then).toHaveLength(2);
@@ -117,16 +134,16 @@ describe('useViewSwitch', () => {
   });
 });
 
-describe('CodeView', () => {
+describe('TreeCodeView', () => {
   it('draws nothing while the tree is shown', () => {
     const store = createEditorStore(draft());
-    const { container } = render(<CodeView />, { wrapper: wrapperOf(store) });
+    const { container } = render(<TreeCodeView />, { wrapper: wrapperOf(store) });
 
     expect(container.innerHTML).toBe('');
   });
 
   it('names the file and says the text is the tree’s own', async () => {
-    render(<CodeView />, { wrapper: wrapperOf(codeStore()) });
+    render(<TreeCodeView />, { wrapper: wrapperOf(codeStore()) });
 
     expect(screen.getByText('evening.json')).toBeTruthy();
     expect(screen.getByText('Matches tree')).toBeTruthy();
@@ -136,7 +153,7 @@ describe('CodeView', () => {
   it('says what is wrong with the edited text', () => {
     const store = codeStore();
 
-    render(<CodeView />, { wrapper: wrapperOf(store) });
+    render(<TreeCodeView />, { wrapper: wrapperOf(store) });
     act(() => {
       store.getState().setCodeText('{}');
     });

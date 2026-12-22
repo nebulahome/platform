@@ -104,6 +104,9 @@ export type SelectFieldProps = Pick<ControlFaceVariants, 'size'> & {
    */
   readonly tone?: 'neutral' | 'lane';
 
+  /** What the closed field says while the value is none of its options: "Mixed". */
+  readonly placeholder?: string;
+
   /** Whether the closed field also shows the chosen option's note, at its right. */
   readonly hasNote?: boolean;
 };
@@ -131,6 +134,7 @@ export function SelectField(props: SelectFieldProps) {
     className,
     tone = 'neutral',
     hasNote = false,
+    placeholder = '',
   } = props;
 
   const isLane = tone === 'lane';
@@ -408,7 +412,9 @@ export function SelectField(props: SelectFieldProps) {
                     {chosen.leading}
                   </span>
                 )}
-                <span className="truncate">{chosen?.label ?? ''}</span>
+                <span className={cn('truncate', chosen === undefined && 'text-foreground-subtle')}>
+                  {chosen?.label ?? placeholder}
+                </span>
                 {chosen?.meta === undefined ? null : (
                   <span className="shrink-0 text-foreground-subtle tabular-nums">
                     {chosen.meta}

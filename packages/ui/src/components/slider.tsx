@@ -15,9 +15,10 @@
  * where the colour under the knob is the answer.
  *
  * **Two looks.** `groove` is the thin track with a round knob and the reading above it, for a
- * device's own controls. `bar` is the automation and scene editors' (N-Blocks-Actions): a 36px
- * bar the label and the reading sit inside, filled to the value or painted as the scale, with a
- * thin mark at the value. The native input lies over the bar, unseen, so it still moves the same.
+ * device's own controls. `bar` is the automation and scene editors' (N-Blocks-Actions): a bar the
+ * label and the reading sit inside, filled to the value or painted as the scale, with a thin mark at
+ * the value. Its words stand where a field's do, or, `row`, where a `PanelRow`'s do. The native
+ * input lies over the bar, unseen, so it still moves the same.
  */
 import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react';
 
@@ -84,7 +85,16 @@ export type SliderProps = {
   /** The thin groove, or the editors' bar. */
   readonly look?: 'groove' | 'bar';
 
-  /** A glyph before the label, inside the bar. */
+  /** The bar among fields (the default), or as a row of an editor's panel, beside `PanelRow`s. */
+  readonly size?: 'field' | 'row';
+
+  /**
+   * The lowest of several values, when it stands for several: the bar is full up to it and faint
+   * from there to `value`, the highest. For the bar look.
+   */
+  readonly low?: number | undefined;
+
+  /** A glyph before the label, inside the bar; the bar says how big. */
   readonly icon?: ReactNode;
 
   /**
@@ -150,6 +160,8 @@ export function Slider(props: SliderProps) {
     fillInk = { start: 'dark', end: 'dark' },
     bigStep,
     look = 'groove',
+    size = 'field',
+    low,
     icon,
     caption = label,
     disabled = false,
@@ -188,6 +200,7 @@ export function Slider(props: SliderProps) {
     ...(fill === 'accent' ? {} : { '--slider-fill': FILL_COLOR[fill] }),
     ...(fillScale === undefined ? {} : { '--slider-fill-scale': fillScale }),
     ...(gradient === undefined ? {} : { '--slider-track': gradient }),
+    ...(low === undefined ? {} : { '--slider-low': `${String(sliderPercent(low, min, max))}%` }),
   };
   const field = (
     <input
@@ -237,7 +250,10 @@ export function Slider(props: SliderProps) {
             'range-bar',
             gradient !== undefined && 'range-bar--scale',
             fillScale !== undefined && 'range-bar--fill-scale',
+            low !== undefined && 'range-bar--mixed',
           )}
+          data-size={size}
+          data-glide={label}
           /* eslint-disable-next-line react/forbid-dom-props -- see the note on `groove` above. */
           style={groove}
         >
@@ -246,7 +262,7 @@ export function Slider(props: SliderProps) {
             // The words again, in the fill's ink, seen only over the fill; the words below are
             // seen only off it.
             <span aria-hidden="true" className="range-bar__text range-bar__text--on-fill">
-              <span className={cn('flex items-center gap-1.5', INK[fillInk.start])}>
+              <span className={cn('range-bar__name', INK[fillInk.start])}>
                 {icon}
                 {label}
               </span>
@@ -255,7 +271,7 @@ export function Slider(props: SliderProps) {
           )}
           <span aria-hidden="true" className="range-bar__mark" />
           <span className="range-bar__text">
-            <label htmlFor={id} className="flex items-center gap-1.5">
+            <label htmlFor={id} className="range-bar__name">
               {icon}
               {label}
             </label>

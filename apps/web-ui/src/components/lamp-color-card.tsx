@@ -207,7 +207,7 @@ export function LampColorCard(props: LampColorCardProps) {
         look="bar"
         label={t('colours.saturation', 'Saturation')}
         caption={t('colours.saturation', 'Saturation')}
-        icon={<AppIcon id="droplet" size={14} />}
+        icon={<AppIcon id="droplet" />}
         min={0}
         max={100}
         value={saturation}

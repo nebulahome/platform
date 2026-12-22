@@ -1,13 +1,13 @@
 /**
- * The dock of a run drawn on the tree (AT12, Appendix C §13.2): how the run went, when, what woke
- * it and how long it took, older and newer runs either side of the last runs' strip, and Exit. It
- * sits at the bottom, centred in the free room between the zoom island and the panel; where it
- * would touch either, the strip folds away and the arrows stay.
+ * The dock of a run drawn over the document (AT12, Appendix C §13.2): how the run went, when, what
+ * started it and how long it took, older and newer runs either side of the last runs' strip, and
+ * Exit. It sits at the bottom, centred in the free room between what stands at the bottom left (a
+ * tree's zoom island) and the panel; where it would touch either, the strip folds away and the
+ * arrows stay.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { AutomationRun } from '@nebulahome/contracts';
 import {
   AppIcon,
   Button,
@@ -21,15 +21,13 @@ import {
 
 import { formatDuration } from '@/lib/duration';
 import { runDayTime } from '@/lib/format-time';
-import { runOutcome } from '@/lib/run-outcome';
-import { triggerLine } from '@/routes/library/automation/last-runs';
-import { useEditor } from '@/routes/library/automation-tree/editor-store';
-import { useRunTrace } from '@/routes/library/automation-tree/trace/use-run-trace';
+import { useEditorShell } from '@/routes/library/editor/document-store';
+import type { EditorRun, RunSource } from '@/routes/library/editor/history/run-source';
 
 /** The room kept at the stage's edges. */
 const EDGE = 16;
 
-/** The room kept between the dock and the zoom island or the panel. */
+/** The room kept between the dock and what stands at its left, or the panel. */
 const GAP = 12;
 
 /** How many runs the dock's strip shows at most. */
@@ -38,21 +36,24 @@ const STRIP = 16;
 /**
  * Renders the dock while a run is drawn.
  *
- * @param props - The runs, and the zoom island it keeps clear of.
- * @param props.runs - The automation's runs, newest first.
- * @param props.zoom - The zoom island, when it shows.
+ * @param props - The runs, and what it keeps clear of.
+ * @param props.source - The document's runs.
+ * @param props.beside - What stands at the bottom left, when something does.
  * @returns The dock, or nothing.
  */
-export function RunDock(props: {
-  readonly runs: readonly AutomationRun[];
-  readonly zoom: RefObject<HTMLElement | null>;
+export function RunDock<TRun extends EditorRun>(props: {
+  readonly source: RunSource<TRun>;
+  readonly beside?: RefObject<HTMLElement | null>;
 }) {
-  const { runs, zoom } = props;
+  const { source, beside } = props;
+  const { runs } = source;
   const { t } = useTranslation();
-  const trace = useRunTrace();
-  const showRun = useEditor((state) => state.showRun);
-  const isPanelOpen = useEditor((state) => state.selectedId !== null || state.overlay !== null);
-  const panelWidth = useEditor((state) => state.panelWidth);
+  const index = useEditorShell((state) => state.traceIndex);
+  const showRun = useEditorShell((state) => state.showRun);
+  const isPanelOpen = useEditorShell(
+    (state) => state.selectedId !== null || state.overlay !== null,
+  );
+  const panelWidth = useEditorShell((state) => state.panelWidth);
   const dock = useRef<HTMLDivElement>(null);
   const fullWidth = useRef(0);
   const [isSlim, setSlim] = useState(false);
@@ -72,7 +73,7 @@ export function RunDock(props: {
     };
   }, []);
 
-  // Centred in the room between the zoom island and the panel; the strip folds away when the dock
+  // Centred in the room between what stands at its left and the panel; the strip folds away when the dock
   // as a whole would not fit there.
   useLayoutEffect(() => {
     const element = dock.current;
@@ -83,8 +84,8 @@ export function RunDock(props: {
     }
 
     const width = stage.clientWidth;
-    const zoomed = zoom.current;
-    const from = zoomed === null ? EDGE : zoomed.offsetLeft + zoomed.offsetWidth + GAP;
+    const atLeft = beside?.current ?? null;
+    const from = atLeft === null ? EDGE : atLeft.offsetLeft + atLeft.offsetWidth + GAP;
     const to = isPanelOpen ? width - EDGE - panelWidth - GAP : width - EDGE;
 
     if (!isSlim) {
@@ -108,14 +109,15 @@ export function RunDock(props: {
     if (next !== left) {
       setLeft(next);
     }
-  }, [zoom, isPanelOpen, panelWidth, isSlim, left, resized, trace?.index]);
+  }, [beside, isPanelOpen, panelWidth, isSlim, left, resized, index]);
 
-  if (trace === null) {
+  const run = index === null ? undefined : runs[index];
+
+  if (run === undefined || index === null) {
     return null;
   }
 
-  const { run, index } = trace;
-  const outcome = runOutcome(run.result);
+  const outcome = source.outcomeOf(run);
   // The strip's window keeps the run shown inside it; the oldest at the left.
   const start = Math.max(0, Math.min(index - STRIP / 2, runs.length - STRIP));
   const shown = runs.slice(start, start + STRIP).toReversed();
@@ -125,8 +127,8 @@ export function RunDock(props: {
       role="status"
       aria-live="polite"
       ref={dock}
-      /* eslint-disable-next-line react/forbid-dom-props -- a centre measured from the zoom island
-         and the panel each time either moves: a value no class can carry (RULES.md 15.3). */
+      /* eslint-disable-next-line react/forbid-dom-props -- a centre measured from what stands
+         beside it each time either moves: a value no class can carry (RULES.md 15.3). */
       style={left === null ? undefined : { left }}
       className={cn(
         'absolute bottom-4 z-10 -translate-x-1/2',
@@ -136,7 +138,7 @@ export function RunDock(props: {
       )}
     >
       <Island
-        label={t('automationTree.trace.label', 'Run trace')}
+        label={t('editor.trace.label', 'Run trace')}
         className="rounded-[18px] py-1.5 pr-1.5 pl-1.75"
       >
         <IconWell
@@ -154,17 +156,17 @@ export function RunDock(props: {
         </IconWell>
         <span className="flex min-w-0 flex-col pr-2.5 pl-1.5">
           <b className="text-ui-sm font-medium whitespace-nowrap">
-            {outcome.label} · {runDayTime(new Date(run.time))}
+            {outcome.label} · {runDayTime(run.time)}
           </b>
           <small className="text-caption whitespace-nowrap text-foreground-subtle">
-            {triggerLine(run)}
+            {source.lineOf(run)}
             {run.durationMs === null ? '' : ` · ${formatDuration(run.durationMs)}`}
           </small>
         </span>
         <IslandDivider />
         <IconButton
-          label={t('automationTree.trace.older', 'Older run')}
-          title={t('automationTree.trace.older', 'Older run')}
+          label={t('editor.trace.older', 'Older run')}
+          title={t('editor.trace.older', 'Older run')}
           disabled={index >= runs.length - 1}
           onClick={() => {
             showRun(index + 1);
@@ -175,11 +177,11 @@ export function RunDock(props: {
         {isSlim ? null : (
           <RunStrip
             size="dock"
-            label={t('automationTree.trace.lastRuns', 'Last runs')}
+            label={t('editor.trace.lastRuns', 'Last runs')}
             runs={shown.map((each) => ({
               id: each.id,
-              result: each.result,
-              title: `${runOutcome(each.result).label} · ${runDayTime(new Date(each.time))}`,
+              result: source.barOf(each),
+              title: `${source.outcomeOf(each).label} · ${runDayTime(each.time)}`,
             }))}
             slots={shown.length}
             currentId={run.id}
@@ -193,8 +195,8 @@ export function RunDock(props: {
           />
         )}
         <IconButton
-          label={t('automationTree.trace.newer', 'Newer run')}
-          title={t('automationTree.trace.newer', 'Newer run')}
+          label={t('editor.trace.newer', 'Newer run')}
+          title={t('editor.trace.newer', 'Newer run')}
           disabled={index === 0}
           onClick={() => {
             showRun(index - 1);
@@ -206,13 +208,13 @@ export function RunDock(props: {
         <Button
           variant="bare"
           size="compact"
-          title={t('automationTree.trace.exitTitle', 'Back to editing')}
+          title={t('editor.trace.exitTitle', 'Back to editing')}
           onClick={() => {
             showRun(null);
           }}
         >
           <AppIcon id="x" size={14} />
-          {t('automationTree.trace.exit', 'Exit')}
+          {t('editor.trace.exit', 'Exit')}
         </Button>
       </Island>
     </div>

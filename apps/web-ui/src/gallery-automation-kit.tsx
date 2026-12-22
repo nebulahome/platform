@@ -9,6 +9,7 @@ import {
   ActionTile,
   ActionTiles,
   AppIcon,
+  BlockCell,
   BlockGlyph,
   BlockLaneHead,
   BlockNode,
@@ -25,17 +26,21 @@ import {
   IslandDivider,
   laneClass,
   NowCard,
+  PanelRow,
   ReadingBar,
   RunStrip,
   SaveBar,
   Segmented,
+  Slider,
   Switch,
   WeekdayPicker,
 } from '@nebulahome/ui';
 
 import { ColorPicker } from '@/components/color-picker';
+import type { EntityKind } from '@/library/entity-kind';
 import { DurationField } from '@/routes/library/duration-field';
 import { ControlBlock } from '@/routes/library/entity/controls/control-block';
+import { EntityTile } from '@/routes/library/entity-tile';
 
 /**
  * Does nothing: the samples only show a press.
@@ -622,6 +627,236 @@ export function PanelFieldsSample() {
           <IconWell size={36} tone="primary">
             <AppIcon id="moon" size={16} />
           </IconWell>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The kind a sample cell's tile is drawn as. */
+const LAMP: EntityKind = { label: 'Light', icon: 'lightbulb', tone: 'light' };
+
+/**
+ * A scene's cells in every state: how it will be in its own colour, off, a group with its second
+ * edge, changed, open, chosen with others, missing, being applied, applied, failed, dimmed.
+ *
+ * @returns The sample.
+ */
+export function BlockCellSample() {
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set(['strip']));
+  const [open, setOpen] = useState('floor');
+
+  /**
+   * What each cell of the sample shares.
+   *
+   * @param id - Which.
+   * @param name - Its name.
+   * @returns Its props.
+   */
+  const cell = (id: string, name: string) => ({
+    name,
+    label: name,
+    isSelected: open === id && picked.size === 0,
+    isPicked: picked.has(id),
+    pick: {
+      label: `Choose ${name}`,
+      isAlwaysShown: picked.size > 0,
+      /** Adds it to the others, or takes it out. */
+      onToggle: (): void => {
+        const next = new Set(picked);
+
+        if (!next.delete(id)) {
+          next.add(id);
+        }
+
+        setPicked(next);
+      },
+    },
+    /** Opens it, and lets the others go. */
+    onSelect: (): void => {
+      setPicked(new Set());
+      setOpen(id);
+    },
+  });
+  const lit = <EntityTile icon={undefined} kind={LAMP} isActive size="cell" isInLane />;
+  const dark = <EntityTile icon={undefined} kind={LAMP} isActive={false} size="cell" />;
+
+  return (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
+      <BlockCell
+        {...cell('floor', 'Floor lamp')}
+        tint="hsl(40 90% 62%)"
+        glyph={lit}
+        words="On · 40 % · Amber"
+      />
+      <BlockCell
+        {...cell('strip', 'TV strip')}
+        tint="hsl(265 80% 72%)"
+        glyph={lit}
+        words="On · Violet"
+        isEdited
+      />
+      <BlockCell
+        {...cell('ceiling', 'Ceiling')}
+        tint="var(--color-foreground-subtle)"
+        glyph={dark}
+        words="Off"
+        isMuted
+      />
+      <BlockCell
+        {...cell('kitchen', 'Kitchen')}
+        tint="var(--color-lamp)"
+        glyph={lit}
+        words="On · 60 %"
+        count="3 lights"
+        isGroup
+      />
+      <BlockCell
+        {...cell('long', 'The lamp by the reading chair upstairs')}
+        tint="var(--color-lamp)"
+        glyph={lit}
+        words="On · 60 % · 2700 K"
+        count="12 lights"
+        isGroup
+        isEdited
+      />
+      <BlockCell
+        {...cell('gone', 'light.guest_room')}
+        tint="var(--color-danger)"
+        glyph={<EntityTile icon={undefined} kind={LAMP} isActive={false} size="cell" />}
+        words="Not in this house"
+        isNameMono
+        isMissing
+      />
+      <BlockCell
+        {...cell('busy', 'Porch')}
+        tint="var(--color-lamp)"
+        glyph={lit}
+        words="On"
+        testLight
+        status={
+          <BlockStatus tone="running" isIconOnly title="Sending">
+            {null}
+          </BlockStatus>
+        }
+      />
+      <BlockCell
+        {...cell('ok', 'Hall')}
+        tint="var(--color-lamp)"
+        glyph={lit}
+        words="On"
+        status={
+          <BlockStatus tone="success" isIconOnly title="Applied">
+            <AppIcon id="check" size={13} />
+          </BlockStatus>
+        }
+      />
+      <BlockCell
+        {...cell('bad', 'Stairs')}
+        tint="var(--color-lamp)"
+        glyph={lit}
+        words="On"
+        status={
+          <BlockStatus tone="danger" isIconOnly title="It did not answer">
+            <AppIcon id="x" size={13} />
+          </BlockStatus>
+        }
+      />
+      <BlockCell
+        {...cell('dim', 'Study')}
+        tint="var(--color-lamp)"
+        glyph={lit}
+        words="On"
+        trace="dimmed"
+      />
+    </div>
+  );
+}
+
+/**
+ * The rows of an editor's panel in one box: every icon and every label on one line, whatever the
+ * row holds; a bar for several values; the flat tiles of the foot.
+ *
+ * @returns The sample.
+ */
+export function PanelRowsSample() {
+  const [level, setLevel] = useState(40);
+  const [power, setPower] = useState('on');
+  const options = [
+    { value: 'on', label: 'On' },
+    { value: 'off', label: 'Off' },
+  ];
+
+  return (
+    <div className={`${laneClass('control')} flex flex-wrap items-start gap-6`}>
+      <div className="w-88" data-align-check="">
+        <Card radius="inner" padding="none">
+          <PanelRow
+            size="panel"
+            icon={<AppIcon id="power" />}
+            title="Power"
+            control={
+              <Segmented
+                label="Power"
+                size="compact"
+                tone="lane"
+                options={options}
+                value={power}
+                onChange={setPower}
+              />
+            }
+          />
+          <PanelRow
+            size="panel"
+            isBar
+            onRemove={IGNORE}
+            removeLabel="Leave the brightness as it is"
+          >
+            <Slider
+              look="bar"
+              size="row"
+              label="Brightness"
+              isLabelHidden
+              icon={<AppIcon id="sun" />}
+              fill="warm"
+              min={0}
+              max={100}
+              value={level}
+              display={`${String(level)} %`}
+              onChange={setLevel}
+            />
+          </PanelRow>
+          <PanelRow
+            size="panel"
+            icon={<AppIcon id="palette" />}
+            title="Colour"
+            control={<span className="text-ui text-foreground-muted">Amber</span>}
+            onRemove={IGNORE}
+            removeLabel="Leave the colour as it is"
+          />
+          <PanelRow size="panel" isBar>
+            <Slider
+              look="bar"
+              size="row"
+              label="Volume"
+              isLabelHidden
+              icon={<AppIcon id="volume-2" />}
+              fill="violet"
+              min={0}
+              max={100}
+              value={60}
+              low={30}
+              display="30–60 %"
+              onChange={IGNORE}
+            />
+          </PanelRow>
+        </Card>
+        <div className="mt-4 flex items-center border-t border-border px-4 py-3">
+          <ActionTiles isFoot>
+            <ActionTile icon="play" label="Try" onPress={IGNORE} />
+            <ActionTile icon="scan-line" label="Use current" onPress={IGNORE} />
+            <ActionTile icon="trash-2" label="Remove" onPress={IGNORE} />
+          </ActionTiles>
         </div>
       </div>
     </div>

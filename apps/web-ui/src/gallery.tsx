@@ -1278,6 +1278,20 @@ function Gallery() {
         </Section>
 
         <Section
+          title="Block cell"
+          note="A block of a scene's grid, in its own colour: on, off, a group with its second edge, changed (the dot after the name), missing, being applied, applied, failed, dimmed. The round mark on the corner chooses several."
+        >
+          <AutomationKit.BlockCellSample />
+        </Section>
+
+        <Section
+          title="Panel rows"
+          note="One box of settings in an editor's panel. Every icon and every label stands on one line, a bar's too; a bar for several values is full up to the lowest and faint up to the highest; the foot's flat tiles."
+        >
+          <AutomationKit.PanelRowsSample />
+        </Section>
+
+        <Section
           title="Now card, reading bar, day strip"
           note="The one place a panel shows live information, in the block's lane or in what the fact means: holds, does not, off, cannot be read. Its pictures: a threshold with the stretch that counts and the reading now; a day with its window (across midnight in two pieces) and now. A reading bar on its own: a thermostat's range, heat below and cool above."
         >

@@ -22,11 +22,25 @@ import {
 } from '@nebulahome/contracts';
 import { AppIcon, BlockAdd, Card, CanvasPanelSection, IconButton, Menu } from '@nebulahome/ui';
 
+import { colourName } from '@/components/lamp-color-card';
 import { isBlankTarget, partialEntityId } from '@/library/automation-draft';
 import { hsColor } from '@/library/entity-control';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import type { BlockSectionsProps } from '@/routes/library/automation-tree/panel/block-sections';
 import { ControlBlock } from '@/routes/library/entity/controls/control-block';
+import { CardBody } from '@/routes/library/set-entity/card-bodies';
+import {
+  acceptsCards,
+  cardDef,
+  cardLabel,
+  cardLine,
+  cardNew,
+  cardOf,
+  cardsFor,
+  cardValue,
+  fitStepToEntity,
+  type CardContext,
+} from '@/routes/library/set-entity/cards';
 import {
   domainCounts,
   DomainField,
@@ -37,21 +51,6 @@ import { groupEntityOf, resolveTargetView } from '@/routes/library/targets/group
 import { OnFailureField } from '@/routes/library/targets/on-failure-field';
 import { PICK } from '@/routes/library/targets/pick';
 import { TargetField } from '@/routes/library/targets/target-field';
-
-import { CardBody } from './card-bodies';
-import {
-  acceptsCards,
-  cardDef,
-  cardLabel,
-  cardLine,
-  cardNew,
-  cardOf,
-  cardsFor,
-  cardValue,
-  colourName,
-  fitStepToEntity,
-  type CardContext,
-} from './cards';
 
 /** A Set entity block. */
 type CommandBlock = Extract<AutomationAction, { type: 'command' }>;
@@ -256,7 +255,7 @@ export function SetEntitySections(props: BlockSectionsProps<CommandBlock>) {
                                chosen, which is no token. */
                             style={{ backgroundColor: hsColor(hue, saturation) }}
                           />
-                          {colourName(hue, saturation)}
+                          {colourName({ hue, saturation })}
                         </span>
                       ) : key === undefined ? undefined : (
                         cardValue(key, step.params, context)

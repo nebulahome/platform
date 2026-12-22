@@ -58,8 +58,8 @@ import type { EditorEntry } from '@/routes/library/automation-row';
 import { useBlockActions } from '@/routes/library/automation-tree/block-actions';
 import { faceOf } from '@/routes/library/automation-tree/block-face';
 import { useBlockClipboard } from '@/routes/library/automation-tree/clipboard';
-import { CodeView } from '@/routes/library/automation-tree/code/code-view';
-import { useViewSwitch } from '@/routes/library/automation-tree/code/use-view-switch';
+import { TreeCodeView } from '@/routes/library/automation-tree/code/tree-code-view';
+import { useTreeCode } from '@/routes/library/automation-tree/code/use-tree-code';
 import { BlockContextMenu, type MenuTarget } from '@/routes/library/automation-tree/context-menu';
 import {
   carryDraftBlockIds,
@@ -70,28 +70,20 @@ import {
 import {
   createEditorStore,
   EditorStoreProvider,
-  isDirty,
   useEditor,
   useEditorStore,
   type EditorStore,
 } from '@/routes/library/automation-tree/editor-store';
-import { ImportDialog } from '@/routes/library/automation-tree/import-dialog';
-import { IdentityIsland } from '@/routes/library/automation-tree/islands/identity-island';
-import { ViewIsland } from '@/routes/library/automation-tree/islands/view-island';
+import { TreeActionsIsland } from '@/routes/library/automation-tree/islands/tree-actions-island';
+import { TreeIdentityIsland } from '@/routes/library/automation-tree/islands/tree-identity-island';
 import { ZoomIsland } from '@/routes/library/automation-tree/islands/zoom-island';
 import { layoutTree, START_HEIGHT_GUESS } from '@/routes/library/automation-tree/layout';
-import { useLeaveGuard } from '@/routes/library/automation-tree/leave-guard';
 import { StageMorphContext, useStage, useStageMorph } from '@/routes/library/automation-tree/morph';
 import { EditorPanel } from '@/routes/library/automation-tree/panel/editor-panel';
-import { useEditorShortcuts } from '@/routes/library/automation-tree/shortcuts';
 import { STARTERS, type StarterKey } from '@/routes/library/automation-tree/starters';
 import { useBlockTest } from '@/routes/library/automation-tree/test/use-block-test';
-import { RunDock } from '@/routes/library/automation-tree/trace/run-dock';
-import {
-  RunTraceContext,
-  traceOf,
-  useAutomationRuns,
-} from '@/routes/library/automation-tree/trace/use-run-trace';
+import { useAutomationRunSource } from '@/routes/library/automation-tree/trace/use-run-source';
+import { traceOf } from '@/routes/library/automation-tree/trace/use-run-trace';
 import { TreeCanvas } from '@/routes/library/automation-tree/tree-canvas';
 import {
   TreeActionsContext,
@@ -99,6 +91,13 @@ import {
 } from '@/routes/library/automation-tree/tree-context';
 import { useTreeView, VIEW_MS, ZOOM } from '@/routes/library/automation-tree/tree-view';
 import { BlockPickerDialog } from '@/routes/library/block-picker-dialog';
+import { isDirty } from '@/routes/library/editor/document-store';
+import { RunDock } from '@/routes/library/editor/history/run-dock';
+import { RunTraceContext } from '@/routes/library/editor/history/run-trace';
+import { ImportDialog } from '@/routes/library/editor/import-dialog';
+import { useLeaveGuard } from '@/routes/library/editor/leave-guard';
+import { useEditorShortcuts } from '@/routes/library/editor/shortcuts';
+import { useSavedNote } from '@/routes/library/editor/use-saved-note';
 import {
   ACTION_CHOICE_GROUPS,
   CONDITION_CHOICE_GROUPS,
@@ -109,9 +108,6 @@ import { LibraryImportFlow } from '@/routes/library/library-import-flow';
 
 /** What the picker's Paste choice is called among the kinds. */
 const PASTE = '__paste';
-
-/** How long «Saved» stands in the actions island after a save. */
-const SAVED_MS = 2400;
 
 /** How long after the view starts moving a block shown from the list of changes glows. */
 const GLOW_DELAY_MS = 380;
@@ -294,7 +290,7 @@ function Editor(props: EditorProps) {
   const copied = useBlockClipboard((state) => state.copied);
   const house = useEditorHouse();
   const [isSaving, setSaving] = useState(false);
-  const [isJustSaved, setJustSaved] = useState(false);
+  const [isJustSaved, showSaved] = useSavedNote();
   const identity = useRef<HTMLDivElement>(null);
   const zoomIsland = useRef<HTMLDivElement>(null);
   const [isSwitching, setSwitching] = useState(false);
@@ -306,7 +302,7 @@ function Editor(props: EditorProps) {
     [draft, startHeight],
   );
   const view = useTreeView(layout.bounds, isPanelOpen, panelWidth);
-  const switchView = useViewSwitch();
+  const { switchView, applyCode } = useTreeCode();
 
   // What the actions read when they run, not when they were made.
   const latest = useRef({ layout, view });
@@ -319,13 +315,11 @@ function Editor(props: EditorProps) {
   const isHome = useRef(false);
   const traceIndex = useEditor((state) => state.traceIndex);
   const editorView = useEditor((state) => state.view);
-  const runs = useAutomationRuns(automationId);
-  const allRuns = useMemo(() => runs.data?.pages.flatMap((page) => page.items) ?? [], [runs.data]);
-  const tracedRun = traceIndex === null ? undefined : allRuns[traceIndex];
+  const source = useAutomationRunSource(automationId);
+  const tracedRun = traceIndex === null ? undefined : source.runs[traceIndex];
   const trace = useMemo(
-    () =>
-      tracedRun === undefined || traceIndex === null ? null : traceOf(tracedRun, traceIndex, draft),
-    [tracedRun, traceIndex, draft],
+    () => (tracedRun === undefined ? null : traceOf(tracedRun, draft)),
+    [tracedRun, draft],
   );
 
   /**
@@ -415,7 +409,7 @@ function Editor(props: EditorProps) {
        * @param id - Its id.
        */
       show: (id) => {
-        if (store.getState().view === 'code' && !switchView('tree')) {
+        if (store.getState().view === 'code' && !switchView('canvas')) {
           return;
         }
 
@@ -482,6 +476,11 @@ function Editor(props: EditorProps) {
    * Validates the document and saves it: created the first time, changed after.
    */
   const save = useCallback(async (): Promise<boolean> => {
+    // What is saved is what is on the page, code just typed included.
+    if (!applyCode()) {
+      return false;
+    }
+
     const current = store.getState().draft;
 
     if (current.triggers.length === 0) {
@@ -553,7 +552,7 @@ function Editor(props: EditorProps) {
         exact: true,
       });
       // «Saved» stands in the actions island for a moment, in place of a toast.
-      setJustSaved(true);
+      showSaved();
 
       if (automationId === undefined) {
         setAutomationId(answer.id);
@@ -572,28 +571,7 @@ function Editor(props: EditorProps) {
     } finally {
       setSaving(false);
     }
-  }, [automationId, navigate, onCreated, queryClient, store, t]);
-
-  // «Saved» goes at the first change, else after a moment.
-  const hasChanges = useEditor(isDirty);
-
-  if (hasChanges && isJustSaved) {
-    setJustSaved(false);
-  }
-
-  useEffect(() => {
-    if (!isJustSaved) {
-      return;
-    }
-
-    const timer = setTimeout(() => {
-      setJustSaved(false);
-    }, SAVED_MS);
-
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [isJustSaved]);
+  }, [applyCode, automationId, navigate, onCreated, queryClient, showSaved, store, t]);
 
   /**
    * Runs the automation now; with changes not saved yet, it saves them first, so what runs is
@@ -664,7 +642,24 @@ function Editor(props: EditorProps) {
   const blockTest = useBlockTest();
 
   useEditorShortcuts({
-    view,
+    zoom: {
+      /** Closer. */
+      in: () => {
+        view.zoomBy(ZOOM.step);
+      },
+      /** Farther. */
+      out: () => {
+        view.zoomBy(1 / ZOOM.step);
+      },
+      /** At its own size. */
+      reset: () => {
+        view.zoomTo(1);
+      },
+      /** The whole tree. */
+      fit: () => {
+        view.fit();
+      },
+    },
     /** Saves. */
     onSave: () => {
       void save();
@@ -677,6 +672,7 @@ function Editor(props: EditorProps) {
 
   /** Goes back to the list, which shows the automation's row. */
   const guard = useLeaveGuard({
+    name: draft.name,
     onSave: save,
 
     /**
@@ -831,8 +827,8 @@ function Editor(props: EditorProps) {
         <div data-view={editorView} className="tree-stage-canvas absolute inset-0">
           <TreeCanvas layout={layout} view={view} isMeasured={startHeight !== null} />
         </div>
-        <CodeView />
-        <IdentityIsland
+        <TreeCodeView />
+        <TreeIdentityIsland
           ref={identity}
           lastRun={saved?.lastRun ?? null}
           running={running}
@@ -841,7 +837,8 @@ function Editor(props: EditorProps) {
           onBack={back}
           onSwitch={onSwitch}
         />
-        <ViewIsland
+        <TreeActionsIsland
+          onView={switchView}
           menu={menu.toSpliced(1, 0, {
             label: t('automationTree.menu.import', 'Import…'),
             description: t('automationTree.menu.importNote', 'Import a .json file'),
@@ -878,8 +875,33 @@ function Editor(props: EditorProps) {
           {(unused, readFile) => (
             <ImportDialog
               isOpen={isImporting}
-              item={imported}
+              {...importWords(imported, t)}
               onFile={readFile}
+              onApply={(way) => {
+                if (imported === null) {
+                  return '';
+                }
+
+                const read = draftFrom(imported);
+
+                store
+                  .getState()
+                  .edit(
+                    (current) =>
+                      way === 'append'
+                        ? { ...current, then: [...current.then, ...read.then] }
+                        : { ...current, triggers: read.triggers, if: read.if, then: read.then },
+                    { select: null },
+                  );
+
+                return way === 'append'
+                  ? t('automationTree.import.added', {
+                      count: read.then.length,
+                      defaultValue_one: 'Added {{count}} action at the end',
+                      defaultValue_other: 'Added {{count}} actions at the end',
+                    })
+                  : t('automationTree.import.imported', 'Imported');
+              }}
               onClose={() => {
                 setImporting(false);
                 setImported(null);
@@ -888,8 +910,8 @@ function Editor(props: EditorProps) {
           )}
         </LibraryImportFlow>
         {editorView === 'code' ? null : <ZoomIsland ref={zoomIsland} view={view} />}
-        <EditorPanel automationId={automationId} onTest={blockTest.run} />
-        <RunDock runs={allRuns} zoom={zoomIsland} />
+        <EditorPanel source={source} onTest={blockTest.run} />
+        <RunDock source={source} beside={zoomIsland} />
         {guard.dialog}
         <BlockContextMenu
           target={menuTarget}
@@ -1011,5 +1033,62 @@ function pickerWords(
     title: t('automation.actionBlocks.addAnAction', 'Add an action'),
     description: t('automationTree.picker.action', 'An action or control block.'),
     groups: withPaste(ACTION_CHOICE_GROUPS),
+  };
+}
+
+/**
+ * The Import dialog's words for an automation: what the file holds, and what each way keeps.
+ *
+ * @param item - The automation read from the file, or null while none is.
+ * @param t - The translator.
+ * @returns The words.
+ */
+function importWords(
+  item: ImportedAutomation | null,
+  t: ReturnType<typeof useTranslation>['t'],
+): Pick<Parameters<typeof ImportDialog>[0], 'lead' | 'chosen' | 'ways'> {
+  const read = item === null ? null : draftFrom(item);
+
+  return {
+    lead: t('automationTree.import.lead', 'Import an automation from a JSON file.'),
+    chosen:
+      read === null
+        ? null
+        : {
+            name: read.name,
+            detail: [
+              t('automationTree.import.triggers', {
+                count: read.triggers.length,
+                defaultValue_one: '{{count}} trigger',
+                defaultValue_other: '{{count}} triggers',
+              }),
+              t('automationTree.import.conditions', {
+                count: read.if.length,
+                defaultValue_one: '{{count}} condition',
+                defaultValue_other: '{{count}} conditions',
+              }),
+              t('automationTree.import.actions', {
+                count: read.then.length,
+                defaultValue_one: '{{count}} action',
+                defaultValue_other: '{{count}} actions',
+              }),
+            ].join(' · '),
+          },
+    ways: {
+      append: {
+        label: t('automationTree.import.append', 'Append actions'),
+        note: t(
+          'automationTree.import.appendNote',
+          'Keeps existing blocks; ignores triggers and conditions.',
+        ),
+      },
+      replace: {
+        label: t('automationTree.import.replace', 'Replace everything'),
+        note: t(
+          'automationTree.import.replaceNote',
+          'Replaces triggers, conditions, and actions. Undo restores them.',
+        ),
+      },
+    },
   };
 }

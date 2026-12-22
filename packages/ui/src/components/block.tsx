@@ -28,9 +28,9 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref 
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '../lib/cn.js';
-import { playMotion } from '../lib/motion.js';
 
 import { AppIcon } from './app-icon.js';
+import { BlockShell, type BlockShellState } from './block-shell.js';
 import { IconButton } from './icon-button.js';
 import { Menu, type MenuItem } from './menu.js';
 import { Segmented } from './segmented.js';
@@ -626,6 +626,9 @@ export type BlockStatusProps = {
 
   /** A longer line on hover. */
   readonly title?: string;
+
+  /** Only its icon, in a round of 24 pixels, where words have no room; `title` says it then. */
+  readonly isIconOnly?: boolean;
 };
 
 /**
@@ -635,13 +638,15 @@ export type BlockStatusProps = {
  * @returns The pill.
  */
 export function BlockStatus(props: BlockStatusProps) {
-  const { tone, children, title } = props;
+  const { tone, children, title, isIconOnly = false } = props;
 
   return (
     <span
       title={title}
+      {...(isIconOnly ? { role: 'img', 'aria-label': title } : {})}
       className={cn(
-        'inline-flex h-6 shrink-0 items-center gap-1.5 rounded-pill px-2.5 text-label font-medium whitespace-nowrap',
+        'inline-flex h-6 shrink-0 items-center rounded-pill text-label font-medium whitespace-nowrap',
+        isIconOnly ? 'w-6 justify-center' : 'gap-1.5 px-2.5',
         STATUS_TONES[tone],
       )}
     >
@@ -1125,11 +1130,8 @@ export function BlockGlyph(props: BlockGlyphProps) {
   );
 }
 
-/** Where a node's context menu opens. */
-export type BlockNodePoint = { readonly x: number; readonly y: number };
-
 /** What a node needs. */
-export type BlockNodeProps = {
+export type BlockNodeProps = BlockShellState & {
   readonly lane: BlockLane;
 
   /** Its glyph, an `AppIcon` of 15px. */
@@ -1165,36 +1167,12 @@ export type BlockNodeProps = {
   /** Its tags: `BlockStatus` pills, before the chevron. */
   readonly statuses?: ReactNode;
 
-  /** Being tested: a light runs round its edge. */
-  readonly testLight?: boolean;
-
-  /**
-   * A ring that flashes out from its edge, a new `key` for each: a test just finished (success,
-   * danger), or the block was just pointed at (warning).
-   */
-  readonly flash?: { readonly tone: 'success' | 'danger' | 'warning'; readonly key: number } | null;
-
   /** Changed since the last save: an amber badge with a pencil sits on its top-right corner. */
   readonly isEdited?: boolean;
 
-  /** In a run drawn on the tree: one that ran, or one the run never reached, dimmed. */
-  readonly trace?: 'ran' | 'dimmed' | null;
-
-  /** Just put there: it pops in. */
-  readonly isBorn?: boolean;
-
   /** Selects it, which opens its panel. */
   readonly onSelect: () => void;
-
-  /** Opens its context menu at a point: a right-click, Shift+F10, the Menu key. */
-  readonly onMenu?: (at: BlockNodePoint) => void;
-
-  /** What a screen reader calls it: "Set entity: Hall light · turn on". */
-  readonly label: string;
 };
-
-/** How long a failed node shakes. */
-const SHAKE_MS = 420;
 
 /**
  * A block's closed face on an automation's tree: what selecting it opens is its panel.
@@ -1220,70 +1198,23 @@ export function BlockNode(props: BlockNodeProps) {
     isWarning = false,
     isFar = false,
     statuses,
-    testLight = false,
-    flash = null,
-    trace = null,
-    isBorn = false,
     isEdited = false,
     onSelect,
-    onMenu,
-    label,
+    ...shell
   } = props;
-  const element = useRef<HTMLButtonElement>(null);
-  const flashKey = flash?.key;
-  const flashTone = flash?.tone;
-
-  useEffect(() => {
-    if (flashTone === 'danger' && element.current !== null) {
-      playMotion(
-        element.current,
-        [
-          { translate: '0' },
-          { translate: '-4px 0' },
-          { translate: '4px 0' },
-          { translate: '-3px 0' },
-          { translate: '2px 0' },
-          { translate: '0' },
-        ],
-        { duration: SHAKE_MS, easing: 'ease-out' },
-      );
-    }
-  }, [flashKey, flashTone]);
 
   return (
-    <button
-      ref={element}
-      type="button"
-      aria-pressed={isSelected}
-      aria-label={label}
-      data-test-light={testLight ? '' : undefined}
-      data-trace={trace ?? undefined}
-      data-born={isBorn ? '' : undefined}
-      data-edited={isEdited ? '' : undefined}
-      data-far={isFar ? '' : undefined}
-      onClick={onSelect}
-      onContextMenu={(event) => {
-        if (onMenu !== undefined) {
-          event.preventDefault();
-          onMenu({ x: event.clientX, y: event.clientY });
-        }
-      }}
-      onKeyDown={(event) => {
-        if (
-          onMenu !== undefined &&
-          ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu')
-        ) {
-          event.preventDefault();
-
-          const box = event.currentTarget.getBoundingClientRect();
-
-          onMenu({ x: box.left + 24, y: box.bottom - 6 });
-        }
+    <BlockShell
+      {...shell}
+      isSelected={isSelected}
+      onSelect={onSelect}
+      marks={{
+        'data-edited': isEdited ? '' : undefined,
+        'data-far': isFar ? '' : undefined,
       }}
       className={cn(
         laneClass(lane),
-        'block-node relative flex items-center gap-2.5 border text-left',
-        'transition-[border-color,box-shadow,background-color,opacity] duration-150',
+        'gap-2.5',
         size === 'node' ? 'h-13.5 w-80 rounded-inner' : 'w-full rounded-inner',
         isNested ? 'min-h-10 bg-surface-raised p-2' : 'py-2.5 pr-2 pl-2.5',
         size === 'row' && !isNested && 'min-h-11.5',
@@ -1349,14 +1280,6 @@ export function BlockNode(props: BlockNodeProps) {
           )}
         </>
       )}
-      {flash === null ? null : (
-        <span
-          key={flash.key}
-          aria-hidden="true"
-          data-tone={flash.tone}
-          className="block-node-flash"
-        />
-      )}
       {/* Always there, so it can shrink away once saved. */}
       <span
         aria-hidden="true"
@@ -1367,6 +1290,6 @@ export function BlockNode(props: BlockNodeProps) {
       >
         <AppIcon id="pencil" size={isFar ? 18 : 10} />
       </span>
-    </button>
+    </BlockShell>
   );
 }

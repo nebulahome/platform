@@ -1,0 +1,66 @@
+/**
+ * The runs of a document - an automation's runs, the times a scene was applied - as History and
+ * the dock of a run read them, whatever a run is made of.
+ */
+import type { ReactNode } from 'react';
+
+import type { RunStripRun } from '@nebulahome/ui';
+
+import type { RunOutcome } from '@/lib/run-outcome';
+
+/** What every run says of itself. */
+export type EditorRun = {
+  readonly id: string;
+
+  /** When it started. */
+  readonly time: Date;
+
+  /** How long it took; null while it is not known. */
+  readonly durationMs: number | null;
+};
+
+/** One way of narrowing History. */
+export type RunFilter<TRun> = {
+  readonly value: string;
+
+  /** Its button: "Failed". */
+  readonly label: string;
+
+  /** The word after the count: "3 runs · failed". */
+  readonly inCount: string;
+
+  /** Whether it keeps a run. */
+  readonly test: (run: TRun) => boolean;
+};
+
+/** The runs, and how each reads. */
+export type RunSource<TRun extends EditorRun> = {
+  /** The runs read so far, newest first. */
+  readonly runs: readonly TRun[];
+
+  readonly isPending: boolean;
+
+  /** Whether older ones are left to read, and reading them. */
+  readonly hasMore: boolean;
+  readonly isLoadingMore: boolean;
+  readonly loadMore: () => void;
+
+  /** The filters after All. */
+  readonly filters: readonly RunFilter<TRun>[];
+
+  /** How it went, in a word and a colour. */
+  readonly outcomeOf: (run: TRun) => RunOutcome;
+
+  /** Its bar in the dock's strip. */
+  readonly barOf: (run: TRun) => RunStripRun['result'];
+
+  /** What started it, in a line; its error, where a list has room for one line only. */
+  readonly lineOf: (run: TRun) => string;
+  readonly errorOf?: (run: TRun) => string | null;
+
+  /** What its row opens into. */
+  readonly detailOf: (run: TRun, index: number) => ReactNode;
+
+  /** What History says of a document never saved; undefined for one that was. */
+  readonly notSaved?: string | undefined;
+};

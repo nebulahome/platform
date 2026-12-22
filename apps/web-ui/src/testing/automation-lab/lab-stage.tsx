@@ -18,15 +18,13 @@ import {
 import { TreeBlock } from '@/routes/library/automation-tree/nodes/tree-block';
 import { EditorPanel } from '@/routes/library/automation-tree/panel/editor-panel';
 import { useBlockTest } from '@/routes/library/automation-tree/test/use-block-test';
-import {
-  RunTraceContext,
-  type RunTrace,
-} from '@/routes/library/automation-tree/trace/use-run-trace';
+import { useAutomationRunSource } from '@/routes/library/automation-tree/trace/use-run-source';
 import {
   TreeActionsContext,
   type TreeActions,
 } from '@/routes/library/automation-tree/tree-context';
 import { FAR_ZOOM } from '@/routes/library/automation-tree/tree-view';
+import { RunTraceContext, type RunTrace } from '@/routes/library/editor/history/run-trace';
 
 /** What the stage needs. */
 export type LabStageProps = {
@@ -96,6 +94,7 @@ function LabViews() {
   const store = useEditorStore();
   const draft = useEditor((state) => state.draft);
   const test = useBlockTest();
+  const source = useAutomationRunSource(undefined);
   const actions = useMemo<TreeActions>(
     () => ({
       /**
@@ -175,7 +174,7 @@ function LabViews() {
             </div>
           </View>
         </div>
-        <EditorPanel automationId={undefined} onTest={test.run} />
+        <EditorPanel source={source} onTest={test.run} />
       </div>
     </TreeActionsContext.Provider>
   );

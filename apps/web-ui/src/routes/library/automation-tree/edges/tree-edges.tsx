@@ -19,9 +19,9 @@ import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import { stateLabel } from '@/routes/library/automation/state-choices';
 import { useEdgeMotion } from '@/routes/library/automation-tree/edges/edge-motion';
 import { pathOf, type BranchLabel, type TreeEdge } from '@/routes/library/automation-tree/layout';
-import { useRunTrace } from '@/routes/library/automation-tree/trace/use-run-trace';
 import { useTreeActions } from '@/routes/library/automation-tree/tree-context';
 import { FAR_ZOOM } from '@/routes/library/automation-tree/tree-view';
+import { useRunTrace } from '@/routes/library/editor/history/run-trace';
 
 /** The layer's data: the tree's lines, and whether they stand still as the blocks do. */
 type LinesProps = NodeProps & {

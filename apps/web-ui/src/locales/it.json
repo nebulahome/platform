@@ -275,12 +275,6 @@
       "label": "Colore",
       "line": "Un colore dalla ruota"
     },
-    "colours": {
-      "pale": "{{name}} chiaro",
-      "rose": "Rosa antico",
-      "sky": "Celeste",
-      "white": "Bianco"
-    },
     "cover": {
       "close": "Chiudi",
       "label": "Apri / chiudi",
@@ -1347,41 +1341,20 @@
       "added": "aggiunto",
       "changed": "modificato",
       "condition": "Condizione",
-      "count_many": "{{count}} modifiche non salvate",
-      "count_one": "{{count}} modifica non salvata",
-      "count_other": "{{count}} modifiche non salvate",
       "detailsChanged": "Dettagli · modificato",
       "icon": "Icona",
       "name": "Nome",
       "removed": "rimosso",
-      "reordered": "È cambiato l’ordine dei blocchi",
-      "see": "Vedi cosa è cambiato",
-      "trigger": "Trigger",
-      "unsaved": "Modifiche non salvate"
+      "trigger": "Trigger"
     },
     "code": {
-      "applied": "Codice applicato",
       "appliedNote": "Albero aggiornato dal codice.",
       "changed_many": "{{count}} righe modificate · applicate tornando ad Albero",
       "changed_one": "{{count}} riga modificata · applicata tornando ad Albero",
       "changed_other": "{{count}} righe modificate · applicate tornando ad Albero",
-      "copied": "Copiato",
-      "copiedNote": "JSON copiato negli appunti.",
-      "copy": "Copia",
-      "copyRefused": "Accesso agli appunti negato",
-      "copyRefusedNote": "Seleziona e copia il testo manualmente.",
       "editorLabel": "Automazione in JSON",
-      "fixFirst": "Prima correggi il codice",
-      "format": "Formatta",
-      "json": "JSON",
-      "label": "Codice",
       "needsLists": "Servono le liste \"triggers\" e \"then\".",
-      "position": "Rg {{line}}, Col {{column}}",
-      "problem": "Problema",
-      "same": "Sincronizzato con l'albero",
-      "saved": "Salvata",
-      "unsaved": "Non salvata",
-      "valid": "Valido"
+      "same": "Sincronizzato con l'albero"
     },
     "details": {
       "description": "Descrizione",
@@ -1394,41 +1367,25 @@
       "running": "Se già in esecuzione",
       "singleNote": "Ignora nuove attivazioni mentre è in esecuzione.",
       "stopAfter": "Durata massima",
-      "stopAfterHint": "Interrompe le esecuzioni che superano questa durata.",
-      "title": "Dettagli"
+      "stopAfterHint": "Interrompe le esecuzioni che superano questa durata."
     },
     "far": {
       "http": "HTTP",
       "waitFor": "Attendi"
     },
     "history": {
-      "all": "Tutte",
-      "count_many": "{{count}} esecuzioni",
-      "count_one": "{{count}} esecuzione",
-      "count_other": "{{count}} esecuzioni",
       "done": "Completata",
       "doneLower": "completate",
-      "empty": "Nessuna esecuzione corrispondente {{period}}.",
       "failed": "Fallita",
       "failedLower": "non riuscite",
-      "inDay": "nelle ultime 24 ore",
-      "inMonth": "negli ultimi 30 giorni",
-      "inWeek": "negli ultimi 7 giorni",
       "lacks": "{{name}} · non ha {{capabilities}}",
       "more": "+{{count}} altre",
       "noAnswer": "Nessuna risposta",
       "notSaved": "Non ancora eseguita: salvala prima.",
-      "older": "Mostra precedenti",
-      "period": "Periodo",
-      "periodDay": "24 h",
-      "periodMonth": "30 giorni",
-      "periodWeek": "7 giorni",
-      "show": "Mostra",
       "showOnTree": "Mostra sull'albero",
       "skipped": "Saltata",
       "skippedLower": "saltate",
-      "skippedNote": "Condizione non soddisfatta: {{reason}}.",
-      "title": "Cronologia"
+      "skippedNote": "Condizione non soddisfatta: {{reason}}."
     },
     "identity": {
       "back": "Torna alle automazioni",
@@ -1462,18 +1419,13 @@
       "conditions_many": "{{count}} condizioni",
       "conditions_one": "{{count}} condizione",
       "conditions_other": "{{count}} condizioni",
-      "drop": "Trascina qui un file .json o sceglilo",
-      "import": "Importa",
       "imported": "Importata",
       "lead": "Importa un'automazione da un file JSON.",
       "replace": "Sostituisci tutto",
       "replaceNote": "Sostituisce attivazioni, condizioni e azioni. Annulla le ripristina.",
-      "saveToKeep": "Salva per applicare le modifiche.",
-      "title": "Importa",
       "triggers_many": "{{count}} attivazioni",
       "triggers_one": "{{count}} attivazione",
-      "triggers_other": "{{count}} attivazioni",
-      "way": "Modalità di importazione"
+      "triggers_other": "{{count}} attivazioni"
     },
     "kinds": {
       "action": {
@@ -1630,9 +1582,6 @@
         }
       }
     },
-    "leave": {
-      "note": "Le tue modifiche a {{name}} non sono ancora salvate."
-    },
     "map": "Mappa",
     "menu": {
       "delete": "Elimina",
@@ -1654,7 +1603,6 @@
       "checkAgain": "Verifica",
       "checkNow": "Verifica",
       "checkNowTitle": "Verifica lo stato attuale",
-      "close": "Chiudi (Esc)",
       "copy": "Copia",
       "copyKey": "Copia (Ctrl+C)",
       "disable": "Disattiva",
@@ -1671,7 +1619,6 @@
       "removeCondition": "Rimuovi condizione",
       "removeKey": "Rimuovi (Canc)",
       "removeTrigger": "Rimuovi attivazione",
-      "resize": "Ridimensiona pannello",
       "test": "Testa",
       "testAgain": "Testa",
       "testing": "Test in corso…",
@@ -1740,34 +1687,16 @@
     },
     "trace": {
       "done": "Fatto",
-      "exit": "Esci",
-      "exitTitle": "Torna a modificare",
       "failed": "Fallito",
-      "failedHere": "Fallita qui il {{when}}: {{reason}}.",
-      "label": "Traccia esecuzione",
-      "lastRuns": "Ultime esecuzioni",
-      "newer": "Esecuzione più recente",
-      "notReached": "Non raggiunto il {{when}}.",
-      "older": "Esecuzione precedente",
-      "ran": "Eseguito il {{when}}.",
-      "stopped": "Interrotta qui",
-      "stoppedHere": "Interrotta qui il {{when}}: {{reason}}."
+      "stopped": "Interrotta qui"
     },
-    "unsaved": "Modifiche non salvate",
     "view": {
-      "code": "Codice",
-      "details": "Dettagli",
-      "history": "Cronologia",
-      "label": "Viste e azioni",
-      "more": "Altro",
       "runNewTitle": "Aggiungi un trigger e un’azione, poi salva, per eseguirla",
       "runNow": "Esegui ora",
       "runTitle": "Eseguila adesso, come se un trigger fosse scattato",
       "running": "In esecuzione",
       "runningTitle": "È in esecuzione adesso",
-      "saved": "Salvata",
-      "tree": "Albero",
-      "view": "Vista"
+      "tree": "Albero"
     },
     "zoom": {
       "fit": "Adatta vista",
@@ -5371,6 +5300,90 @@
   },
   "duration": {
     "day": "g"
+  },
+  "editor": {
+    "changes": {
+      "codeNotApplied": "Modificato, non ancora applicato",
+      "count_many": "{{count}} modifiche non salvate",
+      "count_one": "{{count}} modifica non salvata",
+      "count_other": "{{count}} modifiche non salvate",
+      "reordered": "È cambiato l’ordine dei blocchi",
+      "see": "Vedi cosa è cambiato",
+      "unsaved": "Modifiche non salvate"
+    },
+    "code": {
+      "applied": "Codice applicato",
+      "copied": "Copiato",
+      "copiedNote": "JSON copiato negli appunti.",
+      "copy": "Copia",
+      "copyRefused": "Accesso agli appunti negato",
+      "copyRefusedNote": "Seleziona e copia il testo manualmente.",
+      "fixFirst": "Prima correggi il codice",
+      "format": "Formatta",
+      "json": "JSON",
+      "label": "Codice",
+      "position": "Rg {{line}}, Col {{column}}",
+      "problem": "Problema",
+      "saved": "Salvata",
+      "unsaved": "Non salvata",
+      "valid": "Valido"
+    },
+    "details": {
+      "title": "Dettagli"
+    },
+    "history": {
+      "all": "Tutte",
+      "count_many": "{{count}} esecuzioni",
+      "count_one": "{{count}} esecuzione",
+      "count_other": "{{count}} esecuzioni",
+      "empty": "Nessuna esecuzione corrispondente {{period}}.",
+      "inDay": "nelle ultime 24 ore",
+      "inMonth": "negli ultimi 30 giorni",
+      "inWeek": "negli ultimi 7 giorni",
+      "older": "Mostra precedenti",
+      "period": "Periodo",
+      "periodDay": "24 h",
+      "periodMonth": "30 giorni",
+      "periodWeek": "7 giorni",
+      "show": "Mostra",
+      "title": "Cronologia"
+    },
+    "import": {
+      "drop": "Trascina qui un file .json o sceglilo",
+      "import": "Importa",
+      "saveToKeep": "Salva per applicare le modifiche.",
+      "title": "Importa",
+      "way": "Modalità di importazione"
+    },
+    "leave": {
+      "note": "Le tue modifiche a {{name}} non sono ancora salvate."
+    },
+    "panel": {
+      "close": "Chiudi (Esc)",
+      "resize": "Ridimensiona pannello"
+    },
+    "trace": {
+      "exit": "Esci",
+      "exitTitle": "Torna a modificare",
+      "failedHere": "Fallita qui il {{when}}: {{reason}}.",
+      "label": "Traccia esecuzione",
+      "lastRuns": "Ultime esecuzioni",
+      "newer": "Esecuzione più recente",
+      "notReached": "Non raggiunto il {{when}}.",
+      "older": "Esecuzione precedente",
+      "ran": "Eseguito il {{when}}.",
+      "stoppedHere": "Interrotta qui il {{when}}: {{reason}}."
+    },
+    "unsaved": "Modifiche non salvate",
+    "view": {
+      "code": "Codice",
+      "details": "Dettagli",
+      "history": "Cronologia",
+      "label": "Viste e azioni",
+      "more": "Altro",
+      "saved": "Salvata",
+      "view": "Vista"
+    }
   },
   "entity": {
     "command": {

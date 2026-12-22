@@ -14,18 +14,39 @@ import { AppIcon } from './app-icon.js';
 
 /** What the row of tiles needs. */
 export type ActionTilesProps = {
-  /** Its tiles: three `ActionTile`s. */
+  /** Its tiles: `ActionTile`s. */
   readonly children: ReactNode;
+
+  /** How many stand side by side. */
+  readonly columns?: 2 | 3;
+
+  /** In a panel's foot: flat tiles, with no edge of their own and the foot's own room round them. */
+  readonly isFoot?: boolean;
 };
 
 /**
- * The row of tiles: three equal columns.
+ * The row of tiles: equal columns.
  *
  * @param props - See {@link ActionTilesProps}.
  * @returns The row.
  */
 export function ActionTiles(props: ActionTilesProps) {
-  return <div className="grid grid-cols-3 gap-2 px-4 pt-0.5 pb-4">{props.children}</div>;
+  const { children, columns = 3, isFoot = false } = props;
+
+  return (
+    <div
+      className={cn(
+        'grid',
+        columns === 2 ? 'grid-cols-2' : 'grid-cols-3',
+        isFoot
+          ? // The first is what the panel is for, the others beside it.
+            '-mx-2 -my-1.5 grow gap-0.5 [&>button]:h-13 [&>button]:border-transparent [&>button]:bg-transparent [&>button:not(:first-child)]:text-foreground-muted [&>button:not(:first-child)_svg]:text-current'
+          : 'gap-2 px-4 pt-0.5 pb-4',
+      )}
+    >
+      {children}
+    </div>
+  );
 }
 
 /** What a tile needs. */

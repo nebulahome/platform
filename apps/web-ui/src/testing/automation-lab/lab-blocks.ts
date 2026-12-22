@@ -28,16 +28,12 @@ import {
 import type { BlockFamily } from '@/library/block-path';
 import { CALENDAR_QUERY_KEYS } from '@/routes/calendar/api';
 import {
-  cardNew,
-  cardsFor,
-  type CardContext,
-} from '@/routes/library/automation-tree/panel/set-entity/cards';
-import {
   ACTION_CHOICE_GROUPS,
   CONDITION_CHOICE_GROUPS,
   TRIGGER_CHOICE_GROUPS,
   type EditorChoiceGroup,
 } from '@/routes/library/editor-choices';
+import { cardNew, cardsFor, type CardContext } from '@/routes/library/set-entity/cards';
 
 /** One kind of block the lab offers. */
 export type LabKind = {

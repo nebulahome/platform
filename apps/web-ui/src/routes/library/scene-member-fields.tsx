@@ -150,7 +150,7 @@ export function SceneMemberFields(props: SceneMemberFieldsProps) {
           <Slider
             look="bar"
             label={t('library.sceneMemberFields.level', 'Level')}
-            icon={<AppIcon id="sun" size={14} />}
+            icon={<AppIcon id="sun" />}
             min={0}
             max={100}
             value={level.level}

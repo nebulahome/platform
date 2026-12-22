@@ -40,6 +40,7 @@ const SIZES = {
   small: { box: 'size-7 rounded-chip', glyph: 15 },
   medium: { box: 'size-8 rounded-field', glyph: 16 },
   well: { box: 'size-9 rounded-field', glyph: 18 },
+  cell: { box: 'size-9.5 rounded-tile', glyph: 18 },
   large: { box: 'size-12 rounded-tile', glyph: 22 },
 } as const;
 
@@ -63,6 +64,9 @@ export type EntityTileProps = {
   /** How large. */
   readonly size?: keyof typeof SIZES;
 
+  /** Lit in the block's own colour (`--lane`), not its family's: a lamp's amber. */
+  readonly isInLane?: boolean;
+
   /** Only the glyph lit, on the plain ground of a list row's well. */
   readonly isPlain?: boolean;
 
@@ -83,17 +87,20 @@ export function EntityTile(props: EntityTileProps) {
     isActive,
     isAvailable = true,
     size = 'medium',
+    isInLane = false,
     isPlain = false,
     className,
   } = props;
   const { box, glyph } = SIZES[size];
   const isLit = isAvailable && isActive !== false;
-  const lit = isPlain
-    ? `bg-surface-raised ${TONE_CLASSES[kind.tone]
-        .split(' ')
-        .filter((name) => name.startsWith('text-'))
-        .join(' ')}`
-    : TONE_CLASSES[kind.tone];
+  const lit = isInLane
+    ? 'bg-[color-mix(in_srgb,var(--lane)_17%,var(--color-surface-raised))] text-[var(--lane)]'
+    : isPlain
+      ? `bg-surface-raised ${TONE_CLASSES[kind.tone]
+          .split(' ')
+          .filter((name) => name.startsWith('text-'))
+          .join(' ')}`
+      : TONE_CLASSES[kind.tone];
 
   return (
     <span

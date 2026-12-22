@@ -19,6 +19,7 @@ import {
 } from '@nebulahome/contracts';
 import type { UiIconId } from '@nebulahome/ui';
 
+import { colourName } from '@/components/lamp-color-card';
 import { numberFormat } from '@/i18n/formatters';
 import { defineMessage, text, translate, type Message } from '@/i18n/messages';
 import { formatDuration } from '@/lib/duration';
@@ -1141,46 +1142,6 @@ export function upperFirst(word: string): string {
   return word.charAt(0).toLocaleUpperCase() + word.slice(1);
 }
 
-/** Colour names by the hue they end below, as the wheel goes round. */
-const HUE_NAMES: readonly (readonly [number, Message])[] = [
-  [15, defineMessage('colours.red', 'Red')],
-  [40, defineMessage('colours.orange', 'Orange')],
-  [65, defineMessage('colours.yellow', 'Yellow')],
-  [90, defineMessage('colours.lime', 'Lime')],
-  [150, defineMessage('colours.green', 'Green')],
-  [175, defineMessage('colours.teal', 'Teal')],
-  [200, defineMessage('colours.cyan', 'Cyan')],
-  [215, defineMessage('automationCards.colours.sky', 'Sky')],
-  [245, defineMessage('colours.blue', 'Blue')],
-  [265, defineMessage('colours.indigo', 'Indigo')],
-  [290, defineMessage('colours.purple', 'Purple')],
-  [330, defineMessage('colours.pink', 'Pink')],
-  [350, defineMessage('automationCards.colours.rose', 'Rose')],
-  [361, defineMessage('colours.red', 'Red')],
-];
-
-/**
- * A colour's name, as a person would call it: "Orange", "Pale blue", "White".
- *
- * @param hue - 0 to 360.
- * @param saturation - 0 to 100.
- * @returns The name.
- */
-export function colourName(hue: number, saturation: number): string {
-  if (saturation < 10) {
-    return translate('automationCards.colours.white', 'White');
-  }
-
-  const named = HUE_NAMES.find(([below]) => hue < below)?.[1] ?? HUE_NAMES[0]?.[1];
-  const name = named === undefined ? '' : text(named);
-
-  return saturation < 45
-    ? translate('automationCards.colours.pale', 'Pale {{name}}', {
-        name: name.toLocaleLowerCase(),
-      })
-    : name;
-}
-
 /** What a card says: a noun its value follows on the tree ("brightness"), and the value. */
 export type CardWords = {
   readonly noun: string | null;
@@ -1382,7 +1343,7 @@ export function cardWords(
       const hue = typeof params['hue'] === 'number' ? params['hue'] : 0;
       const saturation = typeof params['saturation'] === 'number' ? params['saturation'] : 100;
 
-      return bare(colourName(hue, saturation).toLocaleLowerCase());
+      return bare(colourName({ hue, saturation }).toLocaleLowerCase());
     }
     case 'white': {
       return named(
