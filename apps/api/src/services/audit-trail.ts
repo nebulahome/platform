@@ -22,7 +22,7 @@ import {
 } from '@nebulahome/contracts';
 import type { Database } from '@nebulahome/db';
 
-import { decodeCursor, encodeCursor, type PageResult } from '../http/pagination.js';
+import { decodeTimeCursor, encodeCursor, type PageResult } from '../http/pagination.js';
 
 import { sanitizeAuditDetails } from './audit.js';
 import { readAvatarUrls } from './avatars.js';
@@ -376,7 +376,7 @@ async function readRows(
   limit: number,
   cursor?: string,
 ): Promise<AuditRow[]> {
-  const from = cursor === undefined ? undefined : decodeCursor(cursor);
+  const from = cursor === undefined ? undefined : decodeTimeCursor(cursor);
 
   // The time as Postgres wrote it: JavaScript keeps milliseconds, and two entries can share one.
   return [
@@ -394,7 +394,7 @@ async function readRows(
         AND (${actorCondition(filter.actors)})
         AND ${searchCondition(filter.q)}
         AND ${filter.trace === undefined ? sql`true` : sql`a.trace_id = ${filter.trace}`}
-        AND ${from === undefined ? sql`true` : sql`(a.time, a.id) < (${from.key}::timestamptz, ${from.id ?? ''}::uuid)`}
+        AND ${from === undefined ? sql`true` : sql`(a.time, a.id) < (${from.key}::timestamptz, ${from.id}::uuid)`}
       ORDER BY a.time DESC, a.id DESC
       LIMIT ${limit}
     `)),

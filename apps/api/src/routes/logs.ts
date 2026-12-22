@@ -17,6 +17,7 @@ import {
   logTailQuerySchema,
   logTailReplySchema,
   pageSchema,
+  type Identity,
   type LogLineView,
   type LogProblemDetail,
   type LogRecordingReply,
@@ -41,8 +42,24 @@ import {
 /** How much one person's browser may write: a page that fails without end must not fill the log. */
 const BROWSER_LIMIT = { max: 10, timeWindow: 60_000 };
 
+/** How often one person may download the log: each is read and written out whole. */
+const EXPORT_LIMIT = { max: 6, timeWindow: 60_000 };
+
 /** `/logs/problems/:fingerprint`. */
 const problemParamsSchema = z.object({ fingerprint: z.string().regex(/^[0-9a-f]{32}$/u) });
+
+/** `GET /logs/problems/:fingerprint`: the last time it happened, no later than this. */
+const problemQuerySchema = z.object({ until: z.coerce.date().optional() });
+
+/**
+ * Whether somebody may know who asked for something, which is the audit trail's to tell.
+ *
+ * @param identity - Who is asking.
+ * @returns True when they may.
+ */
+function mayKnowWho(identity: Identity): boolean {
+  return isPermitted(identity.permissions, 'audit:read');
+}
 
 /**
  * Registers the log's routes.
@@ -88,6 +105,7 @@ export function registerLogRoutes(environment: RouteEnvironment, context: ApiCon
       tag: 'System',
       permission: 'logs:read',
       params: problemParamsSchema,
+      query: problemQuerySchema,
       response: logProblemDetailSchema,
     },
 
@@ -103,7 +121,8 @@ export function registerLogRoutes(environment: RouteEnvironment, context: ApiCon
       return readLogProblem(
         context.db,
         route.params.fingerprint,
-        isPermitted(route.identity.permissions, 'audit:read'),
+        route.query.until,
+        mayKnowWho(route.identity),
       );
     },
   );
@@ -129,7 +148,7 @@ export function registerLogRoutes(environment: RouteEnvironment, context: ApiCon
     async (route): Promise<Page<LogLineView>> => {
       requirePermission(route.identity, 'logs:read');
 
-      return readLogLines(context.db, route.query);
+      return readLogLines(context.db, route.query, mayKnowWho(route.identity));
     },
   );
 
@@ -154,7 +173,7 @@ export function registerLogRoutes(environment: RouteEnvironment, context: ApiCon
     async (route): Promise<LogTailReply> => {
       requirePermission(route.identity, 'logs:read');
 
-      return readLogTail(context.db, route.query);
+      return readLogTail(context.db, route.query, mayKnowWho(route.identity));
     },
   );
 
@@ -272,6 +291,7 @@ export function registerLogRoutes(environment: RouteEnvironment, context: ApiCon
 
   server.get(
     `${basePath}/logs.txt`,
+    { config: { rateLimit: EXPORT_LIMIT } },
 
     /**
      * Sends the lines as text.
@@ -281,9 +301,15 @@ export function registerLogRoutes(environment: RouteEnvironment, context: ApiCon
      * @returns The file.
      */
     async (request: FastifyRequest, reply: FastifyReply): Promise<string> => {
-      requirePermission(requireIdentity(request), 'logs:read');
+      const identity = requireIdentity(request);
 
-      const text = await readLogExport(context.db, logFilterSchema.parse(request.query));
+      requirePermission(identity, 'logs:read');
+
+      const text = await readLogExport(
+        context.db,
+        logFilterSchema.parse(request.query),
+        mayKnowWho(identity),
+      );
 
       void reply
         .type('text/plain; charset=utf-8')

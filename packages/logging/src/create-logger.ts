@@ -32,13 +32,20 @@ function formatLevelAsName(label: string): { level: string } {
 /**
  * The trace id of the work a line is written in, for the line to carry.
  *
- * @returns The field; none outside `runWithTrace`. A line that names a trace itself keeps its own.
+ * @param line - What the line carries.
+ * @param level - How grave it is.
+ * @param logger - The logger that writes it.
+ * @returns The field; none outside `runWithTrace`. A line that names a trace itself keeps its own,
+ * and so does a logger bound to one: a failure is of the request that failed, wherever it is told.
  */
-function traceOfTheWork(): { traceId?: string } {
-  const traceId = currentTraceId();
+function traceOfTheWork(line: object, level: number, logger: object): { traceId?: string } {
+  const traceId = BOUND in logger ? undefined : currentTraceId();
 
   return traceId === undefined ? {} : { traceId };
 }
+
+/** Marks a logger bound to one trace; the loggers made from it inherit the mark. */
+const BOUND = Symbol('bound to a trace');
 
 /** A configured platform logger. */
 export type PlatformLogger = Logger;
@@ -168,5 +175,5 @@ export function createLogger(
  * @returns A child logger that stamps `traceId` on every record it emits.
  */
 export function withTraceId(logger: PlatformLogger, traceId: string): PlatformLogger {
-  return logger.child({ traceId });
+  return Object.assign(logger.child({ traceId }), { [BOUND]: true });
 }

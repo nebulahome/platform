@@ -13,19 +13,20 @@
 import type { BusClient, BusSubscription } from '@nebulahome/bus';
 import {
   ADAPTER_COMMAND_METHOD,
+  type AdapterAck,
+  type AdapterCommand,
+  adapterCommandSchema,
   AdapterError,
   BLUETOOTH_COMMAND_TIMEOUT_MS,
   BLUETOOTH_TRANSPORT,
-  adapterCommandSchema,
   busSubjects,
+  commandNameOf,
   ConflictError,
   DeviceUnavailableError,
-  NotFoundError,
-  resyncRequestSchema,
-  type AdapterAck,
-  type AdapterCommand,
   type JsonObject,
+  NotFoundError,
   type ResyncReply,
+  resyncRequestSchema,
   type StateReport,
 } from '@nebulahome/contracts';
 import type { PlatformLogger } from '@nebulahome/logging';
@@ -168,7 +169,11 @@ export function startInstanceServices(options: InstanceServicesOptions): BusSubs
           command: command.command,
         };
 
-        options.logger.debug(target, 'A command for the device');
+        // Its name alone: what a lock or a text is sent can be a code.
+        options.logger.debug(
+          { ...target, command: commandNameOf(command.command) },
+          'A command for the device',
+        );
 
         const context = options.book.contextFor(binding, options.options);
         const deadline = {

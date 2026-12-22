@@ -31,12 +31,16 @@ import {
 import type { Database } from '@nebulahome/db';
 import { formatLogRecord } from '@nebulahome/logging';
 
-import { decodeCursor, encodeCursor, type PageResult } from '../http/pagination.js';
+import { decodeTimeCursor, encodeCursor, type PageResult } from '../http/pagination.js';
 
 import { readAuditTrail } from './audit-trail.js';
 
 /** The most lines a download carries. */
 export const LOG_EXPORT_MAXIMUM = 50_000;
+
+/** How many lines a download reads at a time, and the most characters it carries. */
+const EXPORT_BATCH = 5_000;
+const EXPORT_CHARACTERS = 32_000_000;
 
 /** The most steps shown before the last line of a problem, and after it. */
 const STEPS_BEFORE = 40;
@@ -74,6 +78,9 @@ const LEVELS: Readonly<Record<LogViewLevel, readonly [number, number]>> = {
 
 /** A pino level as the page tells them apart. */
 const VIEW_LEVEL = sql`CASE WHEN l.level >= 50 THEN 'error' WHEN l.level >= 40 THEN 'warning' WHEN l.level >= 30 THEN 'info' ELSE 'debug' END`;
+
+/** What a line can carry about who asked, which is the audit trail's to tell. */
+const WHO_FIELDS = new Set(['userId', 'userAgent']);
 
 /** The columns of a line. The time as Postgres wrote it: two lines can share a millisecond. */
 const LINE = sql`
@@ -248,9 +255,14 @@ function deviceOf(row: DeviceColumns): LogDevice | null {
  * Turns a row into a line.
  *
  * @param row - The row.
+ * @param canReadAudit - Whether the reader may know who asked for something.
  * @returns The line.
  */
-function toLine(row: LineRow): LogLineView {
+function toLine(row: LineRow, canReadAudit: boolean): LogLineView {
+  const context = (
+    typeof row.context === 'string' ? (JSON.parse(row.context) as unknown) : row.context
+  ) as Readonly<Record<string, unknown>>;
+
   return logLineViewSchema.parse({
     id: row.id,
     time: new Date(row.at),
@@ -259,7 +271,9 @@ function toLine(row: LineRow): LogLineView {
     device: deviceOf(row),
     message: row.message,
     traceId: row.trace_id,
-    context: typeof row.context === 'string' ? (JSON.parse(row.context) as unknown) : row.context,
+    context: canReadAudit
+      ? context
+      : Object.fromEntries(Object.entries(context).filter(([key]) => !WHO_FIELDS.has(key))),
   });
 }
 
@@ -308,20 +322,22 @@ async function conditionsOf(db: Database, filter: LogFilter): Promise<SQL[]> {
  *
  * @param db - The database.
  * @param query - What to leave in, how many, and where the page before ended.
+ * @param canReadAudit - Whether the reader may know who asked for something.
  * @returns The page.
  */
 export async function readLogLines(
   db: Database,
   query: LogsQuery,
+  canReadAudit: boolean,
 ): Promise<PageResult<LogLineView>> {
-  const from = query.cursor === undefined ? undefined : decodeCursor(query.cursor);
+  const from = query.cursor === undefined ? undefined : decodeTimeCursor(query.cursor);
   const rows = await readRows(
     db,
     [
       ...(await conditionsOf(db, query)),
       ...(from === undefined
         ? []
-        : [sql`(l.time, l.id) < (${from.key}::timestamptz, ${from.id ?? ''}::uuid)`]),
+        : [sql`(l.time, l.id) < (${from.key}::timestamptz, ${from.id}::uuid)`]),
     ],
     query.limit + 1,
   );
@@ -329,7 +345,7 @@ export async function readLogLines(
   const last = rows.length > query.limit ? kept.at(-1) : undefined;
 
   return {
-    items: kept.map((row) => toLine(row)),
+    items: kept.map((row) => toLine(row, canReadAudit)),
     ...(last === undefined ? {} : { nextCursor: encodeCursor({ key: last.at, id: last.id }) }),
   };
 }
@@ -349,33 +365,61 @@ function carriedBy(line: LogLineView): Record<string, unknown> {
 }
 
 /**
- * The lines a filter leaves in as text, oldest first, for a file.
+ * The lines a filter leaves in as text, oldest first, for a file. Read a batch at a time from the
+ * newest, and as many as fit: a line can carry thousands of characters.
  *
  * @param db - The database.
  * @param filter - What to leave in.
+ * @param canReadAudit - Whether the reader may know who asked for something.
  * @returns The text; its first line says when older ones were left out.
  */
-export async function readLogExport(db: Database, filter: LogFilter): Promise<string> {
-  const rows = await readRows(db, await conditionsOf(db, filter), LOG_EXPORT_MAXIMUM + 1);
-  const isCut = rows.length > LOG_EXPORT_MAXIMUM;
-  const lines = rows
-    .slice(0, LOG_EXPORT_MAXIMUM)
-    .reverse()
-    .map((row) => {
-      const line = toLine(row);
+export async function readLogExport(
+  db: Database,
+  filter: LogFilter,
+  canReadAudit: boolean,
+): Promise<string> {
+  const lines: string[] = [];
+  const conditions = await conditionsOf(db, filter);
+  let characters = 0;
+  let before: SQL[] = [];
+  let isCut = false;
 
-      return formatLogRecord({
+  for (;;) {
+    // eslint-disable-next-line no-await-in-loop -- each batch starts where the last one ended
+    const rows = await readRows(db, [...conditions, ...before], EXPORT_BATCH);
+
+    for (const row of rows) {
+      const line = toLine(row, canReadAudit);
+      const text = formatLogRecord({
         ...carriedBy(line),
         time: line.time,
         level: line.level === 'warning' ? 'warn' : line.level,
         service: line.source.id,
         msg: line.message,
       });
-    });
+
+      characters += text.length;
+      isCut = lines.length === LOG_EXPORT_MAXIMUM || characters > EXPORT_CHARACTERS;
+
+      if (isCut) {
+        break;
+      }
+
+      lines.push(text);
+    }
+
+    const last = rows.at(-1);
+
+    if (isCut || last === undefined || rows.length < EXPORT_BATCH) {
+      break;
+    }
+
+    before = [sql`(l.time, l.id) < (${last.at}::timestamptz, ${last.id}::uuid)`];
+  }
 
   return [
-    ...(isCut ? [`Only the newest ${String(LOG_EXPORT_MAXIMUM)} lines are here.`] : []),
-    ...lines,
+    ...(isCut ? [`Only the newest ${String(lines.length)} lines are here.`] : []),
+    ...lines.reverse(),
     '',
   ].join('\n');
 }
@@ -385,16 +429,21 @@ export async function readLogExport(db: Database, filter: LogFilter): Promise<st
  *
  * @param db - The database.
  * @param query - Which sources, how many lines, and after which.
+ * @param canReadAudit - Whether the reader may know who asked for something.
  * @returns The lines, oldest first.
  */
-export async function readLogTail(db: Database, query: LogTailQuery): Promise<LogTailReply> {
-  const since = query.since === undefined ? undefined : decodeCursor(query.since);
+export async function readLogTail(
+  db: Database,
+  query: LogTailQuery,
+  canReadAudit: boolean,
+): Promise<LogTailReply> {
+  const since = query.since === undefined ? undefined : decodeTimeCursor(query.since);
   const conditions = all([
     ...ofSources(query.sources),
     sql`l.time <= now() - make_interval(secs => ${TAIL_DELAY_SECONDS})`,
     ...(since === undefined
       ? []
-      : [sql`(l.time, l.id) > (${since.key}::timestamptz, ${since.id ?? ''}::uuid)`]),
+      : [sql`(l.time, l.id) > (${since.key}::timestamptz, ${since.id}::uuid)`]),
   ]);
   // After a cursor, the oldest first: a page that fell behind reads on without a hole.
   const order = since === undefined ? sql`l.time DESC, l.id DESC` : sql`l.time ASC, l.id ASC`;
@@ -412,7 +461,7 @@ export async function readLogTail(db: Database, query: LogTailQuery): Promise<Lo
 
   return logTailReplySchema.parse({
     lines: rows.map((row) => {
-      const line = toLine(row);
+      const line = toLine(row, canReadAudit);
       const said = { level: line.level, msg: line.message };
       const text = JSON.stringify({ ...said, ...carriedBy(line) });
 
@@ -635,11 +684,13 @@ function reasonOf(line: LogLineView): string | null {
  *
  * @param db - The database.
  * @param row - The line.
+ * @param canReadAudit - Whether the reader may know who asked for something.
  * @returns The steps, oldest first, the line included.
  */
 async function readSteps(
   db: Database,
   row: LineRow,
+  canReadAudit: boolean,
 ): Promise<Pick<LogProblemDetail, 'steps' | 'stepsKind'>> {
   const place = sql`(${row.at}::timestamptz, ${row.id}::uuid)`;
 
@@ -659,7 +710,7 @@ async function readSteps(
     `);
 
     if (traced.length > 1) {
-      return { steps: traced.map((step) => toLine(step)), stepsKind: 'trace' };
+      return { steps: traced.map((step) => toLine(step, canReadAudit)), stepsKind: 'trace' };
     }
   }
 
@@ -673,7 +724,7 @@ async function readSteps(
     STEPS_BEFORE,
   );
 
-  return { steps: before.reverse().map((step) => toLine(step)), stepsKind: 'before' };
+  return { steps: before.reverse().map((step) => toLine(step, canReadAudit)), stepsKind: 'before' };
 }
 
 /**
@@ -681,6 +732,7 @@ async function readSteps(
  *
  * @param db - The database.
  * @param fingerprint - The problem.
+ * @param until - The last time the reader knows of, when they look at a stretch of the past.
  * @param canReadAudit - Whether the reader may know who asked for it.
  * @returns The detail.
  * @throws {NotFoundError} When no line of it is kept any more.
@@ -688,16 +740,25 @@ async function readSteps(
 export async function readLogProblem(
   db: Database,
   fingerprint: string,
+  until: Date | undefined,
   canReadAudit: boolean,
 ): Promise<LogProblemDetail> {
-  const [row] = await readRows(db, [sql`l.fingerprint = ${fingerprint}`], 1);
+  const [row] = await readRows(
+    db,
+    [
+      sql`l.fingerprint = ${fingerprint}`,
+      // To the millisecond, as the page knows the time: the line may be a few microseconds later.
+      ...(until === undefined ? [] : [sql`l.time < ${moment(until)} + interval '1 millisecond'`]),
+    ],
+    1,
+  );
 
   if (row === undefined) {
     throw new NotFoundError('No line of that problem is kept', { details: { fingerprint } });
   }
 
-  const line = toLine(row);
-  const { steps, stepsKind } = await readSteps(db, row);
+  const line = toLine(row, canReadAudit);
+  const { steps, stepsKind } = await readSteps(db, row, canReadAudit);
   let entry: AuditEntryView | undefined;
 
   if (canReadAudit && line.traceId !== null) {

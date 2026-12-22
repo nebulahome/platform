@@ -4,6 +4,8 @@
  * The property itself is declared in `fastify.d.ts`, for the reason given there. This file is
  * the hook that fills it in.
  */
+import { once } from 'node:events';
+
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
 import { newTraceId } from '@nebulahome/bus';
@@ -38,7 +40,12 @@ export function registerTracing(server: FastifyInstance): void {
         : newTraceId();
 
     void reply.header(TRACE_ID_HEADER, request.traceId);
-    // The rest of the request runs in here, so every line it causes carries its id.
-    runWithTrace(request.traceId, done);
+    // The rest of the request runs in here, so every line it causes carries its id. A connection
+    // that stays open - a page's live channel - is no piece of work: its messages have their own.
+    runWithTrace(
+      request.traceId,
+      done,
+      request.headers.upgrade === undefined ? once(reply.raw, 'close') : Promise.resolve(),
+    );
   });
 }

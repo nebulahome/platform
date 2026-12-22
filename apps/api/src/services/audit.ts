@@ -221,7 +221,7 @@ export class AuditLog {
         ipAddress: entry.ipAddress ?? null,
         userAgent: entry.userAgent ?? null,
         traceId: entry.traceId,
-        details: entry.details ?? {},
+        details: sanitizeAuditDetails(entry.details ?? {}),
       });
     } catch (error: unknown) {
       this.#logger.error(
@@ -262,25 +262,34 @@ const SENSITIVE_DETAIL_KEYS = new Set([
 ]);
 
 /**
- * Scrubs any potentially sensitive keys from an audit details object before serving it to clients.
+ * Takes the sensitive keys out of a value, at any depth.
+ *
+ * @param value - The value.
+ * @returns A copy, without them.
+ */
+function withoutSensitive(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => withoutSensitive(item));
+  }
+
+  return typeof value === 'object' && value !== null && !(value instanceof Date)
+    ? Object.fromEntries(
+        Object.entries(value)
+          .filter(([key]) => !SENSITIVE_DETAIL_KEYS.has(key.toLowerCase()))
+          .map(([key, inner]) => [key, withoutSensitive(inner)]),
+      )
+    : value;
+}
+
+/**
+ * Scrubs any potentially sensitive keys from an audit details object, however deep: before it is
+ * written, so that no search finds them, and before it is served, for what was written earlier.
  *
  * @param raw - Raw `system.audit_log.details` value.
- * @returns Shallow sanitized record safe for API output.
+ * @returns A sanitized record safe to keep and to serve.
  */
 export function sanitizeAuditDetails(raw: unknown): Record<string, unknown> {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    return {};
-  }
-
-  const output: Record<string, unknown> = {};
-
-  for (const [key, value] of Object.entries(raw)) {
-    if (SENSITIVE_DETAIL_KEYS.has(key.toLowerCase())) {
-      continue;
-    }
-
-    output[key] = value;
-  }
-
-  return output;
+  return typeof raw !== 'object' || raw === null || Array.isArray(raw)
+    ? {}
+    : (withoutSensitive(raw) as Record<string, unknown>);
 }
