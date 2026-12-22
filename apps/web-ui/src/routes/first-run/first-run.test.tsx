@@ -243,6 +243,19 @@ describe('a new house', () => {
 
     type(/^Password/u, LONG_ENOUGH);
     expect(isOn(/Continue/u)).toBe(true);
+
+    type(/^Username/u, 'm');
+    fireEvent.blur(screen.getByLabelText(/^Username/u));
+    expect(screen.getByText('At least 2 characters')).toBeTruthy();
+    expect(isOn(/Continue/u)).toBe(false);
+  });
+
+  it('gives the focus to the title of a screen with nothing to type', () => {
+    open();
+    // jsdom leaves the focus where a click was; a browser takes it with the button that goes.
+    press(/Restore/u);
+
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Restore a backup' }));
   });
 
   it('puts the pin on the town picked, and asks no more of it', async () => {
@@ -258,6 +271,24 @@ describe('a new house', () => {
     expect(mapProps().value).toEqual({ latitude: 45.6, longitude: 11.62 });
     expect(screen.getByText('Drag it onto the exact spot and set the radius.')).toBeTruthy();
     expect(vi.mocked(fetchSetupTowns).mock.calls.map(([query]) => query)).toEqual([{ q: 'vic' }]);
+  });
+
+  it('makes no house where it was when Enter is pressed on a town still being looked for', async () => {
+    const createFirstOwner = vi.fn().mockResolvedValue(undefined);
+
+    useSession.setState({ createFirstOwner });
+    open();
+    await passAccount();
+    type(/^Name of the house/u, 'Casa Carli');
+    act(() => {
+      mapProps().onChange({ latitude: 45, longitude: 9 });
+    });
+    fireEvent.focus(screen.getByLabelText(/^Town/u));
+    type(/^Town/u, 'vic');
+
+    // `fireEvent` answers false when the key's own doing - sending the form - was stopped.
+    expect(fireEvent.keyDown(screen.getByLabelText(/^Town/u), { key: 'Enter' })).toBe(false);
+    expect(createFirstOwner).not.toHaveBeenCalled();
   });
 
   it('says so when no town is called that', async () => {
@@ -411,6 +442,15 @@ describe('a house brought back', () => {
     choose('.json', new File(['{}'], 'something.json'));
     expect(await screen.findByText('This is not the key of a backup')).toBeTruthy();
 
+    // The backup itself, dropped on the wrong tile, is not read whole to be told.
+    const huge = new File(['NHBACKUP'], 'mine.nhbk');
+    const read = vi.spyOn(huge, 'text');
+
+    Object.defineProperty(huge, 'size', { value: 5e9 });
+    choose('.json', huge);
+    expect(await screen.findByText('This is not the key of a backup')).toBeTruthy();
+    expect(read).not.toHaveBeenCalled();
+
     choose('.json', new File([KEY_FILE], 'key.json'));
     expect(await screen.findByText('Opens this backup')).toBeTruthy();
     expect(isOn(/^Restore/u)).toBe(true);
@@ -427,7 +467,7 @@ describe('a house brought back', () => {
     choose('.nhbk', new File(['NHBACKUP…'], 'old.nhbk'));
 
     expect(
-      await screen.findByText(/It is from 2026\.11\.0 and this machine runs 2026\.12\.0/u),
+      await screen.findByText(/^It is from 2026\.11\.0 and this machine runs 2026\.12\.0/u),
     ).toBeTruthy();
 
     vi.mocked(checkFirstRunArchive).mockResolvedValue({ ...FACTS, restorable: 'schema-mismatch' });
@@ -456,7 +496,7 @@ describe('a house brought back', () => {
     vi.mocked(checkFirstRunArchive).mockResolvedValue({ ...FACTS, maxUploadBytes: 3 });
     choose('.nhbk', new File(['NHBACKUP…'], 'mine.nhbk'));
 
-    expect(await screen.findByText(/this machine has room for/u)).toBeTruthy();
+    expect(await screen.findByText(/^It is .* and this machine has room for/u)).toBeTruthy();
   });
 
   it('sends the file, follows the restore, and ends on the way to sign in', async () => {
@@ -496,15 +536,31 @@ describe('a house brought back', () => {
   it('says why it stopped, and tries again without sending the file twice', async () => {
     open();
     await chooseBoth();
-    vi.mocked(fetchMaintenance).mockResolvedValue({
-      ...NORMAL,
-      runId: RUN_ID,
-      outcome: 'failed',
-      message: 'Not enough room on the data volume to open the backup',
-    });
+    vi.mocked(fetchMaintenance)
+      .mockResolvedValueOnce({
+        ...NORMAL,
+        state: 'restoring',
+        runId: RUN_ID,
+        phase: 'restoring_database',
+        percent: 50,
+      })
+      .mockResolvedValue({
+        ...NORMAL,
+        runId: RUN_ID,
+        outcome: 'failed',
+        message: 'Not enough room on the data volume to open the backup',
+      });
     press(/^Restore/u);
 
-    expect(await screen.findByRole('heading', { name: 'Restore stopped' })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { name: 'Restore stopped' }, { timeout: 4000 }),
+    ).toBeTruthy();
+    // It opened with its key, and stopped after.
+    expect(screen.getByText('Opened with its key').closest('li')?.textContent).toContain('passed');
+    expect(screen.getByText('Settings and history in place').closest('li')?.textContent).toContain(
+      'failed',
+    );
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('70');
     expect(screen.getByText('Not enough room on the data volume to open the backup')).toBeTruthy();
 
     vi.mocked(startFirstRunRestore).mockResolvedValue('33333333-3333-4333-8333-333333333333');

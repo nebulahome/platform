@@ -19,11 +19,12 @@ import { isPasswordAcceptable, PASSWORD_MINIMUM_LENGTH } from '@/lib/password-ru
 import { StepFoot } from '@/routes/first-run/step-foot';
 import { edit, goTo, toUsername, useFirstRun } from '@/routes/first-run/store';
 
-/** What the API takes as a username. */
-const USERNAME = /^[a-z0-9._-]{2,64}$/u;
-
-/** The characters it may have, however many. */
+/** The characters the API takes in a username. */
 const USERNAME_LETTERS = /^[a-z0-9._-]*$/u;
+
+/** The fewest and the most of them. */
+const USERNAME_MINIMUM = 2;
+const USERNAME_MAXIMUM = 64;
 
 /**
  * Renders the step.
@@ -33,9 +34,13 @@ const USERNAME_LETTERS = /^[a-z0-9._-]*$/u;
 export function AccountStep() {
   const { t } = useTranslation();
   const draft = useFirstRun((state) => state.draft);
+  const [hasLeftNames, setLeftNames] = useState(false);
   const [hasLeftPassword, setLeftPassword] = useState(false);
   const isLongEnough = isPasswordAcceptable(draft.password);
-  const isDone = draft.displayName.trim() !== '' && USERNAME.test(draft.username) && isLongEnough;
+  const isUsernameShort = draft.username.length < USERNAME_MINIMUM;
+  const hasUsernameLetters = USERNAME_LETTERS.test(draft.username);
+  const isDone =
+    draft.displayName.trim() !== '' && hasUsernameLetters && !isUsernameShort && isLongEnough;
   const atLeast = t('password.atLeast', 'At least {{count}} characters', {
     count: PASSWORD_MINIMUM_LENGTH,
   });
@@ -52,7 +57,12 @@ export function AccountStep() {
         }
       }}
     >
-      <div className="grid items-start gap-5 sm:grid-cols-2">
+      <div
+        className="grid items-start gap-5 sm:grid-cols-2"
+        onBlur={() => {
+          setLeftNames(true);
+        }}
+      >
         <TextField
           label={t('firstRun.account.name', 'Your name')}
           name="name"
@@ -73,10 +83,15 @@ export function AccountStep() {
           autoComplete="username"
           autoCapitalize="none"
           required
+          maxLength={USERNAME_MAXIMUM}
           value={draft.username}
           error={
-            USERNAME_LETTERS.test(draft.username)
-              ? undefined
+            hasUsernameLetters
+              ? hasLeftNames && isUsernameShort && draft.username !== ''
+                ? t('password.atLeast', 'At least {{count}} characters', {
+                    count: USERNAME_MINIMUM,
+                  })
+                : undefined
               : t('firstRun.account.usernameWrong', 'Only lower case, digits, dot and dashes')
           }
           onChange={(event) => {

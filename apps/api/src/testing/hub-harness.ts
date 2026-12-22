@@ -1218,12 +1218,6 @@ export async function buildTestServer(
           payload: { ...request, text: existsSync(file) ? readFileSync(file, 'utf8') : null },
         });
 
-        if (request.fileName === 'already-here.nhbk') {
-          throw new ConflictError('That backup is already in this location', {
-            details: { reason: 'exists' },
-          });
-        }
-
         if (request.fileName === 'not-a-backup.nhbk') {
           throw new ValidationError('That is not a NebulaHome backup', {
             details: { reason: 'not-a-backup' },

@@ -3,7 +3,7 @@
  * reaches, and the coordinates for who knows them. Whichever is changed, the others follow.
  */
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { HOUSE_RADIUS_MAXIMUM, HOUSE_RADIUS_MINIMUM } from '@nebulahome/contracts';
@@ -37,6 +37,17 @@ const SHOWN_DECIMALS = 4;
 
 /** The box of the map, whatever draws in it. */
 const MAP_BOX = 'h-56 rounded-inner border-border-strong';
+
+/**
+ * Keeps Enter in a field half way through from making the house where it still is.
+ *
+ * @param event - The key pressed.
+ */
+function holdEnter(event: KeyboardEvent): void {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+  }
+}
 
 /**
  * Puts the house somewhere, by the map or the coordinates: its town is asked after.
@@ -92,6 +103,8 @@ export function TownField() {
   return (
     // Left without picking one, the field says again where the house is.
     <div
+      role="presentation"
+      onKeyDown={typed === null ? undefined : holdEnter}
       onBlur={() => {
         setTyped(null);
       }}
@@ -243,6 +256,7 @@ export function Coordinates() {
     >
       <div
         className="grid grid-cols-2 items-start gap-5 pt-0.5 pb-1"
+        onKeyDown={'problem' in parsed ? holdEnter : undefined}
         onBlur={() => {
           // A position that reads well is the house's own from here on.
           if ('position' in parsed && parsed.position !== null) {

@@ -16,7 +16,6 @@ import {
   backupFirstRunRestoreSchema,
   backupInspectRequestSchema,
   backupRunStartedSchema,
-  isNebulaError,
   type BackupFirstRunCheck,
 } from '@nebulahome/contracts';
 
@@ -94,7 +93,8 @@ export function registerFirstRunBackupRoutes(
       },
 
       /**
-       * Receives the file into this machine's own location.
+       * Receives the file into this machine's own location, in place of one of its name: the same
+       * backup from an earlier try, which may have come damaged.
        *
        * @param route - The file's name, and its bytes.
        * @returns The name it has there.
@@ -102,23 +102,22 @@ export function registerFirstRunBackupRoutes(
       async (route) => {
         await requireSetupOpen(context.db);
 
-        try {
-          const { name } = await uploads.receive({
-            request: route.request,
-            locationId: await systemLocationId(context.db),
-            fileName: route.query.name,
-            requestedBy: null,
-          });
+        const { name } = await uploads.receive({
+          request: route.request,
+          locationId: await systemLocationId(context.db),
+          fileName: route.query.name,
+          requestedBy: null,
+          isReplacing: true,
 
-          return { name };
-        } catch (error: unknown) {
-          // There from a first try: an archive's name has a random part of its own.
-          if (isNebulaError(error) && error.details['reason'] === 'exists') {
-            return { name: route.query.name };
-          }
+          /**
+           * Refuses it once somebody made an account while it was arriving.
+           *
+           * @returns Once it may go on.
+           */
+          recheck: async () => requireSetupOpen(context.db),
+        });
 
-          throw error;
-        }
+        return { name };
       },
     );
   });

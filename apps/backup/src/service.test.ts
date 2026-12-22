@@ -97,6 +97,8 @@ const fakes = vi.hoisted(() => {
     kept: [] as string[],
     audited: [] as Record<string, unknown>[],
     session: null as unknown,
+    /** The runs a process that is gone left running. */
+    leftover: [] as { id: string; kind: string }[],
     /** What the restores asked for were given, and how they end. */
     restored: [] as Record<string, unknown>[],
     restoreOutcome: null as unknown,
@@ -120,7 +122,7 @@ vi.mock('./persistence/backup-store.js', async (importOriginal) => ({
     }),
   readBackupHistory: async (): Promise<unknown> =>
     Promise.resolve({ lastStartedAt: fakes.lastStartedAt, lastArchive: null }),
-  interruptLeftoverRuns: async (): Promise<number> => Promise.resolve(0),
+  interruptLeftoverRuns: async (): Promise<unknown> => Promise.resolve(fakes.leftover),
   startRun: async (...[, run]: [unknown, Record<string, unknown>]): Promise<string> => {
     const id = `00000000-0000-4000-8000-00000000000${String(fakes.runs.length + 1)}`;
 
@@ -472,6 +474,7 @@ beforeEach(() => {
   fakes.audited = [];
   fakes.session = emptySession();
   fakes.restored = [];
+  fakes.leftover = [];
   fakes.restoreOutcome = { outcome: 'restored', message: null, switchedAt: MADE };
   fakes.isScheduled = false;
   fakes.lastStartedAt = null;
@@ -1102,6 +1105,7 @@ describe('deleteArchive', () => {
       locationId: LOCATION_ID,
       fileName: 'mine.nhbk',
       tempName: received(await archiveSaying()),
+      isReplacing: false,
       requestedBy: null,
     });
 
@@ -1137,6 +1141,7 @@ describe('ingestUpload', () => {
       locationId: LOCATION_ID,
       fileName,
       tempName: received(content),
+      isReplacing: false,
       requestedBy: { id: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d', username: 'robin' },
     };
   }
@@ -1275,6 +1280,20 @@ describe('ingestUpload', () => {
       (await serviceOf()).ingestUpload(uploadOf(await archiveSaying())),
     ).rejects.toMatchObject({ constructor: ConflictError, details: { reason: 'exists' } });
     expect((fakes.session as FakeSession).writes).toEqual([]);
+  });
+
+  it('takes the place of one of its name when told to: that one may have come cut short', async () => {
+    (fakes.session as FakeSession).files = [{ name: NAME, bytes: 10 }];
+
+    const archive = await (
+      await serviceOf()
+    ).ingestUpload({
+      ...uploadOf(await archiveSaying()),
+      isReplacing: true,
+    });
+
+    expect(archive.name).toBe(NAME);
+    expect((fakes.session as FakeSession).writes).toHaveLength(1);
   });
 
   it('will not write what the catalog has already', async () => {
@@ -1416,6 +1435,7 @@ describe('one run at a time', () => {
       locationId: LOCATION_ID,
       fileName: NAME,
       tempName: received(await archiveSaying()),
+      isReplacing: false,
       requestedBy: null,
     });
 
@@ -1570,6 +1590,38 @@ describe('inspecting a file', () => {
     await expect(service.inspect(whole.subarray(0, 40).toString('base64'))).rejects.toMatchObject({
       details: { reason: 'unreadable' },
     });
+  });
+});
+
+describe('a restore cut by a restart', () => {
+  const RUN = '1a2b3c4d-0000-4000-8000-000000000000';
+
+  it('is said to have ended, and whether anything was changed', async () => {
+    fakes.leftover = [{ id: RUN, kind: 'restore' }];
+    await serviceOf();
+
+    expect(publish).toHaveBeenLastCalledWith(
+      busSubjects.maintenanceEvent(),
+      expect.objectContaining({ state: 'normal', runId: RUN, outcome: 'failed' }),
+    );
+
+    // The folders it had begun to replace are still there: it was past the switch.
+    mkdirSync(path.join(root, 'backups/.staging', `restore-${RUN}`, 'previous'), {
+      recursive: true,
+    });
+    await serviceOf();
+
+    expect(publish).toHaveBeenLastCalledWith(
+      busSubjects.maintenanceEvent(),
+      expect.objectContaining({ runId: RUN, outcome: 'manual' }),
+    );
+  });
+
+  it('says nothing of a backup cut the same way', async () => {
+    fakes.leftover = [{ id: RUN, kind: 'backup' }];
+    await serviceOf();
+
+    expect(publish).not.toHaveBeenCalledWith(busSubjects.maintenanceEvent(), expect.anything());
   });
 });
 

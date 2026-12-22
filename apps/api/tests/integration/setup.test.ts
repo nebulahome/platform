@@ -170,8 +170,8 @@ describe('first-run setup', () => {
       method: 'ingest_upload',
       payload: { locationId: machine?.id, requestedBy: null },
     });
-    // Sent once already, by a try that stopped after: the same file.
-    expect(await send('already-here.nhbk')).toEqual({ name: 'already-here.nhbk' });
+    // Sent again, it takes the place of the first: that one may have come cut short.
+    expect(backupRequests.at(-1)).toMatchObject({ payload: { isReplacing: true } });
 
     const keyFile = JSON.stringify({
       format: 'nebulahome-backup-key',

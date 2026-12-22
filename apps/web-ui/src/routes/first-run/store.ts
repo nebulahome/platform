@@ -12,6 +12,7 @@ import {
   backupKeyFileSchema,
   HOUSE_RADIUS_DEFAULT,
   type BackupFirstRunCheck,
+  type BackupPhase,
 } from '@nebulahome/contracts';
 import { isMotionReduced } from '@nebulahome/ui';
 
@@ -94,6 +95,9 @@ export type FirstRunState = {
   /** The restore under way. */
   readonly runId: string | null;
 
+  /** The last the machine said of how far it was: where it stopped, once it has. */
+  readonly reached: { readonly phase: BackupPhase | null; readonly percent: number | null } | null;
+
   /** Why the restore stopped, and what can be done about it; null while it goes on. */
   readonly stopped: {
     readonly message: string;
@@ -168,10 +172,14 @@ function initial(): FirstRunState {
     sent: 0,
     archiveName: null,
     runId: null,
+    reached: null,
     stopped: null,
     warning: null,
   };
 }
+
+/** The largest file read as a key: one is a few hundred bytes, and a backup may be dropped here. */
+const KEY_MAX_BYTES = 65_536;
 
 /** The first run. */
 export const useFirstRun = create<FirstRunState>(initial);
@@ -255,22 +263,32 @@ export async function chooseBackup(file: File): Promise<void> {
   }
 }
 
+/** The file chosen last as the key: one read later is not taken for it. */
+let lastKeyFile: File | null = null;
+
 /**
  * Takes the key file somebody chose. It is read here, and sent only with the restore.
  *
  * @param file - The file.
  */
 export async function chooseKey(file: File): Promise<void> {
-  const text = await file.text();
-  let keyId: string | null = null;
+  let key: ChosenKey = { text: '', keyId: null };
+
+  lastKeyFile = file;
 
   try {
-    keyId = backupKeyFileSchema.parse(JSON.parse(text)).keyId;
+    if (file.size <= KEY_MAX_BYTES) {
+      const text = await file.text();
+
+      key = { text, keyId: backupKeyFileSchema.parse(JSON.parse(text)).keyId };
+    }
   } catch {
     // Not a key file.
   }
 
-  useFirstRun.setState({ key: { text, keyId } });
+  if (lastKeyFile === file) {
+    useFirstRun.setState({ key });
+  }
 }
 
 /**
@@ -307,6 +325,7 @@ export async function startRestore(): Promise<void> {
   useFirstRun.setState({
     screen: 'restoring',
     stopped: null,
+    reached: null,
     runId: null,
     sent: archiveName === null ? 0 : 1,
   });

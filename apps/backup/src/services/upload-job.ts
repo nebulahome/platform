@@ -152,6 +152,7 @@ async function moveIn(file: string, target: string): Promise<number> {
  * @param upload - What `api` received.
  * @param upload.fileName - Its name on the owner's computer.
  * @param upload.tempName - Its name in the transfers folder.
+ * @param upload.isReplacing - Whether it takes the place of one of the same name.
  * @returns The archive as the catalog now has it.
  * @throws {ValidationError} When it is not an archive (`not-a-backup`) or cannot be read
  * (`unreadable`).
@@ -161,7 +162,7 @@ async function moveIn(file: string, target: string): Promise<number> {
 export async function ingestArchive(
   context: UploadContext,
   location: StoredLocation,
-  upload: { readonly fileName: string; readonly tempName: string },
+  upload: { readonly fileName: string; readonly tempName: string; readonly isReplacing: boolean },
 ): Promise<StoredArchive> {
   const file = uploadedFile(context.transfersIn, upload.tempName);
 
@@ -187,7 +188,10 @@ export async function ingestArchive(
       session.list(),
     ]);
 
-    if (catalog.some((row) => row.name === name) || listed.some((each) => each.name === name)) {
+    if (
+      !upload.isReplacing &&
+      (catalog.some((row) => row.name === name) || listed.some((each) => each.name === name))
+    ) {
       throw new ConflictError('That backup is already in this location', {
         details: { reason: 'exists' },
       });

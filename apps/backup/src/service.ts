@@ -296,14 +296,15 @@ export class BackupService {
 
     const interrupted = await interruptLeftoverRuns(this.#db, this.#now());
 
-    if (interrupted > 0) {
+    if (interrupted.length > 0) {
       this.#logger.warn(
-        { runs: interrupted },
+        { runs: interrupted.length },
         'Runs a previous process left unfinished were marked interrupted',
       );
     }
 
     const staging = path.join(this.#layout.backups, '.staging');
+    const cut = interrupted.find((run) => run.kind === 'restore');
 
     for (const entry of await readdir(staging).catch(() => [])) {
       const kept = path.join(staging, entry, 'previous');
@@ -332,6 +333,22 @@ export class BackupService {
 
     await this.reload();
     this.#subscriptions = subscriptions();
+
+    // Whoever waits on that restore - the page that started it, `api` that answers for it - would
+    // wait for ever: only the process that is gone could have said how it ended.
+    if (cut !== undefined) {
+      const kept = path.join(staging, `restore-${cut.id}`, 'previous');
+      const isSwitched = existsSync(kept);
+
+      this.#announce({
+        ...NORMAL,
+        runId: cut.id,
+        outcome: isSwitched ? 'manual' : 'failed',
+        message: isSwitched
+          ? `The backup service stopped while it switched to the restored data: the folders it replaced are in ${kept}`
+          : 'The backup service stopped during the restore, before anything was changed',
+      });
+    }
   }
 
   /** Stops the schedule and whatever backup is running. */
@@ -1201,6 +1218,7 @@ export class BackupService {
    * @param request.locationId - Where it goes.
    * @param request.fileName - Its name on the owner's computer.
    * @param request.tempName - Its name in `cache/transfers/in/`.
+   * @param request.isReplacing - Whether it takes the place of one of the same name.
    * @param request.requestedBy - Who uploaded it.
    * @returns The archive, as the catalog has it.
    * @throws {ConflictError} When a run is on (`busy`), the location has it (`exists`) or no room
@@ -1213,6 +1231,7 @@ export class BackupService {
     readonly locationId: string;
     readonly fileName: string;
     readonly tempName: string;
+    readonly isReplacing: boolean;
     readonly requestedBy: Requester | null;
   }): Promise<BackupArchive> {
     this.#lock();
@@ -1760,11 +1779,8 @@ export class BackupService {
     this.#instanceKeys = result.instanceKeys ?? this.#instanceKeys;
 
     if (result.outcome === 'restored') {
-      // The house's time zone, and on a first run the schedule and the locations, came with it.
+      // Of the locations there were. The settings are read again as the lock is let go.
       this.#scanProblems.clear();
-      await this.reload().catch((error: unknown) => {
-        this.#logger.error({ err: error }, 'Could not rebuild the backup schedule');
-      });
     }
 
     await recordRestore(this.#db, active.runId, result, this.#now()).catch((error: unknown) => {

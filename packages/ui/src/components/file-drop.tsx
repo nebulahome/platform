@@ -143,6 +143,12 @@ export function FileDrop(props: FileDropProps) {
           event.target.value = '';
         }}
       />
+      {/* Outside the button, whose own words a reader takes as its name and does not follow. */}
+      {size === 'tile' ? (
+        <span role="status" className="sr-only">
+          {[title, ...(problem === null ? (found ?? []) : [problem])].join(', ')}
+        </span>
+      ) : null}
       {size === 'tile' ? (
         <button
           type="button"
@@ -170,7 +176,7 @@ export function FileDrop(props: FileDropProps) {
           {/* Room for the three lines a problem takes, whatever is said. */}
           <span className="flex min-h-15 w-full min-w-0 flex-col gap-1">
             <span className="text-title font-medium text-foreground">{title}</span>
-            <span aria-live="polite" className="flex flex-col gap-1">
+            <span className="flex flex-col gap-1">
               {(problem === null ? (found ?? [hint]) : [problem]).map((line) => (
                 <span
                   key={line}

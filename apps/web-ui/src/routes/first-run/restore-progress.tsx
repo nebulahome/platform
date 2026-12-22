@@ -38,7 +38,7 @@ const LINE_OF: Readonly<Partial<Record<BackupPhase, number>>> = {
  */
 export function RestoreProgressStep() {
   const { t } = useTranslation();
-  const { sent, archiveName, runId, stopped } = useFirstRun();
+  const { sent, archiveName, runId, reached, stopped } = useFirstRun();
   const isUploading = runId === null && stopped === null;
   const progress = useQuery({
     queryKey: ['first-run', 'restore', runId],
@@ -63,6 +63,10 @@ export function RestoreProgressStep() {
 
   // How it ended is the first run's to keep: it changes the screen, or its title.
   useEffect(() => {
+    if (data?.kind === 'running') {
+      useFirstRun.setState({ reached: { phase: data.phase, percent: data.percent } });
+    }
+
     if (data?.kind !== 'ended') {
       return;
     }
@@ -104,16 +108,16 @@ export function RestoreProgressStep() {
     };
   }, [isUploading]);
 
-  const running = data?.kind === 'running' ? data : null;
+  const at = data?.kind === 'running' ? data : reached;
   const percent =
     runId === null
       ? sent * UPLOAD_SHARE
       : UPLOAD_SHARE +
-        ((running?.percent ?? (running?.phase === 'starting_services' ? RESTARTING_PERCENT : 0)) *
+        ((at?.percent ?? (at?.phase === 'starting_services' ? RESTARTING_PERCENT : 0)) *
           (100 - UPLOAD_SHARE)) /
           100;
   const line =
-    archiveName === null && runId === null ? 0 : (LINE_OF[running?.phase ?? 'downloading'] ?? 1);
+    archiveName === null && runId === null ? 0 : (LINE_OF[at?.phase ?? 'downloading'] ?? 1);
   const items: CheckListItem[] = [
     t('firstRun.restoring.uploaded', 'Uploaded'),
     t('firstRun.restoring.opened', 'Opened with its key'),

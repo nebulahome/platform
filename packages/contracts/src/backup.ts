@@ -1068,6 +1068,12 @@ export const backupIngestUploadRequestSchema = z.strictObject({
 
   /** Its name in the transfers folder: never a path. */
   tempName: z.string().regex(/^[0-9a-f-]{36}\.nhbk$/u),
+
+  /**
+   * Whether it takes the place of one of the same name: a first run sends again a file that came
+   * cut short, and there is nobody yet who could delete the first.
+   */
+  isReplacing: z.boolean().default(false),
   requestedBy: requesterSchema,
 });
 

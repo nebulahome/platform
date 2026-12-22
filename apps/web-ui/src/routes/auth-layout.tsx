@@ -25,7 +25,7 @@
  * The first run goes from one screen to the next inside the frame: it names what is shown (`view`),
  * and the card then grows or shrinks to the next, whose words come in one after the other.
  */
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 
 import { cn, Logo } from '@nebulahome/ui';
 
@@ -122,6 +122,18 @@ export function AuthLayout(props: AuthLayoutProps) {
   const card = useCardHeight(isOpen ? undefined : view);
   // Words that come in as one screen follows another; the first ones arrive with the frame.
   const arrival = view === undefined ? undefined : 'animate-arrive';
+  const heading = useRef<HTMLHeadingElement>(null);
+  const seen = useRef(view);
+
+  // The button that led here is gone, and the focus with it: it goes to the title, which is then
+  // read out, unless the screen has a field that took it.
+  useEffect(() => {
+    if (seen.current !== view && document.activeElement === document.body) {
+      heading.current?.focus({ preventScroll: true });
+    }
+
+    seen.current = view;
+  }, [view]);
 
   useRevealHighlight();
 
@@ -229,11 +241,14 @@ export function AuthLayout(props: AuthLayoutProps) {
                       </span>
                     )}
                     <h1
-                      className={
+                      ref={heading}
+                      tabIndex={view === undefined ? undefined : -1}
+                      className={cn(
+                        'outline-none',
                         isOpen
                           ? 'text-[clamp(1.9rem,4.4vw,2.6rem)] leading-[1.05] font-semibold tracking-tight text-balance'
-                          : 'text-headline font-medium'
-                      }
+                          : 'text-headline font-medium',
+                      )}
                     >
                       {title}
                     </h1>

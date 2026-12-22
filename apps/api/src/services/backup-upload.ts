@@ -29,6 +29,9 @@ import { askBackup, BACKUP_REPLIES, uploadTimeoutMs } from './backup.js';
 /** How long an upload may send nothing before its place is given to another. */
 const IDLE_TIMEOUT_MS = 60_000;
 
+/** How often an upload that may lose its right to go on is asked whether it still has it. */
+const RECHECK_MS = 5000;
+
 /** What every archive starts with, as bytes. */
 const MAGIC = Buffer.from(BACKUP_ARCHIVE_MAGIC, 'ascii');
 
@@ -40,6 +43,15 @@ export type BackupUpload = {
   /** Its name on the owner's computer. */
   readonly fileName: string;
   readonly requestedBy: { readonly id: string; readonly username: string } | null;
+
+  /** Whether it takes the place of one of the same name. */
+  readonly isReplacing?: boolean;
+
+  /**
+   * Refuses the upload once it may no longer go on, by throwing: asked while it arrives, and once
+   * more before the backup service has it. For one let in without a credential.
+   */
+  readonly recheck?: () => Promise<void>;
 };
 
 /** What takes uploads in. */
@@ -199,7 +211,7 @@ export function createUploadReceiver(context: ApiContext): UploadReceiver {
      * @returns The archive.
      */
     receive: async (upload): Promise<BackupArchive> => {
-      const { request } = upload;
+      const { request, recheck } = upload;
       const declared = Number(request.headers['content-length']);
 
       if (!Number.isSafeInteger(declared) || declared <= 0) {
@@ -227,14 +239,22 @@ export function createUploadReceiver(context: ApiContext): UploadReceiver {
       const id = randomUUID();
       const partial = path.join(layout.transfersIn, `${id}.part`);
       const whole = path.join(layout.transfersIn, `${id}.nhbk`);
+      const body = request.body as Readable;
+      const watch =
+        recheck === undefined
+          ? undefined
+          : setInterval(() => {
+              recheck().catch((error: unknown) => {
+                body.destroy(error instanceof Error ? error : new Error(String(error)));
+              });
+            }, RECHECK_MS);
 
       try {
-        const body = request.body as Readable;
-
         await requireArchive(body);
         await mkdir(layout.transfersIn, { recursive: true });
         await pipeline(body, countingUpTo(declared), createWriteStream(partial, { flags: 'wx' }));
         await rename(partial, whole);
+        await recheck?.();
 
         return await askBackup(
           { bus: context.bus, traceId: request.traceId },
@@ -243,12 +263,14 @@ export function createUploadReceiver(context: ApiContext): UploadReceiver {
             locationId: upload.locationId,
             fileName: upload.fileName,
             tempName: `${id}.nhbk`,
+            isReplacing: upload.isReplacing ?? false,
             requestedBy: upload.requestedBy,
           },
           BACKUP_REPLIES.archive,
           uploadTimeoutMs(declared),
         );
       } finally {
+        clearInterval(watch);
         isReceiving = false;
         await rm(partial, { force: true });
         await rm(whole, { force: true });
