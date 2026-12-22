@@ -29,7 +29,7 @@ import {
 import { jsonObjectSchema } from './json.js';
 import { deviceLinkViewSchema, suggestedLinkSchema } from './links.js';
 import { onFailureSchema } from './on-failure.js';
-import { MAX_SCENE_MEMBERS, sceneMembersSchema } from './scene-members.js';
+import { MAX_SCENE_MEMBERS, sceneMemberKey, sceneMembersSchema } from './scene-members.js';
 import { managedStatusSchema } from './supervisor.js';
 import { TAGS_PER_ROW_MAXIMUM } from './tags.js';
 import { timestampSchema } from './timestamp.js';
@@ -475,10 +475,19 @@ export type SceneUpdate = z.output<typeof sceneUpdateSchema>;
  * All the members travel, since which of them sets an entity depends on the others; only those in
  * `only`, by key, are sent.
  */
-export const sceneTryRequestSchema = z.strictObject({
-  members: sceneMembersSchema,
-  only: z.array(z.string().min(1).max(200)).min(1).max(MAX_SCENE_MEMBERS),
-});
+export const sceneTryRequestSchema = z
+  .strictObject({
+    members: sceneMembersSchema,
+    only: z.array(z.string().min(1).max(200)).min(1).max(MAX_SCENE_MEMBERS),
+  })
+  .refine(
+    ({ members, only }) => {
+      const keys = new Set(members.map((member) => sceneMemberKey(member.target)));
+
+      return only.every((key) => keys.has(key));
+    },
+    { path: ['only'], message: 'Each must be the key of one of the members' },
+  );
 
 /** Trying some members of a scene. */
 export type SceneTryRequest = z.output<typeof sceneTryRequestSchema>;

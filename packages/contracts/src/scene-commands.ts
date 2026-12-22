@@ -77,6 +77,13 @@ export type SceneSetting = {
    * say, or says it is not what the entity shows.
    */
   readonly read: (state: CapabilityState, paramsOf: ParamsOf) => JsonObject | null;
+
+  /**
+   * The params that bring an entity back to doing none of it - no effect, no preset, a player with
+   * nothing on - when that is what a state says. A rollback sends them; "as it is now" does not,
+   * having nothing to say of it.
+   */
+  readonly readNone?: (state: CapabilityState, paramsOf: ParamsOf) => JsonObject | null;
 };
 
 /**
@@ -123,6 +130,22 @@ function reads(
 }
 
 /**
+ * A setting whose value may be none of its choices, which the same command takes: no effect.
+ *
+ * @param command - The command.
+ * @param name - The param.
+ * @param valueOf - Finds the value: null when the entity says it is none.
+ * @returns How it reads; null when it is one of them, or the entity does not say.
+ */
+function readsNone(
+  command: string,
+  name: string,
+  valueOf: (state: CapabilityState) => string | null | undefined,
+): Reader {
+  return (state) => (valueOf(state) === null ? { command, [name]: null } : null);
+}
+
+/**
  * A setting that is the command itself: on, closed, playing.
  *
  * @param commandOf - Finds the command; nothing where the entity does not say.
@@ -156,6 +179,16 @@ function hasPosition(paramsOf: ParamsOf): boolean {
  */
 function hasVolume(paramsOf: ParamsOf): boolean {
   return mediaPlayerParamsSchema.safeParse(paramsOf('media_player') ?? {}).data?.hasVolume ?? true;
+}
+
+/**
+ * Whether a player can be stopped, rather than only paused.
+ *
+ * @param paramsOf - Its limits.
+ * @returns True when it can; one that does not say, can.
+ */
+function canStop(paramsOf: ParamsOf): boolean {
+  return mediaPlayerParamsSchema.safeParse(paramsOf('media_player') ?? {}).data?.canStop ?? true;
 }
 
 /** The transport command that leaves a player in each state; none for one between two states. */
@@ -224,6 +257,7 @@ export const SCENE_SETTINGS: readonly SceneSetting[] = [
     group: 'shade',
     isCaptured: true,
     read: reads('set_effect', 'effect', (state) => state.effect?.effect),
+    readNone: readsNone('set_effect', 'effect', (state) => state.effect?.effect),
   },
   {
     key: 'color',
@@ -339,6 +373,7 @@ export const SCENE_SETTINGS: readonly SceneSetting[] = [
     group: null,
     isCaptured: true,
     read: reads('set_preset', 'preset', (state) => state.thermostat?.preset),
+    readNone: readsNone('set_preset', 'preset', (state) => state.thermostat?.preset),
   },
   {
     key: 'fanmode',
@@ -388,6 +423,9 @@ export const SCENE_SETTINGS: readonly SceneSetting[] = [
     group: null,
     isCaptured: true,
     read: says((state) => TRANSPORT[state.media_player?.playback ?? '']),
+    readNone: says((state, paramsOf) =>
+      state.media_player?.playback === 'idle' ? (canStop(paramsOf) ? 'stop' : 'pause') : undefined,
+    ),
   },
   {
     key: 'volume',
@@ -605,7 +643,7 @@ export function captureCommands(
  *
  * A lamp that was off is only switched off, whatever was sent to it. One that showed a colour is
  * given its colour back, not its white; one that ran no effect is told to stop the one it was
- * given.
+ * given. A thermostat sent one target is given its target back, also when it reports a range.
  *
  * @param before - The entity's state before.
  * @param sent - What was sent to it.
@@ -638,19 +676,23 @@ export function restoreCommandsFor(
       (setting) =>
         moved.includes(setting) ||
         (setting.key === 'power' && isOff) ||
-        (setting.group !== null && moved.some((other) => other.group === setting.group)),
+        (setting.group !== null &&
+          moved.some(
+            (other) =>
+              other.group === setting.group &&
+              (setting.group !== 'target' || other.read(before, paramsOf) === null),
+          )),
     ),
     before,
     paramsOf,
   );
-  const ranNoEffect =
-    before.effect?.effect === null && moved.some((setting) => setting.key === 'effect');
+  const stopped = moved.flatMap((setting): CommandStep[] => {
+    const params = setting.readNone?.(before, paramsOf) ?? null;
 
-  return inSendingOrder(
-    ranNoEffect
-      ? [...restored, { capability: 'effect', params: { command: 'set_effect', effect: null } }]
-      : restored,
-  );
+    return params === null ? [] : [{ capability: setting.capability, params }];
+  });
+
+  return inSendingOrder([...restored, ...stopped]);
 }
 
 /** How far apart two readings of one value may be and still be the same; 1 for the others. */
@@ -682,20 +724,21 @@ export function isAlreadySo(
     return false;
   }
 
-  if (setting.key === 'effect' && step.params['effect'] === null) {
-    return state.effect?.effect === null;
-  }
-
-  const now = setting.read(state, paramsOf);
+  const now = setting.read(state, paramsOf) ?? setting.readNone?.(state, paramsOf) ?? null;
 
   return (
     now !== null &&
     Object.entries(step.params).every(([name, wanted]) => {
       const value = now[name];
 
-      return typeof wanted === 'number' && typeof value === 'number'
-        ? Math.abs(wanted - value) <= (NEAR[name] ?? 1)
-        : wanted === value;
+      if (typeof wanted !== 'number' || typeof value !== 'number') {
+        return wanted === value;
+      }
+
+      const apart = Math.abs(wanted - value);
+
+      // Hue is a circle: 359 is next to 0.
+      return (name === 'hue' ? Math.min(apart, 360 - apart) : apart) <= (NEAR[name] ?? 1);
     })
   );
 }
