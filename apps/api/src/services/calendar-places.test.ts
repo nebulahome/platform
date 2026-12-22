@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { listPlaces, suggestPlace } from './calendar-places.js';
+import { findTowns, listPlaces, suggestPlace } from './calendar-places.js';
 
 describe('the place selects', () => {
   it('lists every country, and nothing else until one is chosen', () => {
@@ -62,5 +62,22 @@ describe('the suggested place', () => {
   it('suggests nothing without a position, or far from Italy', () => {
     expect(suggestPlace(null)).toBeNull();
     expect(suggestPlace({ latitude: 48.8566, longitude: 2.3522 })).toBeNull();
+  });
+});
+
+describe('findTowns', () => {
+  it('offers what starts with the words first, the capital before the rest', () => {
+    const towns = findTowns({ q: 'vicenza' });
+
+    expect(towns[0]).toMatchObject({ name: 'Vicenza', province: 'VI', region: 'Veneto' });
+    expect(towns.length).toBeLessThanOrEqual(8);
+    expect(findTowns({ q: 'forli' })[0]?.name).toBe('Forlì');
+  });
+
+  it('says which town a position is in, and none far from every one', () => {
+    expect(findTowns({ latitude: 45.6, longitude: 11.62 })).toEqual([
+      expect.objectContaining({ province: 'VI' }),
+    ]);
+    expect(findTowns({ latitude: 48.8566, longitude: 2.3522 })).toEqual([]);
   });
 });

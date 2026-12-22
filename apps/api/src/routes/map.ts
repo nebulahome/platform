@@ -5,7 +5,8 @@
  * both ways and describes what it speaks to OpenAPI, and a tile is neither JSON nor worth a
  * schema. The request is still authenticated by the hook every route shares, still answers
  * errors in the envelope, and still asks for a permission - `area:read`, the same one that
- * lets somebody see where the house is.
+ * lets somebody see where the house is. Only while there is no account at all is a tile served to
+ * whoever asks: the first run places the house on this map (services/setup-open.ts).
  *
  * Given a budget of its own rather than the one every other route shares. Panning a map asks
  * for a few dozen tiles in a second, and a budget sized for forms would empty in one zoom; but
@@ -22,6 +23,7 @@ import { requirePermission } from '../auth/permissions.js';
 import type { ApiContext } from '../context.js';
 import { requireIdentity } from '../http/guard.js';
 import { isTileInRange } from '../services/map-tile-geometry.js';
+import { isSetupRequired } from '../services/setup-open.js';
 
 /** How long the browser may keep a tile before asking again. A week: streets do not move. */
 const TILE_CACHE_CONTROL = 'private, max-age=604800';
@@ -63,7 +65,9 @@ export function registerMapRoutes(
      * @returns The picture.
      */
     async (request: FastifyRequest, reply: FastifyReply): Promise<Buffer> => {
-      requirePermission(requireIdentity(request), 'area:read');
+      if (request.identity !== undefined || !(await isSetupRequired(context.db))) {
+        requirePermission(requireIdentity(request), 'area:read');
+      }
 
       const parsed = tileParamsSchema.safeParse(request.params);
 

@@ -9,11 +9,13 @@
  * and case aside. Elsewhere there are no towns: the patron is typed by hand.
  */
 import {
+  SETUP_TOWN_LIMIT,
   type CalendarPlace,
   type CalendarPlaces,
   type CalendarPlacesQuery,
   type CalendarRegionOption,
   type CalendarTownOption,
+  type SetupTown,
 } from '@nebulahome/contracts';
 import {
   countriesOf,
@@ -214,21 +216,16 @@ export function listPlaces(query: CalendarPlacesQuery, language: string): Calend
     : { countries, regions: regionsOf(query.country, language), towns: [] };
 }
 
-/**
- * The place a position suggests: in Italy, the region and town whose centre is nearest.
- *
- * @param position - The house's position, or null when it has none.
- * @param position.latitude - In degrees.
- * @param position.longitude - In degrees.
- * @returns The place, or null outside Italy or with no position.
- */
-export function suggestPlace(
-  position: { readonly latitude: number; readonly longitude: number } | null,
-): CalendarPlace | null {
-  if (position === null) {
-    return null;
-  }
+/** Where something stands, in degrees. */
+type Position = { readonly latitude: number; readonly longitude: number };
 
+/**
+ * The Italian town whose centre is nearest to a position.
+ *
+ * @param position - The position.
+ * @returns The town, or null farther than {@link ITALY_REACH_KM} from every one.
+ */
+function nearestTown(position: Position): Town | null {
   // Flat-earth distance: across a few kilometres it is the same as the great circle's.
   const cos = Math.cos((position.latitude * Math.PI) / 180);
   let nearest: Town | undefined;
@@ -246,7 +243,69 @@ export function suggestPlace(
     }
   }
 
-  return nearest === undefined || best * 111.2 > ITALY_REACH_KM
-    ? null
-    : { country: 'IT', region: regionCodeOf(nearest), town: nearest.name };
+  return nearest === undefined || best * 111.2 > ITALY_REACH_KM ? null : nearest;
+}
+
+/**
+ * The place a position suggests: in Italy, the region and town whose centre is nearest.
+ *
+ * @param position - The house's position, or null when it has none.
+ * @returns The place, or null outside Italy or with no position.
+ */
+export function suggestPlace(position: Position | null): CalendarPlace | null {
+  const town = position === null ? null : nearestTown(position);
+
+  return town === null ? null : { country: 'IT', region: regionCodeOf(town), town: town.name };
+}
+
+/**
+ * A town as the first-run setup offers it: with where it stands.
+ *
+ * @param town - The town.
+ * @returns It.
+ */
+function toSetupTown(town: Town): SetupTown {
+  return {
+    name: town.name,
+    province: town.province,
+    region: ITALIAN_REGIONS[town.region] ?? '',
+    latitude: town.latitude,
+    longitude: town.longitude,
+  };
+}
+
+/**
+ * The towns the first-run setup offers to place the house in: those called as typed, or the one a
+ * position is in.
+ *
+ * @param query - The words, or the position.
+ * @param query.q - What was typed.
+ * @param query.latitude - In degrees.
+ * @param query.longitude - In degrees.
+ * @returns At most {@link SETUP_TOWN_LIMIT}: those starting with the words first, then the
+ * provincial capitals, then the shorter names.
+ */
+export function findTowns(query: {
+  readonly q?: string | undefined;
+  readonly latitude?: number | undefined;
+  readonly longitude?: number | undefined;
+}): SetupTown[] {
+  if (query.latitude !== undefined && query.longitude !== undefined) {
+    const town = nearestTown({ latitude: query.latitude, longitude: query.longitude });
+
+    return town === null ? [] : [toSetupTown(town)];
+  }
+
+  const needle = fold(query.q ?? '');
+
+  return italianTowns()
+    .filter((town) => town.folded.includes(needle))
+    .toSorted(
+      (left, right) =>
+        Number(right.folded.startsWith(needle)) - Number(left.folded.startsWith(needle)) ||
+        Number(right.isCapital) - Number(left.isCapital) ||
+        left.name.length - right.name.length,
+    )
+    .slice(0, SETUP_TOWN_LIMIT)
+    .map(toSetupTown);
 }
