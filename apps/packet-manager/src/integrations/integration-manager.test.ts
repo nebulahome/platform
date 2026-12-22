@@ -277,7 +277,10 @@ describe('installing integrations', { timeout: 30_000 }, () => {
 
     const found = await manager.search({});
 
-    expect(found.hubError).toBe('No Community Hub is set: COMMUNITY_HUB_URL');
+    expect(found.hubNotice).toEqual({
+      state: 'unset',
+      reason: 'No Community Hub is set: COMMUNITY_HUB_URL',
+    });
     expect(found.items).toMatchObject([
       {
         id: 'acme',
@@ -578,7 +581,7 @@ describe('installing integrations', { timeout: 30_000 }, () => {
 
     const found = await manager.search({ q: 'plug' });
 
-    expect(found.hubError).toBeNull();
+    expect(found.hubNotice).toBeNull();
     expect(found.items).toMatchObject([
       {
         id: 'acme',

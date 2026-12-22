@@ -644,6 +644,67 @@ describe('the Community Hub client', () => {
     ).rejects.toThrow('The Community Hub answered HTTP 503: Upgrading the catalogue');
   });
 
+  it('tells a search what the Hub is like, and asks that once a minute', async () => {
+    const asked: string[] = [];
+    const maintenance = {
+      active: true,
+      message: 'Upgrading the catalogue',
+      startedAt: '2026-12-22T15:00:00.000Z',
+      plannedEndAt: '2026-12-22T15:45:00.000Z',
+    };
+
+    /**
+     * What a search says of a Hub.
+     *
+     * @param answer - What the Hub answers each call.
+     * @returns The notice.
+     */
+    const noticeOf = async (answer: (url: string) => Response) =>
+      (await clientOf(answer).searchWithNotice('package', { limit: 30 })).notice;
+
+    const client = clientOf((url) => {
+      asked.push(new URL(url).pathname);
+
+      return Response.json(url.endsWith('/v1/status') ? { maintenance } : { items: [] });
+    });
+
+    // Under maintenance the catalogue is still served.
+    expect(await client.searchWithNotice('package', { limit: 30 })).toEqual({
+      page: { items: [], nextCursor: null },
+      notice: {
+        state: 'maintenance',
+        message: 'Upgrading the catalogue',
+        plannedEndAt: new Date('2026-12-22T15:45:00.000Z'),
+      },
+    });
+    await client.searchWithNotice('integration', { limit: 30 });
+    expect(asked.filter((path) => path === '/v1/status')).toHaveLength(1);
+
+    // One that does not say how it is, or says something else, is searched like any other.
+    expect(
+      await noticeOf((url) =>
+        url.endsWith('/v1/status')
+          ? new Response('not found', { status: 404 })
+          : Response.json({ items: [] }),
+      ),
+    ).toBeNull();
+    expect(await noticeOf(() => Response.json({ items: [] }))).toBeNull();
+
+    // Broken is not the same as out of reach.
+    expect(await noticeOf(() => new Response('bad gateway', { status: 502 }))).toEqual({
+      state: 'failing',
+      reason: 'The Community Hub answered HTTP 502',
+    });
+    expect(
+      await noticeOf(() => {
+        throw new TypeError('fetch failed');
+      }),
+    ).toEqual({
+      state: 'unreachable',
+      reason: 'The Community Hub could not be reached at https://hub.example: fetch failed',
+    });
+  });
+
   it('asks the Hub for what the house’s channel offers', async () => {
     const asked: string[] = [];
     const client = new CommunityHubClient({

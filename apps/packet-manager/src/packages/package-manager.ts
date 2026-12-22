@@ -101,13 +101,7 @@ import { SDK_VERSION } from '@nebulahome/package-sdk';
 
 import type { PacketManagerConfig } from '../config.js';
 import type { LineRelay } from '../domain/line-relay.js';
-import {
-  clipped,
-  INDEX_RECHECK_MS,
-  LOCAL_LISTINGS_LIMIT,
-  messageOf,
-  sourceOf,
-} from '../domain/listing.js';
+import { clipped, INDEX_RECHECK_MS, LOCAL_LISTINGS_LIMIT, sourceOf } from '../domain/listing.js';
 import { LogRing } from '../domain/log-ring.js';
 import type { PackageRow, PackageStore } from '../persistence/packages.js';
 import type { ArchiveStore } from '../services/archives.js';
@@ -422,16 +416,11 @@ export class PackageManager {
   public async search(request: HubSearchRequest): Promise<PackageSearchReply> {
     const [first, asked, dependents] = await Promise.all([
       this.#options.index.read(),
-      this.#options.hub
-        .search('package', {
-          q: request.q,
-          cursor: request.cursor,
-          limit: HUB_SEARCH_PAGE_SIZE,
-        })
-        .then(
-          (page) => ({ page, error: null }),
-          (error: unknown) => ({ page: null, error: messageOf(error) }),
-        ),
+      this.#options.hub.searchWithNotice('package', {
+        q: request.q,
+        cursor: request.cursor,
+        limit: HUB_SEARCH_PAGE_SIZE,
+      }),
       this.#dependents(),
     ]);
     let read = first;
@@ -469,7 +458,7 @@ export class PackageManager {
         ...listed.map((item) => this.#listingOfHub(item, entries.get(item.id), read, dependents)),
       ],
       nextCursor: asked.page?.nextCursor ?? null,
-      hubError: asked.error,
+      hubNotice: asked.notice,
     };
   }
 

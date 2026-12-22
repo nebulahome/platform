@@ -285,7 +285,7 @@ describe('the Community Hub', () => {
     expect(found.json()).toMatchObject({
       items: [{ id: 'nvr', isOfficial: true, logo: HUB_LOGO.sha256 }],
       nextCursor: null,
-      hubError: null,
+      hubNotice: null,
     });
     expect(packetManagerRequests.at(-1)).toEqual({
       method: 'package_search',
