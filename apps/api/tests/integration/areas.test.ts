@@ -344,22 +344,22 @@ describe('the house, a floor and a room', () => {
   });
 
   it('keeps the house radius and refuses one on a room', async () => {
-    const onRoom = await call('PATCH', `/areas/${room.id}`, { radius: 500 });
+    const onRoom = await call('PATCH', `/areas/${room.id}`, { radius: 150 });
 
     expect(onRoom.status).toBe(400);
     expect(JSON.stringify(onRoom.body)).toContain('radius');
-    expect((await call('PATCH', `/areas/${house.id}`, { radius: 50 })).status).toBe(400);
+    expect((await call('PATCH', `/areas/${house.id}`, { radius: 5 })).status).toBe(400);
 
     // The owner's house keeps the radius they gave it; only a house this run made is changed.
     if (!isHouseOurs) {
       return;
     }
 
-    const sized = await call('PATCH', `/areas/${house.id}`, { radius: 500 });
+    const sized = await call('PATCH', `/areas/${house.id}`, { radius: 150 });
 
     expect(sized.status).toBe(200);
-    expect(areaViewSchema.parse(sized.body).radius).toBe(500);
-    expect((await listed()).find((each) => each.id === house.id)?.radius).toBe(500);
+    expect(areaViewSchema.parse(sized.body).radius).toBe(150);
+    expect((await listed()).find((each) => each.id === house.id)?.radius).toBe(150);
 
     const reset = await call('PATCH', `/areas/${house.id}`, { radius: null });
 
