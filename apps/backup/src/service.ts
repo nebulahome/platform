@@ -98,7 +98,12 @@ import {
   type OnDisk,
 } from './services/estimates.js';
 import { checkLocation } from './services/location-test.js';
-import { recordRestore, restoreArchive, type RestoreOutcome } from './services/restore-job.js';
+import {
+  recordRestore,
+  restoreArchive,
+  type InstanceKeys,
+  type RestoreOutcome,
+} from './services/restore-job.js';
 import { S6Services } from './services/s6-services.js';
 import { ingestArchive } from './services/upload-job.js';
 import { mountProblem } from './transports/mount.js';
@@ -184,7 +189,9 @@ export class BackupService {
   readonly #layout: ReturnType<typeof resolveDataLayout>;
   readonly #s6Services: S6Services;
   readonly #estimates = new EstimateCache();
-  readonly #secretsKey: Buffer;
+
+  /** The instance keys: the start's, or those of the archive restored since. */
+  #instanceKeys: InstanceKeys;
   #key: BackupKey | null = null;
 
   /** The keys it had before a restore gave it another's, by id. */
@@ -225,7 +232,19 @@ export class BackupService {
     this.#now = options.now ?? ((): Date => new Date());
     this.#layout = resolveDataLayout(options.config);
     this.#s6Services = new S6Services(options.config.BACKUP_SERVICE_DIR);
-    this.#secretsKey = Buffer.from(options.config.NEBULA_SECRETS_KEY, 'hex');
+    this.#instanceKeys = {
+      secretsKey: options.config.NEBULA_SECRETS_KEY.toLowerCase(),
+      totpKey: options.config.API_TOTP_ENCRYPTION_KEY?.toLowerCase() ?? null,
+    };
+  }
+
+  /**
+   * The key the secrets in the database are sealed with.
+   *
+   * @returns The key.
+   */
+  get #secretsKey(): Buffer {
+    return Buffer.from(this.#instanceKeys.secretsKey, 'hex');
   }
 
   /**
@@ -785,10 +804,7 @@ export class BackupService {
         platformVersion: this.#config.NEBULA_VERSION,
         key: this.#backupKey,
         secretsKey: this.#secretsKey,
-        instanceKeys: {
-          secretsKey: this.#config.NEBULA_SECRETS_KEY.toLowerCase(),
-          totpKey: this.#config.API_TOTP_ENCRYPTION_KEY?.toLowerCase() ?? null,
-        },
+        instanceKeys: this.#instanceKeys,
         open: this.#openDependencies,
         /**
          * Counts what is on disk.
@@ -1619,10 +1635,7 @@ export class BackupService {
         key: this.#backupKey,
         keyFor: this.#keyFor,
         secretsKey: this.#secretsKey,
-        currentKeys: {
-          secretsKey: this.#config.NEBULA_SECRETS_KEY.toLowerCase(),
-          totpKey: this.#config.API_TOTP_ENCRYPTION_KEY?.toLowerCase() ?? null,
-        },
+        currentKeys: this.#instanceKeys,
         open: this.#openDependencies,
         s6Services: this.#s6Services,
         managedContainers: {
@@ -1728,6 +1741,9 @@ export class BackupService {
       },
       request,
     );
+
+    // The other services read them as they started again: this one never stopped.
+    this.#instanceKeys = result.instanceKeys ?? this.#instanceKeys;
 
     await recordRestore(this.#db, active.runId, result, this.#now()).catch((error: unknown) => {
       this.#logger.error({ err: error }, 'The restore was not recorded');

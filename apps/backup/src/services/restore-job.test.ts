@@ -14,7 +14,7 @@ import { Readable } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BackupKeyFile } from '@nebulahome/contracts';
-import type { Database } from '@nebulahome/db';
+import { openSecrets, sealSecrets, type Database } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
 
 import { createEncryptStream } from '../archive/stream-cipher.js';
@@ -39,7 +39,12 @@ const database = vi.hoisted(() => {
 });
 
 /** What the archive says: its key, and what it takes once opened and restored. */
-const archive = vi.hoisted(() => ({ keyId: '', unpackedBytes: 1, tableBytes: 1 }));
+const archive = vi.hoisted(() => ({
+  keyId: '',
+  unpackedBytes: 1,
+  tableBytes: 1,
+  secretsKey: 'aa',
+}));
 
 /**
  * The archive's first bytes, as its location gives them.
@@ -150,7 +155,7 @@ vi.mock('../archive/archive.js', async (importOriginal) => {
           createdAt: '2026-11-01T03:00:00.000Z',
           schema: { version: 1, latestHash: 'abc' },
           database: { timescaledbVersion: null, roles: [], tableBytes: archive.tableBytes },
-          instanceKeys: { secretsKey: 'aa', totpKey: null },
+          instanceKeys: { secretsKey: archive.secretsKey, totpKey: null },
         }),
       );
       fs.mkdirSync(paths.join(destination, 'database'), { recursive: true });
@@ -191,6 +196,7 @@ beforeEach(() => {
   archive.keyId = keyIdOf(OWN_KEY);
   archive.unpackedBytes = 1;
   archive.tableBytes = 1;
+  archive.secretsKey = 'aa';
 });
 
 afterEach(() => {
@@ -276,7 +282,7 @@ describe('restoreArchive', () => {
     const result = await restoreArchive(context, REQUEST);
 
     expect(result.outcome).toBe('failed');
-    expect(start).toHaveBeenCalledWith(['core', 'hub', 'api']);
+    expect(start).toHaveBeenCalledWith(['core', 'hub', 'packet-manager', 'api']);
     expect(resume).toHaveBeenCalled();
   });
 
@@ -294,7 +300,7 @@ describe('restoreArchive', () => {
     expect(stop).not.toHaveBeenCalled();
     expect(database.asked.filter((query) => query.includes('RENAME'))).toEqual([]);
     expect(existsSync(path.join(root, 'hub/integrations/before.json'))).toBe(true);
-    expect(start).toHaveBeenCalledWith(['core', 'hub', 'api']);
+    expect(start).toHaveBeenCalledWith(['core', 'hub', 'packet-manager', 'api']);
     expect(resume).toHaveBeenCalled();
   });
 
@@ -472,5 +478,51 @@ describe('restoreArchive', () => {
     );
     expect(database.json).toContainEqual([location]);
     expect(database.json).toContainEqual([archive]);
+  });
+
+  it("seals this machine's passwords with the archive's key, and says which one is lost", async () => {
+    const { context } = fakes();
+    const theirs = 'cd'.repeat(32);
+    const config = { host: '192.0.2.10', username: 'backup', password: 'hunter2' };
+    const good = {
+      id: '0b9c3f52-5d0a-4f43-9d0e-5a4f7a3c1e01',
+      created_by: null,
+      last_result: 'success',
+      last_error: null,
+      config: sealSecrets(config, ['password'], context.secretsKey),
+    };
+    const broken = { ...good, config: sealSecrets(config, ['password'], randomBytes(32)) };
+
+    archive.secretsKey = theirs;
+    database.answer = (query): unknown[] =>
+      query.includes('FROM system.backup_locations l') ? [{ row: good }, { row: broken }] : [];
+
+    const result = await restoreArchive(context, REQUEST);
+    const [first, second] = database.json.find(
+      (each) => Array.isArray(each) && each.length === 2,
+    ) as [typeof good, typeof good];
+
+    expect(openSecrets(first.config, Buffer.from(theirs, 'hex'))).toEqual(config);
+    expect(first.last_error).toBeNull();
+    expect(second.config).toEqual(broken.config);
+    expect(second).toMatchObject({
+      last_result: 'failure',
+      last_error: 'The saved password can no longer be read; type it again.',
+    });
+    // What the service goes on with, as the ones it started again do.
+    expect(result.instanceKeys).toEqual({ secretsKey: theirs, totpKey: null });
+    expect(readFileSync(path.join(root, 'secrets/secrets-key'), 'utf8')).toBe(`${theirs}\n`);
+  });
+
+  it('goes on with the keys the environment sets, which the files do not change', async () => {
+    const { context } = fakes();
+
+    archive.secretsKey = 'cd'.repeat(32);
+    writeFileSync(path.join(root, 'secrets/secrets-key'), 'bb\n');
+
+    const result = await restoreArchive(context, REQUEST);
+
+    expect(result.instanceKeys).toEqual(context.currentKeys);
+    expect(result.message).toContain('NEBULA_SECRETS_KEY');
   });
 });

@@ -29,12 +29,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BusClient } from '@nebulahome/bus';
 import {
   backupTargetInputSchema,
+  busSubjects,
   ConflictError,
   NotFoundError,
   ValidationError,
   type BackupLocationTest,
 } from '@nebulahome/contracts';
-import { sealSecrets, type Database } from '@nebulahome/db';
+import { openSecret, sealSecrets, type Database } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
 
 import { createEncryptStream } from './archive/stream-cipher.js';
@@ -42,6 +43,7 @@ import type { BackupConfig } from './config.js';
 import { keyFileOf, keyIdOf } from './key/backup-key.js';
 import type { StoredArchive } from './persistence/backup-store.js';
 import { BackupService } from './service.js';
+import { RESTORED_SERVICES } from './services/s6-services.js';
 import type { LocationTarget } from './transports/open-location.js';
 
 const KEY = 'ab'.repeat(32);
@@ -95,6 +97,9 @@ const fakes = vi.hoisted(() => {
     kept: [] as string[],
     audited: [] as Record<string, unknown>[],
     session: null as unknown,
+    /** What the restores asked for were given, and how they end. */
+    restored: [] as Record<string, unknown>[],
+    restoreOutcome: null as unknown,
     /** Whether the schedule is on, and when the last backup started: long ago is a missed one. */
     isScheduled: false,
     lastStartedAt: null as Date | null,
@@ -212,6 +217,15 @@ vi.mock('./database/admin.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   connectAdmin: (): unknown => ({ end: async (): Promise<void> => Promise.resolve() }),
   canInstallTimescale: async (): Promise<boolean> => Promise.resolve(true),
+}));
+
+vi.mock('./services/restore-job.js', () => ({
+  restoreArchive: async (...[, request]: [unknown, Record<string, unknown>]): Promise<unknown> => {
+    fakes.restored.push(request);
+
+    return Promise.resolve(fakes.restoreOutcome);
+  },
+  recordRestore: async (): Promise<void> => Promise.resolve(),
 }));
 
 vi.mock('./transports/reach.js', () => ({
@@ -457,6 +471,8 @@ beforeEach(() => {
   fakes.kept = [];
   fakes.audited = [];
   fakes.session = emptySession();
+  fakes.restored = [];
+  fakes.restoreOutcome = { outcome: 'restored', message: null, switchedAt: MADE };
   fakes.isScheduled = false;
   fakes.lastStartedAt = null;
 });
@@ -1487,5 +1503,65 @@ describe('downloads', () => {
     expect(() => {
       service.stop();
     }).not.toThrow();
+  });
+});
+
+/**
+ * Restores an archive of a saved location, and waits for it to end.
+ *
+ * @param service - The service.
+ * @param request - What differs from the usual request.
+ */
+async function restoreWith(
+  service: BackupService,
+  request: Partial<Parameters<BackupService['restore']>[0]> = {},
+): Promise<void> {
+  for (const name of RESTORED_SERVICES) {
+    mkdirSync(path.join(root, 'service', name), { recursive: true });
+  }
+
+  await service.restore({
+    locationId: LOCATION_ID,
+    archiveName: NAME,
+    takeSafetyBackup: false,
+    requestedBy: null,
+    ...request,
+  });
+  await vi.waitFor(() => {
+    expect(publish).toHaveBeenCalledWith(
+      busSubjects.maintenanceEvent(),
+      expect.objectContaining({ outcome: expect.any(String) as string }),
+    );
+  });
+}
+
+describe('after a restore', () => {
+  it("goes on with the archive's keys, as the services it started again", async () => {
+    const service = await serviceOf();
+
+    fakes.restoreOutcome = {
+      outcome: 'restored',
+      message: null,
+      switchedAt: MADE,
+      instanceKeys: { secretsKey: OTHER_KEY, totpKey: null },
+    };
+    fakes.stored = storedWith(OTHER_KEY);
+    await restoreWith(service);
+
+    expect(
+      JSON.parse(openSecret({ $sealed: service.sealedKeyFile() }, Buffer.from(OTHER_KEY, 'hex'))),
+    ).toMatchObject({ keyId: BACKUP_KEY_ID });
+    await service.testLocation(testOf());
+    expect(fakes.opened).toContainEqual(expect.objectContaining({ password: 's3cret' }));
+  });
+
+  it('keeps its own keys when everything was put back', async () => {
+    const service = await serviceOf();
+
+    fakes.restoreOutcome = { outcome: 'rolled_back', message: 'No', switchedAt: null };
+    await restoreWith(service);
+    await service.testLocation(testOf());
+
+    expect(fakes.opened).toContainEqual(expect.objectContaining({ password: 's3cret' }));
   });
 });

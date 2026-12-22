@@ -45,7 +45,7 @@ import {
   type MaintenanceState,
   type RESTORE_OUTCOMES,
 } from '@nebulahome/contracts';
-import type { Database } from '@nebulahome/db';
+import { isSealed, openSecret, sealSecret, secretsKeyFrom, type Database } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
 
 import {
@@ -73,6 +73,9 @@ import { openLocation, targetOf, type OpenDependencies } from '../transports/ope
 import type { BackupJobOutcome } from './backup-job.js';
 import { RESTORED_SERVICES, waitForApi, type S6Services } from './s6-services.js';
 
+/** The instance keys a running service holds, in hexadecimal. */
+export type InstanceKeys = { readonly secretsKey: string; readonly totpKey: string | null };
+
 /** What a restore needs from the service around it. */
 export type RestoreJobContext = {
   readonly db: Database;
@@ -96,7 +99,7 @@ export type RestoreJobContext = {
   readonly secretsKey: Buffer;
 
   /** The instance keys the running services use now. */
-  readonly currentKeys: { readonly secretsKey: string; readonly totpKey: string | null };
+  readonly currentKeys: InstanceKeys;
   readonly open: OpenDependencies;
   readonly s6Services: S6Services;
 
@@ -149,6 +152,9 @@ export type RestoreOutcome = {
   readonly outcome: (typeof RESTORE_OUTCOMES)[number];
   readonly message: string | null;
   readonly switchedAt: Date | null;
+
+  /** The instance keys the services started again with, once restored. */
+  readonly instanceKeys?: InstanceKeys;
 };
 
 /** The file each instance key is kept in, in `secrets/`, by the container (nebula-env). */
@@ -200,14 +206,50 @@ async function insertRows(
 }
 
 /**
+ * A location of this machine with its password sealed again, with the key the restored database's
+ * secrets are sealed with: from the next start it is the only one there is.
+ *
+ * @param row - The location's row.
+ * @param from - The key its password is sealed with.
+ * @param to - The archive's key.
+ * @returns The row; one whose password does not open is kept as it is, and says so.
+ */
+function resealLocation(row: JsonObject, from: Buffer, to: Buffer): JsonObject {
+  try {
+    return {
+      ...row,
+      config: Object.fromEntries(
+        Object.entries((row['config'] ?? {}) as JsonObject).map(([name, value]) => [
+          name,
+          isSealed(value) ? sealSecret(openSecret(value, from), to) : value,
+        ]),
+      ),
+    };
+  } catch {
+    return {
+      ...row,
+      last_result: 'failure',
+      last_error: 'The saved password can no longer be read; type it again.',
+    };
+  }
+}
+
+/**
  * Carries over what belongs to this machine rather than to the archive, and revokes every
  * session.
  *
  * @param live - The live database.
  * @param fresh - The database just restored.
- * @param since - When the archive was made: the audit trail after it is kept.
+ * @param options - What the archive says of itself.
+ * @param options.since - When it was made: the audit trail after it is kept.
+ * @param options.reseal - Seals a location's password with the archive's key.
  */
-async function reconcile(live: AdminSql, fresh: AdminSql, since: string): Promise<void> {
+async function reconcile(
+  live: AdminSql,
+  fresh: AdminSql,
+  options: { readonly since: string; readonly reseal: (row: JsonObject) => JsonObject },
+): Promise<void> {
+  const { since, reseal } = options;
   const users = new Set(
     (await fresh<{ id: string }[]>`SELECT id::text FROM auth.users`).map((row) => row.id),
   );
@@ -255,7 +297,7 @@ async function reconcile(live: AdminSql, fresh: AdminSql, since: string): Promis
       transaction,
       'system.backup_locations',
       rowsOf(locations).map((row) => ({
-        ...row,
+        ...reseal(row),
         created_by: keepUser(row['created_by']) as string | null,
       })),
     );
@@ -604,7 +646,21 @@ export async function restoreArchive(
     try {
       await fresh`SELECT timescaledb_post_restore()`;
       await fresh`ANALYZE`;
-      await reconcile(live, fresh, manifest.createdAt);
+      const archiveKey = manifest.instanceKeys.secretsKey;
+
+      await reconcile(live, fresh, {
+        since: manifest.createdAt,
+        /**
+         * Seals a location's password with the archive's key, when it is another.
+         *
+         * @param row - The location's row.
+         * @returns The row.
+         */
+        reseal: (row) =>
+          archiveKey === context.currentKeys.secretsKey
+            ? row
+            : resealLocation(row, context.secretsKey, secretsKeyFrom(archiveKey)),
+      });
     } finally {
       await live.end({ timeout: 5 });
       await fresh.end({ timeout: 5 });
@@ -670,6 +726,7 @@ export async function restoreArchive(
     }
 
     // The keys the restored database's secrets are sealed with.
+    const instanceKeys = { ...context.currentKeys };
     let keyMessage: string | null = null;
 
     for (const [name, value] of [
@@ -688,6 +745,8 @@ export async function restoreArchive(
       if (running !== null && before !== null && running !== before) {
         keyMessage =
           'The environment sets the instance keys itself: remove NEBULA_SECRETS_KEY and API_TOTP_ENCRYPTION_KEY from it, or the restored credentials cannot be opened';
+      } else {
+        instanceKeys[name] = value;
       }
 
       replacedKeys.push({ file, before });
@@ -775,6 +834,7 @@ export async function restoreArchive(
       outcome: 'restored',
       message: messages.length === 0 ? null : messages.join(' '),
       switchedAt,
+      instanceKeys,
     };
   } catch (error: unknown) {
     context.logger.error({ err: error }, 'The restore failed');
