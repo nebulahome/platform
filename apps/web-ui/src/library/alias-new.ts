@@ -8,16 +8,18 @@ import {
   ALIAS_TYPES,
   aliasScalarFromState,
   aliasTypeParts,
+  combineAliasValues,
   defaultAliasPart,
+  readAliasPart,
   type AliasParts,
   type AliasPartDef,
   type AliasPartConfig,
   type AliasRule,
   type AliasTypeId,
+  type AliasValue,
   type EntityView,
 } from '@nebulahome/contracts';
 
-import { partValueOf } from '@/library/alias-model';
 import { isCommandable } from '@/library/entity-control';
 
 /** The way in: from devices, a value the alias keeps, or one worked out. */
@@ -31,6 +33,39 @@ const KEPT_TYPES: readonly AliasTypeId[] = ['switch', 'number', 'select', 'time_
 const WORKED_TYPES: readonly AliasTypeId[] = ['sensor', 'binary_sensor', 'text'];
 
 /**
+ * What a value reads from an entity now, as the engine does.
+ *
+ * @param def - The value.
+ * @param entity - The entity.
+ * @returns It, or undefined when the entity says nothing that fits.
+ */
+function readsNow(def: AliasPartDef, entity: Pick<EntityView, 'state'>): AliasValue | undefined {
+  return readAliasPart(def, entity.state ?? undefined);
+}
+
+/**
+ * What a value would be now, following some entities.
+ *
+ * @param def - The value.
+ * @param entities - The entities.
+ * @param rule - How several are taken together.
+ * @returns It, or undefined when they say nothing that fits.
+ */
+export function wouldBe(
+  def: AliasPartDef,
+  entities: readonly Pick<EntityView, 'state'>[],
+  rule: AliasRule | undefined,
+): AliasValue | undefined {
+  const values = entities.flatMap((entity) => {
+    const value = readsNow(def, entity);
+
+    return value === undefined ? [] : [value];
+  });
+
+  return rule === undefined || entities.length === 1 ? values[0] : combineAliasValues(rule, values);
+}
+
+/**
  * Whether an entity can be what a value follows: it has the same thing, or says a value of the
  * same kind.
  *
@@ -39,27 +74,10 @@ const WORKED_TYPES: readonly AliasTypeId[] = ['sensor', 'binary_sensor', 'text']
  * @returns True when it can.
  */
 export function canFollow(def: AliasPartDef, entity: EntityView): boolean {
-  if (entity.capabilities.some((each) => each.capability === def.capability)) {
-    return true;
-  }
-
-  const scalar = entity.state === null ? undefined : aliasScalarFromState(entity.state);
-
-  switch (def.kind) {
-    case 'number': {
-      return typeof scalar === 'number';
-    }
-    case 'boolean': {
-      return typeof scalar === 'boolean';
-    }
-    case 'enum':
-    case 'text': {
-      return typeof scalar === 'string';
-    }
-    default: {
-      return false;
-    }
-  }
+  return (
+    entity.capabilities.some((each) => each.capability === def.capability) ||
+    readsNow(def, entity) !== undefined
+  );
 }
 
 /**
@@ -129,7 +147,7 @@ export function partsFrom(
     const hasAll =
       fitting.length > 0 &&
       fitting.length === entities.length &&
-      entities.every((entity) => (partValueOf(def, entity.state) ?? null) !== null) &&
+      entities.every((entity) => (readsNow(def, entity) ?? null) !== null) &&
       (entities.length === 1 || rules.length > 0);
 
     if (!def.isRequired && (!hasAll || def.group !== undefined)) {

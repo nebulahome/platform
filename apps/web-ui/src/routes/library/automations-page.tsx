@@ -243,12 +243,15 @@ export function AutomationsPage() {
 
     const at = sorted.findIndex((automation) => automation.id === handledReturn);
 
-    if (at >= 0) {
-      paging.setPage(Math.floor(at / paging.size) + 1);
-    }
+    const page = at < 0 ? paging.page : Math.floor(at / paging.size) + 1;
 
-    // Once per return: the state is cleared, so a reload does not flash it again.
-    void navigate(location.pathname + location.search, { replace: true, state: null });
+    // Once per return: the state is cleared, so a reload does not flash it again. Going to another
+    // page clears it as well, and a second move would put the first page back.
+    if (page === paging.page) {
+      void navigate(location.pathname + location.search, { replace: true, state: null });
+    } else {
+      paging.setPage(page);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per return
   }, [handledReturn]);
 

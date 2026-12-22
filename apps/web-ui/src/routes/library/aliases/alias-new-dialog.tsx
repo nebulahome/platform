@@ -22,7 +22,6 @@ import {
   type AliasBinding,
   type AliasDeviceInput,
   type AliasPartConfig,
-  type AliasPartDef,
   type AliasRule,
   type AliasTypeId,
   type EntityView,
@@ -62,6 +61,7 @@ import {
   sharedRoom,
   suggestedTypes,
   typeFor,
+  wouldBe,
   type AliasWay,
 } from '@/library/alias-new';
 import { RULE_LABELS } from '@/library/alias-words';
@@ -201,53 +201,6 @@ export function NewAliasDialog(props: NewAliasDialogProps) {
 }
 
 /**
- * What several devices say together now.
- *
- * @param def - The value.
- * @param entities - The devices.
- * @param rule - How they are taken together.
- * @returns The words, or null when only the house can work it out.
- */
-function together(
-  def: AliasPartDef,
-  entities: readonly EntityView[],
-  rule: AliasRule,
-): string | null {
-  const scalars = entities.map((entity) =>
-    entity.state === null ? undefined : aliasScalarFromState(entity.state),
-  );
-  const numbers = scalars.filter((value) => typeof value === 'number');
-  const flags = scalars.filter((value) => typeof value === 'boolean');
-  const [first] = entities;
-
-  if (def.kind === 'boolean' && flags.length > 0) {
-    return formatPartValue(
-      def,
-      rule === 'all' ? flags.every((flag) => flag) : flags.some((flag) => flag),
-    );
-  }
-
-  if (def.kind !== 'number' || numbers.length === 0) {
-    return null;
-  }
-
-  const sum = numbers.reduce((total, number) => total + number, 0);
-  const value =
-    rule === 'sum'
-      ? sum
-      : rule === 'min'
-        ? Math.min(...numbers)
-        : rule === 'max'
-          ? Math.max(...numbers)
-          : sum / numbers.length;
-
-  return formatPartValue(def, value, {
-    deviceClass: first?.deviceClass ?? null,
-    unitOfMeasurement: first?.unitOfMeasurement ?? null,
-  });
-}
-
-/**
  * The dialog, while it is open.
  *
  * @param props - See {@link NewAliasDialogProps}.
@@ -360,20 +313,24 @@ function NewAlias(props: NewAliasDialogProps) {
     }
 
     if (way === 'devices') {
-      return first === undefined
-        ? null
-        : members.length === 1
-          ? readingOf(first, readings[first.entityId]).text
-          : shownRule === undefined
-            ? null
-            : together(
-                main,
-                members.map((entity) => ({
-                  ...entity,
-                  state: readings[entity.entityId]?.state ?? entity.state,
-                })),
-                shownRule,
-              );
+      if (first === undefined) {
+        return null;
+      }
+
+      const live = members.map((entity) => ({ ...entity, ...readings[entity.entityId] }));
+
+      if (live.some((entity) => !entity.isAvailable)) {
+        return t('aliasEditor.silent.unavailable', 'Unavailable');
+      }
+
+      // One made into what it is already says all of it: "On · 80%".
+      if (members.length === 1 && type?.domain === first.domain) {
+        return readingOf(first, readings[first.entityId]).text;
+      }
+
+      const value = wouldBe(main, live, shownRule);
+
+      return value === undefined ? null : formatPartValue(main, value, first);
     }
 
     if (way !== 'formula' || aliasExpressionProblem(formula) !== null) {
@@ -385,9 +342,15 @@ function NewAlias(props: NewAliasDialogProps) {
       new Map(
         aliasExpressionNames(formula).map((read): [string, AliasBinding] => {
           const entity = entities.find((each) => each.entityId === read);
-          const state = readings[read]?.state ?? entity?.state ?? null;
+          const live = readings[read] ?? entity;
 
-          return [read, state === null ? null : (aliasScalarFromState(state) ?? null)];
+          // One that does not answer has no value for a formula.
+          return [
+            read,
+            live?.isAvailable !== true || live.state === null
+              ? null
+              : (aliasScalarFromState(live.state) ?? null),
+          ];
         }),
       ),
     );
@@ -454,17 +417,19 @@ function NewAlias(props: NewAliasDialogProps) {
       ? t('aliasEditor.new.chooseDevices', 'Choose what it is made of')
       : typeId === null
         ? t('aliasEditor.new.chooseType', 'Choose what it becomes')
-        : isWorked && !canWorkOut
-          ? t('aliasEditor.new.cannotWorkOut', 'This cannot be worked out: choose another')
-          : way === 'formula' && aliasExpressionProblem(formula) !== null
-            ? t('aliasEditor.new.writeFormula', 'Write the formula')
-            : typeId === 'custom' && chosenCustom === undefined
-              ? t('library.aliases.customNeeded', 'Pick the package type it behaves as')
-              : typeId === 'image' && picture === '' && way !== 'devices'
-                ? t('library.aliases.pictureNeeded', 'Pick the entity its picture comes from')
-                : name.trim() === ''
-                  ? t('library.aliases.nameNeeded', 'Give it a name')
-                  : null;
+        : way === 'devices' && main !== undefined && !members.every((each) => canFollow(main, each))
+          ? t('aliasEditor.new.cannotFollow', 'These devices cannot be that: choose another')
+          : isWorked && !canWorkOut
+            ? t('aliasEditor.new.cannotWorkOut', 'This cannot be worked out: choose another')
+            : way === 'formula' && aliasExpressionProblem(formula) !== null
+              ? t('aliasEditor.new.writeFormula', 'Write the formula')
+              : typeId === 'custom' && chosenCustom === undefined
+                ? t('library.aliases.customNeeded', 'Pick the package type it behaves as')
+                : typeId === 'image' && picture === '' && way !== 'devices'
+                  ? t('library.aliases.pictureNeeded', 'Pick the entity its picture comes from')
+                  : name.trim() === ''
+                    ? t('library.aliases.nameNeeded', 'Give it a name')
+                    : null;
   const now = missing === null ? nowWords() : null;
   const typeOptions: SelectOption[] = [
     ...suggested.map((id) => ({ id, group: t('aliasEditor.new.suggested', 'Suggested') })),

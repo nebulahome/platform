@@ -26,7 +26,7 @@ import { useEntityCommand } from '@/routes/library/entity/use-entity-command';
 export function AliasHead(props: { readonly onMenu: (at: BlockNodePoint) => void }) {
   const { onMenu } = props;
   const { t } = useTranslation();
-  const { detail, defs, entity, valueOf, house } = useAliasScope();
+  const { detail, defs, entity, valueOf, house, canControl } = useAliasScope();
   const { alias } = detail;
   const { name, icon, area } = useAlias((state) => state.draft);
   const live = useLive((state) => state.readings[alias.entityId]);
@@ -35,7 +35,7 @@ export function AliasHead(props: { readonly onMenu: (at: BlockNodePoint) => void
   const says = entity === undefined ? NO_READING : readingOf(entity, live).text;
   const room = area === null ? null : (house.names.area?.(area) ?? null);
   const place = [room, typeLabel(type)].filter((part) => part !== null).join(' · ');
-  const controls = alias.isEnabled ? headActions(defs, alias.parts, valueOf) : [];
+  const controls = alias.isEnabled && canControl ? headActions(defs, alias.parts, valueOf) : [];
 
   return (
     <div

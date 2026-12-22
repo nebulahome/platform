@@ -4,16 +4,22 @@
  * module is stood in for; the cache, the router, the store and React Flow are the real ones.
  */
 import { QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AliasUpdate, AliasView } from '@nebulahome/contracts';
+import type {
+  AliasActionRun,
+  AliasUpdate,
+  AliasView,
+  AutomationTestReply,
+} from '@nebulahome/contracts';
 import { Toaster } from '@nebulahome/ui';
 
-import { fetchAlias, testAliasBlock, updateAlias } from '@/library/api';
-import { useLive } from '@/live/live-store';
+import { fetchAlias, LIBRARY_QUERY_KEYS, testAliasBlock, updateAlias } from '@/library/api';
+import { useLive, type LiveReading } from '@/live/live-store';
 import { AliasEditorPage } from '@/routes/library/aliases/editor/alias-editor-page';
+import { useTests } from '@/routes/library/tree/test/test-store';
 import {
   detailOf,
   GARAGE_POWER,
@@ -72,11 +78,19 @@ class OnceResize {
  *
  * @param alias - The alias.
  * @param query - The rest of its address.
+ * @param runs - The runs of its actions.
  */
-async function openEditor(alias: AliasView, query = ''): Promise<void> {
+async function openEditor(
+  alias: AliasView,
+  query = '',
+  runs: readonly AliasActionRun[] = [],
+): Promise<void> {
+  const cache = sampleAliasCache(false);
+
+  cache.setQueryData([...LIBRARY_QUERY_KEYS.aliases, alias.id, 'action-runs', 7], runs);
   vi.mocked(fetchAlias).mockResolvedValue(detailOf(alias));
   render(
-    <QueryClientProvider client={sampleAliasCache(false)}>
+    <QueryClientProvider client={cache}>
       <MemoryRouter initialEntries={[`/aliases/${alias.id}${query}`]}>
         <Routes>
           <Route path="/aliases" element={<p>The list</p>} />
@@ -121,6 +135,36 @@ const row = (key: string): HTMLElement => piece(`[data-part="${key}"]`);
  * @returns Its button.
  */
 const action = (key: string): HTMLElement => piece(`[data-action="${key}"] button`);
+
+/**
+ * A run of an action of the brightness.
+ *
+ * @param actionId - The action.
+ * @returns The run.
+ */
+const runOf = (actionId: string): AliasActionRun => ({
+  id: `00000000-0000-4000-8000-00000000${actionId === 'gone' ? '0001' : '0002'}`,
+  aliasId: LIGHTS.id,
+  part: 'brightness',
+  actionId,
+  time: new Date(Date.now() - (actionId === 'gone' ? 120_000 : 60_000)),
+  when: { kind: 'command', command: { command: 'set_level', level: 40 } },
+  origin: { type: 'user', id: null, name: null },
+  result: 'success',
+  finishedAt: new Date(),
+  durationMs: 40,
+  trace: [
+    {
+      path: 'then.0',
+      kind: 'action',
+      type: 'command',
+      at: new Date(),
+      durationMs: 20,
+      result: 'ok',
+    },
+  ],
+  error: null,
+});
 
 /**
  * What the last save sent.
@@ -346,6 +390,100 @@ describe('the alias editor', () => {
     await waitFor(() => {
       expect(saved()).toEqual({ isEnabled: true });
     });
+  });
+
+  it('shows a run on its action’s tree, and goes back to stay', async () => {
+    await openEditor(LIGHTS, '?tab=history', [runOf('level'), runOf('gone')]);
+    fireEvent.click(await screen.findByRole('radio', { name: 'Actions' }));
+
+    const rows = await screen.findAllByRole('button', { name: /^Ran/u });
+
+    // The action of the second is no longer in the alias: there is no tree to show it on.
+    fireEvent.click(rows[1] ?? document.body);
+    expect(await screen.findByText('This action is no longer here.')).toBeTruthy();
+    fireEvent.click(rows[0] ?? document.body);
+    fireEvent.click(await screen.findByRole('button', { name: 'Show on tree' }));
+
+    const back = await screen.findByRole('button', { name: 'Back to Downstairs lights' });
+
+    fireEvent.click(back);
+    expect(await screen.findByRole('button', { name: 'Back to Aliases' })).toBeTruthy();
+    // The focus is on the block the tree came out of.
+    expect(document.activeElement?.closest('[data-action]')?.getAttribute('data-action')).toBe(
+      'brightness/level',
+    );
+  });
+
+  it('keeps a test’s answer while the house around it changes', async () => {
+    let answer: ((reply: AutomationTestReply) => void) | undefined;
+
+    vi.mocked(testAliasBlock).mockImplementation(
+      async () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    await openEditor(LIGHTS, '?part=brightness&action=level');
+    fireEvent.click(await screen.findByRole('button', { name: /^Test/u }));
+    await waitFor(() => {
+      expect(testAliasBlock).toHaveBeenCalledTimes(1);
+    });
+    act(() => {
+      const { readings } = useLive.getState();
+      const hall: LiveReading = {
+        state: { on_off: { isOn: false } },
+        isAvailable: true,
+        attributes: {},
+        changedAt: new Date(),
+        receivedAt: 0,
+      };
+
+      useLive.setState({ readings: { ...readings, 'light.hall': hall } });
+    });
+    expect(useTests.getState().run?.isRunning).toBe(true);
+    await act(async () => {
+      answer?.({ kind: 'action', result: 'ok', durationMs: 5, steps: [] });
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(useTests.getState().tags.size).toBeGreaterThan(0);
+    });
+  });
+
+  it('puts the code over an action’s tree', async () => {
+    await openEditor(LIGHTS, '?part=brightness&action=level');
+
+    const canvas = await waitFor(() => piece('.tree-stage-canvas:not(.alias-canvas)'));
+
+    expect(canvas.dataset['view']).toBe('canvas');
+    fireEvent.click(screen.getByRole('radio', { name: 'Code' }));
+    expect(canvas.dataset['view']).toBe('code');
+  });
+
+  it('shows an action’s tree to who may not change it, with nothing to change it by', async () => {
+    signIn(['alias:read']);
+    await openEditor(LIGHTS, '?part=brightness&action=level');
+
+    const step = await screen.findByRole('button', { name: /Lounge light/u });
+
+    expect(screen.queryByRole('button', { name: 'Add a condition' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add step here' })).toBeNull();
+    fireEvent.click(step);
+    fireEvent.keyDown(step, { key: 'Delete' });
+    fireEvent.contextMenu(step);
+    expect(
+      (await screen.findAllByRole('menuitem')).map((item) => item.textContent.slice(0, 4)),
+    ).toEqual(['Open', 'Copy']);
+    expect(screen.getByRole('button', { name: /Lounge light/u })).toBeTruthy();
+  });
+
+  it('offers no control to who may not command it', async () => {
+    signIn(['alias:read', 'alias:write']);
+    await openEditor(LIGHTS);
+    expect(screen.queryByRole('button', { name: 'Turn off' })).toBeNull();
+    fireEvent.click(row('brightness'));
+    await screen.findByRole('complementary');
+    expect(screen.queryByText('Set it now')).toBeNull();
   });
 
   it('changes nothing without the right to', async () => {

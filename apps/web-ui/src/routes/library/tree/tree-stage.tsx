@@ -95,7 +95,7 @@ export function TreeStage(props: TreeStageProps) {
   );
   const panelWidth = useEditorShell((state) => state.panelWidth);
   const traceId = useEditorShell((state) => state.traceId);
-  const editorView = useEditorShell((state) => state.view);
+  const isCanvas = useEditorShell((state) => state.view === 'canvas');
   const copied = useBlockClipboard((state) => state.copied);
   const [startHeight, setStartHeight] = useState<number | null>(null);
   const [isMapOn, setMapOn] = useState(true);
@@ -210,7 +210,7 @@ export function TreeStage(props: TreeStageProps) {
        * @param id - Its id.
        */
       show: (id) => {
-        if (store.getState().view === 'code' && !latest.current.toCanvas()) {
+        if (store.getState().view !== 'canvas' && !latest.current.toCanvas()) {
           return;
         }
 
@@ -325,16 +325,23 @@ export function TreeStage(props: TreeStageProps) {
     },
     onSave,
     ...(onEscape === undefined ? {} : { onEscape }),
-    onDuplicate: blockActions.duplicate,
-    onRemove: blockActions.remove,
     onCopy: blockActions.copy,
-    onPaste: blockActions.pasteAfter,
+    ...(document.kind.isReadOnly
+      ? {}
+      : {
+          onDuplicate: blockActions.duplicate,
+          onRemove: blockActions.remove,
+          onPaste: blockActions.pasteAfter,
+        }),
   });
 
   return (
     <TreeActionsContext value={actions}>
       <RunTraceContext value={trace}>
-        <div data-view={editorView} className="tree-stage-canvas absolute inset-0">
+        <div
+          data-view={isCanvas ? 'canvas' : 'code'}
+          className="tree-stage-canvas absolute inset-0"
+        >
           <TreeCanvas
             layout={layout}
             view={view}
@@ -343,7 +350,7 @@ export function TreeStage(props: TreeStageProps) {
           />
         </div>
         {/* Before what is drawn around it: a run's dock measures it as it is laid out. */}
-        {editorView === 'code' ? null : (
+        {!isCanvas ? null : (
           <ZoomIsland
             ref={zoomIsland}
             view={view}

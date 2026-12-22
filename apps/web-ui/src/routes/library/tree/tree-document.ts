@@ -33,6 +33,9 @@ export type TreeKind = {
     id: string,
   ) => { readonly heading: string; readonly items: readonly MenuItem[] } | null;
 
+  /** Whether it may only be looked at: nothing is added, changed or tested. */
+  readonly isReadOnly: boolean;
+
   /** What a block may aim at. */
   readonly targets: readonly PickKind[];
 

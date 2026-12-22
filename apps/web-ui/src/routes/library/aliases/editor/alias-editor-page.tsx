@@ -46,6 +46,7 @@ import { fetchAlias, LIBRARY_QUERY_KEYS, updateAlias } from '@/library/api';
 import {
   actionDocument,
   givenBy,
+  actionTree,
   prepareAliasTest,
 } from '@/routes/library/aliases/action/action-document';
 import { useActionMorph } from '@/routes/library/aliases/action/action-morph';
@@ -67,7 +68,6 @@ import { AliasScopeProvider, useAliasScope } from '@/routes/library/aliases/edit
 import {
   actionKey,
   AliasStoreProvider,
-  carryAliasIds,
   createAliasStore,
   partId,
   partOfId,
@@ -89,7 +89,7 @@ import { useAliasCommands } from '@/routes/library/aliases/use-alias-commands';
 import { EditorHouseProvider } from '@/routes/library/automation/editor-house';
 import type { EditorEntry } from '@/routes/library/automation-row';
 import { CodeView } from '@/routes/library/editor/code/code-view';
-import { isSameDocument, type EditorView } from '@/routes/library/editor/document-store';
+import { type EditorView } from '@/routes/library/editor/document-store';
 import { HistoryPanelBody, HistoryPanelFoot } from '@/routes/library/editor/history/history-panel';
 import { RunDock } from '@/routes/library/editor/history/run-dock';
 import type { RunSource } from '@/routes/library/editor/history/run-source';
@@ -177,7 +177,9 @@ function AliasLoader(props: { readonly aliasId: string }) {
   // Seeded once, from a read that is not under way (RULES.md 15.2: derived in render).
   if (store === null && data !== undefined && !isFetching) {
     const opened = createAliasStore(draftFromAlias(data.alias));
-    const asked = entry.overlay ?? TABS[search.get('tab') ?? ''];
+    const tab = search.get('tab') ?? '';
+    // The JSON is for developer mode, as the island that leads to it.
+    const asked = entry.overlay ?? (tab === 'file' && !data.developerMode ? undefined : TABS[tab]);
 
     if (asked === 'history') {
       opened.getState().openOverlay('history');
@@ -187,12 +189,6 @@ function AliasLoader(props: { readonly aliasId: string }) {
 
     setStore(opened);
   }
-
-  useEffect(() => {
-    if (store !== null && data !== undefined) {
-      store.getState().rebase(draftFromAlias(data.alias));
-    }
-  }, [store, data]);
 
   // The marks of this alias's tests and saves are not the next one's.
   useEffect(
@@ -258,8 +254,17 @@ function Editor(props: { readonly detail: AliasDetail }) {
   const edits = useAliasEdits();
   const draft = useAlias((state) => state.draft);
   const view = useAlias((state) => state.view);
+  const hasText = useAlias((state) => state.codeText !== null);
   const traceId = useAlias((state) => state.traceId);
   const [search, setSearch] = useSearchParams();
+
+  // What the server has now goes under what is being written. A text being written was made from
+  // what there was: it is applied first.
+  useEffect(() => {
+    if (!hasText) {
+      store.getState().rebase(draftFromAlias(alias));
+    }
+  }, [store, alias, hasText]);
   const [isSaving, setSaving] = useState(false);
   const [isSwitching, setSwitching] = useState(false);
   const [isJustSaved, showSaved] = useSavedNote();
@@ -324,10 +329,27 @@ function Editor(props: { readonly detail: AliasDetail }) {
 
   // Each place has its own choice: the flow's comes back with it.
   const wasOpen = useRef(isOpen);
+  const lastOpen = useRef(open);
+
+  useEffect(() => {
+    if (open !== null) {
+      lastOpen.current = open;
+    }
+  }, [open]);
 
   useEffect(() => {
     if (wasOpen.current && !isOpen) {
       const { selectedId, showRun } = store.getState();
+      const left = lastOpen.current;
+
+      // The focus goes back to the block the tree came out of.
+      if (left !== null) {
+        flowLayer.current
+          ?.querySelector<HTMLElement>(
+            `[data-action="${CSS.escape(left.def.key)}/${CSS.escape(left.id)}"] button`,
+          )
+          ?.focus({ preventScroll: true });
+      }
 
       showRun(null);
 
@@ -387,12 +409,21 @@ function Editor(props: { readonly detail: AliasDetail }) {
     [tracedRun, openTree],
   );
 
-  // A run shown from History is drawn on its own action's tree.
+  // A run shown from History is drawn on its own action's tree, unless the tree was just left or the
+  // action is gone since.
   useEffect(() => {
-    if (tracedRun !== undefined && !isOpen) {
+    const state = store.getState();
+
+    if (tracedRun === undefined || isOpen || state.traceId !== tracedRun.id) {
+      return;
+    }
+
+    if (actionOf(state.draft, tracedRun.part, tracedRun.actionId) === undefined) {
+      state.showRun(null);
+    } else {
       openAction(tracedRun.part, tracedRun.actionId);
     }
-  }, [tracedRun, isOpen, openAction]);
+  }, [store, tracedRun, isOpen, openAction]);
 
   /**
    * Validates the alias and saves what changed.
@@ -406,6 +437,9 @@ function Editor(props: { readonly detail: AliasDetail }) {
       if (!applyCode()) {
         return false;
       }
+
+      // And what others changed meanwhile, which waited for the text to be applied.
+      store.getState().rebase(draftFromAlias(alias));
 
       const { draft: current, savedDraft } = store.getState();
       const blocker = blockerOf({ defs, draft: current, issuesOf });
@@ -434,14 +468,10 @@ function Editor(props: { readonly detail: AliasDetail }) {
       try {
         const changes = aliasChanges(current, savedDraft);
         const answer = await updateAlias(alias.id, updateFrom(savedDraft, current));
-        const synced = carryAliasIds(current, draftFromAlias(answer));
 
         // What was typed while it was being saved is not saved, and stays a change.
-        if (isSameDocument(store.getState().draft, current)) {
-          store.setState({ draft: synced });
-        }
-
-        store.getState().markSaved(synced);
+        store.getState().markSaved(current);
+        store.getState().rebase(draftFromAlias(answer));
         queryClient.setQueryData<AliasDetail>([...LIBRARY_QUERY_KEYS.aliases, alias.id], (read) =>
           read === undefined ? read : { ...read, alias: answer },
         );
@@ -475,7 +505,7 @@ function Editor(props: { readonly detail: AliasDetail }) {
         setSaving(false);
       }
     },
-    [alias.id, alias.memory, applyCode, defs, issuesOf, queryClient, showSaved, store, t],
+    [alias, applyCode, defs, issuesOf, queryClient, showSaved, store, t],
   );
   const save = useOneAtATime(useCallback(async () => saveAs(false), [saveAs]));
   const onSave = useCallback((): void => {
@@ -595,8 +625,11 @@ function Editor(props: { readonly detail: AliasDetail }) {
         return;
       }
 
-      const prepared = prepareAliasTest('action', { type: 'sequence', actions: action.then }, () =>
-        givenBy(action.when, valueOf(def)),
+      const prepared = prepareAliasTest(
+        alias.id,
+        'action',
+        { type: 'sequence', actions: action.then },
+        () => givenBy(action.when, valueOf(def)),
       );
 
       if ('problem' in prepared) {
@@ -641,7 +674,7 @@ function Editor(props: { readonly detail: AliasDetail }) {
           useTests.getState().end(null);
         });
     },
-    [defs, store, t, valueOf],
+    [alias.id, defs, store, t, valueOf],
   );
 
   /**
@@ -756,39 +789,42 @@ function Editor(props: { readonly detail: AliasDetail }) {
     ],
   };
 
+  // Read by the same function while the house around it changes, or each reading would start the
+  // tree's listeners over and take a test's answer with them.
+  const getTree = useMemo(
+    () => (open === null ? null : actionTree(store, { def: open.def, action: open.id })),
+    [open, store],
+  );
   const document = useMemo(
     () =>
-      open === null
+      open === null || getTree === null
         ? null
-        : actionDocument(
-            store,
-            { aliasId: alias.id, def: open.def, action: open.id },
-            {
-              /**
-               * The house as it is now.
-               *
-               * @returns It.
-               */
-              house: () => house,
-              /**
-               * What the value is now.
-               *
-               * @returns It.
-               */
-              now: () => valueOf(open.def),
-              /**
-               * What its number is written from.
-               *
-               * @returns It.
-               */
-              reading: () => reading,
-              /** Takes the action out. */
-              onRemove: () => {
-                edits.removeAction(open.def, open.id);
-              },
+        : actionDocument(store, { aliasId: alias.id, def: open.def, action: open.id }, getTree, {
+            isReadOnly: !canWrite,
+            /**
+             * The house as it is now.
+             *
+             * @returns It.
+             */
+            house: () => house,
+            /**
+             * What the value is now.
+             *
+             * @returns It.
+             */
+            now: () => valueOf(open.def),
+            /**
+             * What its number is written from.
+             *
+             * @returns It.
+             */
+            reading: () => reading,
+            /** Takes the action out. */
+            onRemove: () => {
+              edits.removeAction(open.def, open.id);
             },
-          ),
-    [open, store, alias.id, house, valueOf, reading, edits],
+          }),
+    [open, getTree, store, alias.id, canWrite, house, valueOf, reading, edits],
   );
   const toCode = useCallback(() => aliasToCode(alias, draft), [alias, draft]);
   const chosenConfig = choosing === null ? undefined : draft.parts[choosing.key];

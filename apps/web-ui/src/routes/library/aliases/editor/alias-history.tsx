@@ -22,6 +22,7 @@ import {
 import { useSession } from '@/auth/session-store';
 import { translate } from '@/i18n/messages';
 import { runOutcome, type RunOutcome } from '@/lib/run-outcome';
+import { actionOf } from '@/library/alias-draft';
 import { formatPartValue, partLabel, partValueOf } from '@/library/alias-model';
 import { commandWords } from '@/library/alias-starts';
 import {
@@ -32,7 +33,7 @@ import {
 } from '@/library/api';
 import { formatThreshold, type ReadingEntity } from '@/library/reading-format';
 import { useCauseNames } from '@/library/use-cause-names';
-import { actionDocument } from '@/routes/library/aliases/action/action-document';
+import { actionDocument, actionTree } from '@/routes/library/aliases/action/action-document';
 import { ChangeLine } from '@/routes/library/aliases/change-line';
 import { useAliasScope } from '@/routes/library/aliases/editor/alias-scope';
 import { useAlias, useAliasStore } from '@/routes/library/aliases/editor/alias-store';
@@ -545,17 +546,21 @@ function EntryDetail(props: { readonly entry: Exclude<AliasEntry, { kind: 'value
  */
 function ActionRunDetail(props: { readonly run: AliasActionRun }) {
   const { run } = props;
+  const { t } = useTranslation();
   const store = useAliasStore();
   const { detail, defs, house, valueOf, reading } = useAliasScope();
   const def = defs.find((each) => each.key === run.part);
+  const isThere = useAlias((state) => actionOf(state.draft, run.part, run.actionId) !== undefined);
   const document = useMemo(
     () =>
-      def === undefined
+      def === undefined || !isThere
         ? null
         : actionDocument(
             store,
             { aliasId: detail.alias.id, def, action: run.actionId },
+            actionTree(store, { def, action: run.actionId }),
             {
+              isReadOnly: true,
               /**
                * The house as it is now.
                *
@@ -582,10 +587,14 @@ function ActionRunDetail(props: { readonly run: AliasActionRun }) {
               onRemove: () => undefined,
             },
           ),
-    [store, detail.alias.id, def, run.actionId, house, valueOf, reading],
+    [store, detail.alias.id, def, isThere, run.actionId, house, valueOf, reading],
   );
 
-  return document === null ? null : (
+  return document === null ? (
+    <p className="bg-surface-raised/70 py-3 pr-3.5 pl-9.5 text-ui-sm text-foreground-subtle">
+      {t('aliasEditor.history.gone', 'This action is no longer here.')}
+    </p>
+  ) : (
     <TreeDocumentContext value={document}>
       <RunDetail run={run} />
     </TreeDocumentContext>

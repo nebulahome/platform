@@ -61,6 +61,9 @@ export type ActionHouse = {
   readonly now: () => unknown;
   readonly reading: () => ReadingEntity;
 
+  /** Whether it may only be looked at. */
+  readonly isReadOnly: boolean;
+
   /** Takes the action out. */
   readonly onRemove: () => void;
 };
@@ -183,16 +186,37 @@ function scalarOf(value: JsonValue): AliasBinding {
 }
 
 /**
+ * How the tree of an action is read. Made once for an action and kept: what listens to a tree starts
+ * over when this is another function.
+ *
+ * @param store - The alias's store.
+ * @param address - Which action.
+ * @returns Reads the tree; an empty one once the action is gone.
+ */
+export function actionTree(
+  store: AliasStore,
+  address: Pick<ActionAddress, 'def' | 'action'>,
+): TreeDocument['getTree'] {
+  return () => {
+    const action = actionOf(store.getState().draft, address.def.key, address.action);
+
+    return action === undefined ? NOTHING : treeOfAction(action);
+  };
+}
+
+/**
  * The document of an action's tree.
  *
  * @param store - The alias's store.
  * @param address - Which action.
+ * @param getTree - How its tree is read ({@link actionTree}).
  * @param reads - What a test and a formula read.
  * @returns The document.
  */
 export function actionDocument(
   store: AliasStore,
   address: ActionAddress,
+  getTree: TreeDocument['getTree'],
   reads: ActionHouse,
 ): TreeDocument {
   const { aliasId, def, action: id } = address;
@@ -211,16 +235,7 @@ export function actionDocument(
   const given = (): GivenValues => givenBy(current()?.when, reads.now());
 
   return {
-    /**
-     * The action as a tree.
-     *
-     * @returns The tree; an empty one once the action is gone.
-     */
-    getTree: () => {
-      const action = current();
-
-      return action === undefined ? NOTHING : treeOfAction(action);
-    },
+    getTree,
     subscribe: store.subscribe,
     /**
      * Changes the action through its tree.
@@ -253,6 +268,7 @@ export function actionDocument(
     },
     kind: {
       id: 'alias',
+      isReadOnly: reads.isReadOnly,
       Start: ActionStart,
       /**
        * The menu of what starts it.
@@ -321,10 +337,10 @@ export function actionDocument(
        * @param block - The block.
        * @returns What starts the test, or what is wrong.
        */
-      prepareTest: (family, block) => prepareAliasTest(family, block, given),
+      prepareTest: (family, block) => prepareAliasTest(aliasId, family, block, given),
       cancelTest: cancelAliasTest,
       lastRuns: {
-        key: [...LIBRARY_QUERY_KEYS.aliases, aliasId, 'action-runs', RUNS_DAYS],
+        key: [...LIBRARY_QUERY_KEYS.aliases, aliasId, 'action-runs', RUNS_DAYS, part, id],
         /**
          * Reads the last runs of this action.
          *
@@ -357,12 +373,14 @@ function schemaOf(family: BlockFamily) {
 /**
  * Checks a block whole, ready to be tested with the values a run would be given.
  *
+ * @param aliasId - The alias it is of.
  * @param family - Its family.
  * @param block - The block.
  * @param given - The values, as they are when the test starts.
  * @returns What starts the test, or what is wrong with the block.
  */
 export function prepareAliasTest(
+  aliasId: string,
   family: BlockFamily,
   block: object,
   given: () => GivenValues,
@@ -402,6 +420,6 @@ export function prepareAliasTest(
      * @param testId - What the test is known by.
      * @returns How it went.
      */
-    start: async (testId) => testAliasBlock({ testId, target }),
+    start: async (testId) => testAliasBlock({ aliasId, testId, target }),
   };
 }

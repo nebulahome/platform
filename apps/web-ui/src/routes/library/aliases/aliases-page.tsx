@@ -196,8 +196,15 @@ export function AliasesPage(props: { readonly isCreating?: boolean }) {
       return;
     }
 
-    // Once per return: the state is cleared, so a reload does not flash it again.
-    void navigate(location.pathname + location.search, { replace: true, state: null });
+    const place = pageOfRow(groups, folded, paging.size, (line) => line.item.id === handledReturn);
+
+    // Once per return: the state is cleared, so a reload does not flash it again. Going to another
+    // page clears it as well, and a second move would put the first page back.
+    if (place !== null && place.page !== paging.page) {
+      paging.setPage(place.page);
+    } else {
+      void navigate(location.pathname + location.search, { replace: true, state: null });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per return
   }, [handledReturn]);
 

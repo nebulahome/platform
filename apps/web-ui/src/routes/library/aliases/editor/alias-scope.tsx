@@ -24,6 +24,7 @@ import { useSession } from '@/auth/session-store';
 import { useInstalledPackages } from '@/extensions/use-packages';
 import type { AliasDraft } from '@/library/alias-draft';
 import { aliasDefs, aliasReading, partValueOf } from '@/library/alias-model';
+import { entityScopesOf } from '@/library/entity-control';
 import type { ReadingEntity } from '@/library/reading-format';
 import { useLive } from '@/live/live-store';
 import { useAlias } from '@/routes/library/aliases/editor/alias-store';
@@ -64,6 +65,9 @@ export type AliasScope = {
   /** Whether the setup, and the code in it, may be changed here. */
   readonly canWrite: boolean;
   readonly canCode: boolean;
+
+  /** Whether this person may set it. */
+  readonly canControl: boolean;
 
   /** How an action went the last time. */
   readonly lastRun: (part: string, action: string) => AliasActionLastRun | undefined;
@@ -198,6 +202,16 @@ export function AliasScopeProvider(props: {
     check,
     canWrite,
     canCode: canWrite && detail.developerMode,
+    canControl:
+      entity !== undefined &&
+      can(
+        'entity:control',
+        entityScopesOf(
+          entity,
+          house.tags,
+          house.devices.find((device) => device.id === entity.deviceId)?.tagIds,
+        ),
+      ),
     /**
      * How an action went the last time.
      *

@@ -12637,7 +12637,8 @@
       "setupLower": "configurazione",
       "values": "Valori",
       "valuesLower": "valori",
-      "whole": "Tutta insieme, in una volta."
+      "whole": "Tutta insieme, in una volta.",
+      "gone": "Questa azione non c'è più."
     },
     "identity": {
       "back": "Torna agli alias",
@@ -12746,7 +12747,8 @@
       "suggested": "Consigliati",
       "workedOut": "Formula o codice",
       "workedOutBy": "Calcolato con",
-      "writeFormula": "Scrivi la formula"
+      "writeFormula": "Scrivi la formula",
+      "cannotFollow": "Questi dispositivi non possono esserlo: scegline un altro"
     },
     "now": {
       "failed": "Non è stato impostato",

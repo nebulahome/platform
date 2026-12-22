@@ -88,6 +88,7 @@ export function StartRule() {
 export function IfLane() {
   const { t } = useTranslation();
   const conditions = useTree().if;
+  const { isReadOnly } = useTreeDocument().kind;
   const actions = useTreeActions();
 
   return (
@@ -104,13 +105,15 @@ export function IfLane() {
       {conditions.map((condition) => (
         <TreeBlock key={blockIdOf(condition)} block={condition} family="condition" size="row" />
       ))}
-      <BlockAdd
-        onClick={() => {
-          actions.pick({ list: 'if', index: conditions.length });
-        }}
-      >
-        {t('automationTree.start.addCondition', 'Add a condition')}
-      </BlockAdd>
+      {isReadOnly ? null : (
+        <BlockAdd
+          onClick={() => {
+            actions.pick({ list: 'if', index: conditions.length });
+          }}
+        >
+          {t('automationTree.start.addCondition', 'Add a condition')}
+        </BlockAdd>
+      )}
     </BlockLaneSection>
   );
 }
@@ -154,9 +157,10 @@ export function BlockTreeNode(props: TreeNodeProps<'block'>) {
 export function AddNode(props: TreeNodeProps<'add'>) {
   const { t } = useTranslation();
   const { pick } = useTreeActions();
+  const { isReadOnly } = useTreeDocument().kind;
   const { slot, isMain, width, height } = props.data;
 
-  return (
+  return isReadOnly ? null : (
     // A translation longer than the box widens the button evenly on both sides of its centre.
     // eslint-disable-next-line react/forbid-dom-props -- the box the layout gave the button
     <div className={cn(laneClass('then'), 'flex justify-center')} style={{ width, height }}>

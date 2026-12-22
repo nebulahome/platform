@@ -21,6 +21,7 @@ import { useRunTrace } from '@/routes/library/editor/history/run-trace';
 import { useEdgeMotion } from '@/routes/library/tree/edges/edge-motion';
 import { pathOf, type BranchLabel, type TreeEdge } from '@/routes/library/tree/layout';
 import { useTreeActions } from '@/routes/library/tree/tree-context';
+import { useTreeDocument } from '@/routes/library/tree/tree-document';
 import { FAR_ZOOM } from '@/routes/library/tree/tree-view';
 
 /** The layer's data: the tree's lines, and whether they stand still as the blocks do. */
@@ -88,6 +89,7 @@ export function TreeLinesNode(props: LinesProps) {
   const arrow = useId();
   const house = useEditorHouse();
   const trace = useRunTrace();
+  const { isReadOnly } = useTreeDocument().kind;
   const { pick } = useTreeActions();
   const isFar = useStore((state) => state.transform[2] < FAR_ZOOM);
   const isReduced = useReducedMotion();
@@ -160,7 +162,7 @@ export function TreeLinesNode(props: LinesProps) {
           </span>
         ),
       )}
-      {isFar
+      {isFar || isReadOnly
         ? null
         : edges.map((edge) => {
             const { plus } = edge;

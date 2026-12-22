@@ -142,7 +142,7 @@ export function PartPanelHead(props: PartPanelProps) {
 export function PartPanelBody(props: PartPanelProps) {
   const { part } = props;
   const { t } = useTranslation();
-  const { detail, defs, canWrite, canCode, check } = useAliasScope();
+  const { detail, defs, canWrite, canCode, canControl, check } = useAliasScope();
   const edit = useAlias((state) => state.edit);
   const found = usePart(part);
 
@@ -225,7 +225,7 @@ export function PartPanelBody(props: PartPanelProps) {
           <SourceFields def={def} config={config} onChange={change} />
         </CanvasPanelSection>
       </fieldset>
-      {saved !== undefined && canSet(def, saved) && detail.alias.isEnabled ? (
+      {saved !== undefined && canControl && canSet(def, saved) && detail.alias.isEnabled ? (
         <CanvasPanelSection
           look="plain"
           title={t('aliasEditor.now.title', 'Set it now')}

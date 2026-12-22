@@ -65,6 +65,7 @@ export function automationDocument(
     },
     kind: {
       id: 'automation',
+      isReadOnly: false,
       Start: AutomationStart,
 
       /**

@@ -118,7 +118,7 @@ function MapNode(props: MiniMapNodeProps) {
 function TreeMap(props: Pick<TreeCanvasProps, 'layout' | 'view' | 'isMapOn'>) {
   const { layout, view, isMapOn } = props;
   const { t } = useTranslation();
-  const isCode = useEditorShell((state) => state.view === 'code');
+  const isCode = useEditorShell((state) => state.view !== 'canvas');
   const selectedId = useEditorShell((state) => state.selectedId);
   const [x, y, zoom] = useStore((state) => state.transform);
   const free = view.area();

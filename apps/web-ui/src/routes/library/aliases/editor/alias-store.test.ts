@@ -4,7 +4,13 @@ import type { AliasAction } from '@nebulahome/contracts';
 
 import { blockIdOf } from '@/lib/block-ids';
 import { without } from '@/lib/without';
-import { draftFromAlias, withAction, withActions, withPart } from '@/library/alias-draft';
+import {
+  draftFromAlias,
+  updateFrom,
+  withAction,
+  withActions,
+  withPart,
+} from '@/library/alias-draft';
 import { aliasChanges, isActionEdited } from '@/routes/library/aliases/editor/alias-changes';
 import { createAliasStore, partId } from '@/routes/library/aliases/editor/alias-store';
 import { isDirty } from '@/routes/library/editor/document-store';
@@ -64,6 +70,33 @@ describe('the alias editor’s store', () => {
     expect(store.getState().draft.debounceMs).toBe(300);
     expect(store.getState().savedDraft.icon).toBe('sofa');
     expect(isDirty(store.getState())).toBe(true);
+  });
+
+  it('puts what others saved under what is being written, value by value, and under Undo', () => {
+    const store = createAliasStore(base);
+    const { edit, undo, rebase } = store.getState();
+
+    edit((draft) => ({ ...draft, debounceMs: 500 }));
+    edit((draft) => withPart(draft, 'brightness', (config) => ({ ...config, min: 5 })));
+    rebase(
+      structuredClone({
+        ...withActions(base, 'on', () => []),
+        name: 'Renamed elsewhere',
+      }),
+    );
+
+    // Only what was touched here is a change, so only that is sent.
+    expect(store.getState().draft).toMatchObject({ name: 'Renamed elsewhere', debounceMs: 500 });
+    expect(Object.keys(updateFrom(store.getState().savedDraft, store.getState().draft))).toEqual([
+      'parts',
+      'debounceMs',
+    ]);
+    expect(store.getState().draft.parts['on']?.actions ?? []).toEqual([]);
+
+    undo();
+    undo();
+    expect(isDirty(store.getState())).toBe(false);
+    expect(store.getState().draft.name).toBe('Renamed elsewhere');
   });
 
   it('lets go of what is chosen when it is gone', () => {

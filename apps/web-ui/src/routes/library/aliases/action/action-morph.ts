@@ -6,7 +6,7 @@
  * left. Nothing moves with reduced motion, nor when there is no block to grow from: an address
  * opened, the browser's own Back.
  */
-import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 
 import { playMotion } from '@nebulahome/ui';
 
@@ -172,5 +172,5 @@ export function useActionMorph(
     from.current = tree.current?.querySelector(START)?.getBoundingClientRect() ?? null;
   }, [tree]);
 
-  return { leaveFlow, enterTree, leaveTree };
+  return useMemo(() => ({ leaveFlow, enterTree, leaveTree }), [leaveFlow, enterTree, leaveTree]);
 }

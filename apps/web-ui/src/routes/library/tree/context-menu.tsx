@@ -66,16 +66,26 @@ export function BlockContextMenu(props: BlockContextMenuProps) {
   const isTesting = run?.isRunning === true && run.id === id;
   const untestable = untestableOf(place, t);
   const isDisabled = isBlockDisabled(place.block);
-  const items: MenuItem[] = [
-    {
-      label: t('automationTree.menu.open', 'Open'),
-      icon: 'panel-right',
-      shortcut: '↵',
-      /** Selects it, which opens its panel. */
-      onSelect: () => {
-        store.getState().select(id);
-      },
+  const open: MenuItem = {
+    label: t('automationTree.menu.open', 'Open'),
+    icon: 'panel-right',
+    shortcut: '↵',
+    /** Selects it, which opens its panel. */
+    onSelect: () => {
+      store.getState().select(id);
     },
+  };
+  const copy: MenuItem = {
+    label: t('automationTree.panel.copy', 'Copy'),
+    icon: 'copy',
+    shortcut: 'Ctrl C',
+    /** Keeps it on the clipboard. */
+    onSelect: () => {
+      actions.copy(id);
+    },
+  };
+  const items: MenuItem[] = [
+    open,
     isTesting
       ? {
           label: t('automationTree.menu.stopTest', 'Stop test'),
@@ -107,15 +117,7 @@ export function BlockContextMenu(props: BlockContextMenuProps) {
             },
           },
         ]),
-    {
-      label: t('automationTree.panel.copy', 'Copy'),
-      icon: 'copy',
-      shortcut: 'Ctrl C',
-      /** Keeps it on the clipboard. */
-      onSelect: () => {
-        actions.copy(id);
-      },
-    },
+    copy,
     ...(place.slot !== null && actions.canPasteAfter(id)
       ? [
           {
@@ -159,7 +161,7 @@ export function BlockContextMenu(props: BlockContextMenuProps) {
     <ContextMenu
       label={t('automationTree.menu.label', 'Block actions')}
       heading={faceOf(place.block, place.family, house.names).summary}
-      items={items}
+      items={tree.kind.isReadOnly ? [open, copy] : items}
       at={target.at}
       onClose={onClose}
     />

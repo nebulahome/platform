@@ -44,7 +44,10 @@ function Address() {
  * @param cache - What it reads.
  * @param at - Where it opens.
  */
-function renderList(cache: QueryClient, at = '/aliases'): void {
+function renderList(
+  cache: QueryClient,
+  at: string | { readonly pathname: string; readonly state: unknown } = '/aliases',
+): void {
   render(
     <QueryClientProvider client={cache}>
       <MemoryRouter initialEntries={[at]}>
@@ -126,6 +129,22 @@ describe('the list of aliases', () => {
     fireEvent.click(screen.getByRole('button', { name: /next/iu }));
     expect(listed()[0]).toBe(`Sensor ${String(first)}`);
     expect(screen.getByText('60 · continued')).toBeTruthy();
+  });
+
+  it('goes back to the page an alias opened from it is on', async () => {
+    const cache = sampleAliasCache(false);
+    const sensors = Array.from({ length: 60 }, (unused, index) => ({
+      ...listItemOf(HOUSE_TEMPERATURE),
+      id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+      name: `Sensor ${String(index).padStart(2, '0')}`,
+    }));
+
+    cache.setQueryData(LIBRARY_QUERY_KEYS.aliases, sensors);
+    renderList(cache, { pathname: '/aliases', state: { returnedFrom: sensors[55]?.id } });
+
+    await waitFor(() => {
+      expect(listed()).toContain('Sensor 55');
+    });
   });
 
   it('keeps only what is asked for, and goes back to all of it', () => {
@@ -215,6 +234,17 @@ describe('New alias', () => {
     await waitFor(() => {
       expect(screen.getByLabelText('Address').textContent).toBe(`/aliases/${HOUSE_TEMPERATURE.id}`);
     });
+  });
+
+  it('makes nothing out of devices that cannot be what is picked', () => {
+    renderList(sampleAliasCache(false), '/aliases/new');
+    fireEvent.click(dialog().getByRole('checkbox', { name: 'Kitchen temperature' }));
+    expect(dialog().getByText('Now it would be').textContent).toContain('22.1 °C');
+    fireEvent.click(dialog().getByRole('combobox', { name: /^Becomes/u }));
+    fireEvent.click(screen.getByRole('option', { name: 'Switch' }));
+
+    expect(dialog().getByText('These devices cannot be that: choose another')).toBeTruthy();
+    expect(dialog().getByRole('button', { name: 'Create' }).hasAttribute('disabled')).toBe(true);
   });
 
   it('works a formula out as it is written', async () => {

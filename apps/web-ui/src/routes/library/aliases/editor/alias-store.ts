@@ -8,6 +8,9 @@
 import { createContext, createElement, useContext, type ReactNode } from 'react';
 import { createStore, useStore, type StoreApi } from 'zustand';
 
+import type { AliasPartConfig } from '@nebulahome/contracts';
+
+import { stableJson } from '@/lib/stable-json';
 import { actionOf, treeOfAction, type AliasDraft } from '@/library/alias-draft';
 import {
   documentSlice,
@@ -98,6 +101,55 @@ export function carryAliasIds(previous: AliasDraft, next: AliasDraft): AliasDraf
 }
 
 /**
+ * A version being written, over a saved version that changed: each thing changed here stays, and
+ * the others - the details, and the values one by one - are as they were saved.
+ *
+ * @param before - The saved version it was made from.
+ * @param mine - The version.
+ * @param saved - The saved version now.
+ * @returns The version, over what is saved now.
+ */
+function mergeDraft(before: AliasDraft, mine: AliasDraft, saved: AliasDraft): AliasDraft {
+  /**
+   * One thing of both.
+   *
+   * @param was - As it was saved.
+   * @param written - As it is here.
+   * @param now - As it is saved now.
+   * @returns The one that stands.
+   */
+  const pick = <T>(was: T, written: T, now: T): T =>
+    stableJson(was ?? null) === stableJson(written ?? null) ? now : written;
+  const parts: Record<string, AliasPartConfig> = {};
+
+  // In the order they are here, the new ones last.
+  for (const key of new Set([...Object.keys(mine.parts), ...Object.keys(saved.parts)])) {
+    const config = pick<AliasPartConfig | undefined>(
+      before.parts[key],
+      mine.parts[key],
+      saved.parts[key],
+    );
+
+    if (config !== undefined) {
+      parts[key] = config;
+    }
+  }
+
+  return {
+    name: pick(before.name, mine.name, saved.name),
+    icon: pick(before.icon, mine.icon, saved.icon),
+    area: pick(before.area, mine.area, saved.area),
+    parts,
+    code: pick(before.code, mine.code, saved.code),
+    cases: pick(before.cases, mine.cases, saved.cases),
+    ifOneStops: pick(before.ifOneStops, mine.ifOneStops, saved.ifOneStops),
+    debounceMs: pick(before.debounceMs, mine.debounceMs, saved.debounceMs),
+    display: pick(before.display, mine.display, saved.display),
+    clearsMemory: pick(before.clearsMemory, mine.clearsMemory, saved.clearsMemory),
+  };
+}
+
+/**
  * Whether something chosen is still in the alias.
  *
  * @param draft - The alias.
@@ -129,22 +181,32 @@ export function createAliasStore(draft: AliasDraft): AliasStore {
     ),
 
     /**
-     * Takes what the server has now as the saved version.
+     * Takes what the server has now as the saved version, under what is being written: what was not
+     * touched here follows it, in every version Undo goes back to as well.
      *
      * @param saved - The alias as the server has it.
      */
     rebase: (saved) => {
-      const { draft: current, savedDraft } = get();
+      const { draft: current, savedDraft, past, future } = get();
 
       if (isSameDocument(saved, savedDraft)) {
         return;
       }
 
       const next = carryAliasIds(savedDraft, saved);
+      /**
+       * A version over what is saved now.
+       *
+       * @param version - The version.
+       * @returns It.
+       */
+      const onto = (version: AliasDraft): AliasDraft => mergeDraft(savedDraft, version, next);
 
       set({
         savedDraft: next,
-        ...(isSameDocument(current, savedDraft) ? { draft: next, past: [], future: [] } : {}),
+        draft: onto(current),
+        past: past.map(onto),
+        future: future.map(onto),
       });
     },
   }));
