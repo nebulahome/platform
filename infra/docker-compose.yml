@@ -37,6 +37,12 @@ services:
       # The house's MQTT broker, for the devices on the network.
       - '${NEBULA_MQTT_PORT:-1883}:1883'
     restart: unless-stopped
+    # Docker keeps a container's output in one file that grows without end unless told otherwise.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
     # Longer than the services' own 10 s shutdown timeout, and PostgreSQL's after them.
     stop_grace_period: 45s
     env_file:

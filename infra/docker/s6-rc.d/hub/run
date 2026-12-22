@@ -1,4 +1,7 @@
 #!/command/with-contenv sh
+
+# Both outputs go to the service's own files, which `logger` reads (s6-rc.d/logger).
+exec 2>&1
 . /etc/s6-overlay/scripts/nebula-env
 nebula_ready_file hub
 

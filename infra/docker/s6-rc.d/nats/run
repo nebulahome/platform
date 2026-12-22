@@ -3,6 +3,9 @@
 # password, since on the host network loopback is the host's too. The configuration is written
 # here, readable by the bus alone: the password quoted, as a value that starts with a digit
 # would otherwise be read as a number.
+
+# Both outputs go to the service's own files, which `logger` reads (s6-rc.d/logger).
+exec 2>&1
 . /etc/s6-overlay/scripts/nebula-env
 
 # The folder stays root's and the file is written fresh each start, then handed to the bus: without

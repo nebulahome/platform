@@ -1,0 +1,4 @@
+#!/command/with-contenv sh
+# What otbr writes, in files that rotate: at most 4 MB, each line with the time it came.
+# See s6-rc.d/logger for why the files are there and why `s6-log` has no `-b`.
+exec s6-setuidgid nebula-logger s6-log -d3 -l 65536 -- n3 s1000000 T "${NEBULA_DATA_DIR:-/data}/logs/otbr"

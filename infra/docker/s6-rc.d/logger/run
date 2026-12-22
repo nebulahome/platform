@@ -1,0 +1,20 @@
+#!/command/with-contenv sh
+# Every line of every service goes through here: a service writes to its `s6-log`, which keeps
+# rotated files in the data directory, and `logger` reads the files, takes the secrets out, and
+# hands the lines to the database and to the container's output.
+#
+# The files are what makes it safe. On a pipe straight into `logger`, a `logger` that hangs would
+# stop NATS and Postgres, which wait for room to write their lines, and the house with them. With
+# the files nobody waits: `logger` goes on from where it was, as far back as the files reach.
+# `s6-log` runs without `-b` for the same reason: with it, a full disk stops its service.
+#
+# It starts before the services and stops after them, so their first and last lines pass too. The
+# database is not there yet then: it counts as away until it answers, and so does the role's
+# password until `init-db` has set it. An account of its own, since integrations and packages run
+# as `nebula` and would read the lines before the secrets are taken out.
+. /etc/s6-overlay/scripts/nebula-env
+
+DATABASE_URL="$(nebula_database_url nebula_logger)"
+export DATABASE_URL NODE_COMPILE_CACHE=/var/cache/nebula-node/logger
+cd /app/apps/logger
+exec s6-setuidgid nebula-logger node dist/main.js

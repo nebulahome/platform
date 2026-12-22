@@ -4,6 +4,9 @@
 # firewall page shows how to add it. It is left out of the health check: when it stops, Nebula works
 # on. No secret of the others: the bus, and the database as `nebula_netwatch`, which can only read
 # the rules and the firewall's settings.
+
+# Both outputs go to the service's own files, which `logger` reads (s6-rc.d/logger).
+exec 2>&1
 . /etc/s6-overlay/scripts/nebula-env
 
 DATABASE_URL="$(nebula_database_url nebula_netwatch)"
