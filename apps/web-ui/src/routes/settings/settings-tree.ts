@@ -128,6 +128,13 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
         permission: null,
         ownerOnly: true,
       },
+      {
+        path: '/settings/people/audit',
+        label: defineMessage('audit.title', 'Audit trail'),
+        description: defineMessage('audit.pageLine', 'Who did what in this house, and when.'),
+        icon: 'list-checks',
+        permission: 'audit:read',
+      },
     ],
   },
   {

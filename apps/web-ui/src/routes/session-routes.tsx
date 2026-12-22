@@ -243,6 +243,9 @@ const SsoAccessPage = lazy(async () =>
     default: module.SsoAccessPage,
   })),
 );
+const AuditPage = lazy(async () =>
+  import('@/routes/settings/audit/audit-page').then((module) => ({ default: module.AuditPage })),
+);
 const SsoActivityPage = lazy(async () =>
   import('@/routes/settings/sso/sso-activity-page').then((module) => ({
     default: module.SsoActivityPage,
@@ -859,6 +862,14 @@ export function SessionRoutes() {
                 section={t('settings.sections.roles', 'Roles')}
               >
                 <RolesPanel />
+              </RequiresPermission>
+            }
+          />
+          <Route
+            path="people/audit"
+            element={
+              <RequiresPermission permission="audit:read" section={t('audit.title', 'Audit trail')}>
+                <AuditPage />
               </RequiresPermission>
             }
           />

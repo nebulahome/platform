@@ -29,6 +29,7 @@ import {
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
+import { Fact } from '@/components/fact';
 import {
   CONTAINER_QUERY_KEYS,
   controlCompose,
@@ -48,7 +49,6 @@ import {
   ContainerTile,
   dotOf,
 } from '@/routes/containers/container-parts';
-import { Fact } from '@/routes/library/entity/fact';
 import { LibraryPage } from '@/routes/library/library-page';
 import { MetaLine, Stat } from '@/routes/library/meta-line';
 

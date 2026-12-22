@@ -8,13 +8,17 @@
  *
  * A row that opens a page is the router's link, so the caller renders it: {@link ListRow} takes
  * `wrap` and hands it the classes and the parts, the way a tile is put inside its link.
+ *
+ * A row that opens in place (`onToggle`) is a button whose chevron turns, with its detail sliding
+ * open under it. Its title is not cut: there is no page to read the rest of it on.
  */
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 
 import { cn } from '../lib/cn.js';
 
 import { AppIcon } from './app-icon.js';
 import { Card } from './card.js';
+import { Collapse } from './collapse.js';
 import { IconWell } from './icon-well.js';
 
 /** The classes of the line at the foot of a list that opens all of it: "All devices ›". */
@@ -75,6 +79,15 @@ export type ListRowProps = {
    */
   readonly wrap?: (className: string, parts: ReactNode) => ReactNode;
 
+  /** Opens or closes the row in place; `children` is what it shows. */
+  readonly onToggle?: () => void;
+
+  /** With `onToggle`: whether it is open. */
+  readonly isOpen?: boolean;
+
+  /** With `onToggle`: what it opens into. */
+  readonly children?: ReactNode;
+
   /**
    * `divided`, the default: a line above each row but the first, as in a panel. `lit`: no lines,
    * a compact row that lights under the pointer (`.row-lit`), in a dialog's list; its trailing
@@ -105,8 +118,13 @@ export function ListRow(props: ListRowProps) {
     trailing,
     hasChevron = false,
     wrap,
+    onToggle,
+    isOpen = false,
+    children,
     look = 'divided',
   } = props;
+  const detailId = useId();
+  const opensInPlace = onToggle !== undefined;
 
   const parts = (
     <>
@@ -114,7 +132,14 @@ export function ListRow(props: ListRowProps) {
         {lead}
         {icon === undefined ? null : <IconWell>{icon}</IconWell>}
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-ui font-medium text-foreground">{title}</span>
+          <span
+            className={cn(
+              'text-ui font-medium text-foreground',
+              opensInPlace ? 'break-words' : 'truncate',
+            )}
+          >
+            {title}
+          </span>
           {subtitle === undefined ? null : (
             <span className="truncate text-ui-sm text-foreground-subtle">{subtitle}</span>
           )}
@@ -125,16 +150,46 @@ export function ListRow(props: ListRowProps) {
           {meta}
         </span>
       )}
-      {trailing === undefined && !hasChevron ? null : (
+      {trailing === undefined && !hasChevron && !opensInPlace ? null : (
         <span className="flex shrink-0 items-center gap-2.5">
           {trailing}
-          {hasChevron ? (
-            <AppIcon id="chevron-right" size={16} className="text-foreground-subtle" />
+          {hasChevron || opensInPlace ? (
+            <AppIcon
+              id="chevron-right"
+              size={16}
+              className={cn(
+                'text-foreground-subtle transition-transform duration-200 motion-reduce:transition-none',
+                isOpen && 'rotate-90',
+              )}
+            />
           ) : null}
         </span>
       )}
     </>
   );
+
+  if (opensInPlace) {
+    return (
+      <div className={look === 'divided' ? 'border-t border-border first:border-t-0' : undefined}>
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls={detailId}
+          onClick={onToggle}
+          className={cn(
+            ROW[look],
+            'w-full cursor-pointer text-left transition-colors hover:text-foreground',
+            look === 'divided' && 'border-t-0',
+          )}
+        >
+          {parts}
+        </button>
+        <Collapse isOpen={isOpen} id={detailId}>
+          {children}
+        </Collapse>
+      </div>
+    );
+  }
 
   if (wrap !== undefined) {
     return wrap(cn(ROW[look], 'transition-colors hover:text-foreground'), parts);
