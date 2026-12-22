@@ -8,11 +8,14 @@
  *
  * `strip` is one line; `zone` is the big centred box a dialog opens on while nothing is chosen
  * yet (a backup to upload): an upload well, the hint as its title, a note under it. Once a file
- * is chosen both show the same strip.
+ * is chosen both show the same strip. `tile` is a file's own place among others (a backup and its
+ * key): one large button that says which file goes there, then what was found in it, or what is
+ * wrong with it - always the same height, so nothing beside it moves.
  */
 import { useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import type { UiIconId } from '../icons/ui-set.js';
 import { cn } from '../lib/cn.js';
 
 import { AppIcon } from './app-icon.js';
@@ -33,8 +36,21 @@ export type FileDropProps = {
   /** The line while a file is dragged over it; the hint when absent. */
   readonly overHint?: string;
 
-  /** A strip of one line, or a big centred zone while nothing is chosen; a strip when absent. */
-  readonly size?: 'strip' | 'zone';
+  /**
+   * A strip of one line, a big centred zone while nothing is chosen, or a tile of its own; a strip
+   * when absent.
+   */
+  readonly size?: 'strip' | 'zone' | 'tile';
+
+  /** The `tile`'s: the glyph and the name of the file that goes there. */
+  readonly icon?: UiIconId;
+  readonly title?: string;
+
+  /** The `tile`'s: what was found in the file, a line each; the hint while there is none. */
+  readonly found?: readonly string[] | null;
+
+  /** The `tile`'s: what is wrong with the file, in place of what was found. */
+  readonly problem?: string | null;
 
   /** The `zone`'s line under its title: what happens to the file. */
   readonly note?: string;
@@ -65,6 +81,10 @@ export function FileDrop(props: FileDropProps) {
     hint,
     overHint,
     size = 'strip',
+    icon = 'file',
+    title,
+    found = null,
+    problem = null,
     note,
     chosen,
     isBusy = false,
@@ -123,7 +143,49 @@ export function FileDrop(props: FileDropProps) {
           event.target.value = '';
         }}
       />
-      {size === 'zone' && (chosen === undefined || chosen === null) ? (
+      {size === 'tile' ? (
+        <button
+          type="button"
+          aria-busy={isBusy || undefined}
+          className={cn(
+            'press flex min-h-52 w-full flex-col items-center justify-center gap-3.5 rounded-inner border px-4 py-6 text-center',
+            isOver
+              ? 'border-primary bg-primary-soft'
+              : problem !== null
+                ? 'border-danger-line bg-danger-soft'
+                : found === null
+                  ? 'border-dashed border-border-strong hover:border-primary/60'
+                  : 'border-primary/50 bg-primary/8',
+          )}
+          onClick={() => {
+            input.current?.click();
+          }}
+        >
+          <IconWell
+            size={48}
+            tone={problem !== null ? 'danger' : found === null ? 'neutral' : 'primary'}
+          >
+            <AppIcon id={problem !== null ? 'x' : found === null ? icon : 'check'} size={22} />
+          </IconWell>
+          {/* Room for the three lines a problem takes, whatever is said. */}
+          <span className="flex min-h-15 w-full min-w-0 flex-col gap-1">
+            <span className="text-title font-medium text-foreground">{title}</span>
+            <span aria-live="polite" className="flex flex-col gap-1">
+              {(problem === null ? (found ?? [hint]) : [problem]).map((line) => (
+                <span
+                  key={line}
+                  className={cn(
+                    'text-ui-sm break-words',
+                    problem === null ? 'text-foreground-muted' : 'text-danger',
+                  )}
+                >
+                  {line}
+                </span>
+              ))}
+            </span>
+          </span>
+        </button>
+      ) : size === 'zone' && (chosen === undefined || chosen === null) ? (
         <div
           className={cn(
             'flex flex-col items-center gap-3 rounded-inner border border-dashed px-5 py-8 text-center',

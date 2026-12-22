@@ -5,7 +5,7 @@
  * once the first is done. Done is a filled star with a check; the current one a white core in a
  * `primary` ring with a soft halo; one skipped a hollow star with a dash; one still to do a hollow
  * star, joined to the next by a dotted line. Names sit under the stars, an optional step saying
- * so beneath its name.
+ * so beneath its name. One that cannot be reached yet is there, dimmed, and not counted.
  *
  * Wide, the steps spread across the top of the card with their names; in a narrow window they
  * close up into a row of stars beside one mono line, `STEP 2 OF 7 · HOME`. Progress is never told
@@ -24,6 +24,12 @@ export type SetupStep = {
 
   /** Whether it may be skipped, which it says under its name. */
   readonly isOptional?: boolean;
+
+  /**
+   * Whether it does not exist yet: dimmed where the steps are spread, left out where they close
+   * up, and never counted. Its place is after the others.
+   */
+  readonly isDisabled?: boolean;
 };
 
 /** What the steps need. */
@@ -69,6 +75,9 @@ type StarProps = {
 
   /** Smaller, for the compact row. */
   readonly isSmall?: boolean;
+
+  /** Fainter, for a step that cannot be reached yet. */
+  readonly isDimmed?: boolean;
 };
 
 /**
@@ -78,7 +87,7 @@ type StarProps = {
  * @returns The star.
  */
 function Star(props: StarProps) {
-  const { state, isSmall = false } = props;
+  const { state, isSmall = false, isDimmed = false } = props;
 
   return (
     <span
@@ -91,6 +100,7 @@ function Star(props: StarProps) {
           'bg-canvas shadow-[0_0_0_2px_var(--color-primary),0_0_0_7px_color-mix(in_srgb,var(--color-primary)_22%,transparent)]',
         state === 'skipped' && 'border-[1.5px] border-foreground-muted bg-canvas',
         state === 'todo' && 'border-[1.5px] border-foreground-subtle bg-canvas',
+        isDimmed && 'opacity-45',
       )}
     >
       {state === 'done' ? <AppIcon id="check" size={isSmall ? 10 : 11} /> : null}
@@ -134,10 +144,11 @@ function Link(props: { readonly isPassed: boolean }) {
 export function SetupSteps(props: SetupStepsProps) {
   const { t } = useTranslation();
   const { steps, current, skipped = [], className } = props;
+  const reachable = steps.filter((step) => step.isDisabled !== true);
   const now = steps[current];
   const position = t('ui.setupSteps.position', 'Step {{step}} of {{count}}', {
     step: current + 1,
-    count: steps.length,
+    count: reachable.length,
   });
   const label = now === undefined ? position : `${position}: ${now.name}`;
 
@@ -156,7 +167,7 @@ export function SetupSteps(props: SetupStepsProps) {
             >
               <span className="flex w-full items-center">
                 {index === 0 ? <span className="grow" /> : <Link isPassed={index <= current} />}
-                <Star state={state} />
+                <Star state={state} isDimmed={step.isDisabled === true} />
                 {index === steps.length - 1 ? (
                   <span className="grow" />
                 ) : (
@@ -169,10 +180,18 @@ export function SetupSteps(props: SetupStepsProps) {
                     'text-ui-sm',
                     state === 'current' && 'font-medium text-foreground',
                     (state === 'done' || state === 'skipped') && 'text-foreground-muted',
-                    state === 'todo' && 'text-foreground-subtle',
+                    state === 'todo' &&
+                      (step.isDisabled === true
+                        ? 'text-foreground-disabled'
+                        : 'text-foreground-subtle'),
                   )}
                 >
                   {step.name}
+                  {step.isDisabled === true ? (
+                    <span className="sr-only">
+                      {`, ${t('ui.setupSteps.unavailable', 'not available yet')}`}
+                    </span>
+                  ) : null}
                 </span>
                 {step.isOptional === true ? (
                   <span className="text-label text-foreground-subtle">
@@ -188,7 +207,7 @@ export function SetupSteps(props: SetupStepsProps) {
       {/* Narrow: the stars close up, and one line says where. */}
       <div className="flex items-center gap-4 sm:hidden">
         <ol className="flex items-center">
-          {steps.map((step, index) => (
+          {reachable.map((step, index) => (
             <li key={step.name} className="flex items-center">
               {index === 0 ? null : (
                 <span className="flex w-4">

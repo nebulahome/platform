@@ -45,4 +45,47 @@ describe('FileDrop', () => {
 
     expect(onFile).toHaveBeenCalledWith(file);
   });
+
+  it('as a tile is one button: what goes there, what was found, or what is wrong', () => {
+    const tile = (
+      <FileDrop
+        size="tile"
+        icon="key-round"
+        title="Key"
+        accept=".json"
+        hint="The .json file"
+        onFile={vi.fn()}
+      />
+    );
+    const { rerender } = render(tile);
+
+    expect(screen.getByRole('button', { name: /Key.*The \.json file/u })).toBeTruthy();
+
+    rerender(
+      <FileDrop
+        size="tile"
+        title="Key"
+        accept=".json"
+        hint="The .json file"
+        found={['Opens this backup']}
+        onFile={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('The .json file')).toBeNull();
+    expect(screen.getByText('Opens this backup')).toBeTruthy();
+
+    rerender(
+      <FileDrop
+        size="tile"
+        title="Key"
+        accept=".json"
+        hint="The .json file"
+        found={['Opens this backup']}
+        problem="It belongs to other backups"
+        onFile={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('Opens this backup')).toBeNull();
+    expect(screen.getByText('It belongs to other backups').className).toContain('text-danger');
+  });
 });
