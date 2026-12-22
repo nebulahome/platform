@@ -150,6 +150,10 @@ async function answer(method: string, path: string, body: unknown): Promise<unkn
     return { items: runs.get(id) ?? [] };
   }
 
+  if (part === 'users') {
+    return { automations: ['TV turns on after sunset'], aliases: [] };
+  }
+
   if (part === 'apply') {
     await answered();
 

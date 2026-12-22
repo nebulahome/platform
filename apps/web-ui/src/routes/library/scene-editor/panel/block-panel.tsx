@@ -6,12 +6,14 @@
  * that one thing on all, and nothing else of theirs. While a block will be off it shows only that:
  * what else it had is kept, and comes back when it is on.
  */
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
   isAlreadySo,
   isOffStep,
   SCENE_SETTINGS,
+  sceneMemberKey,
   sceneSettingOf,
   type CapabilityState,
   type CommandStep,
@@ -33,6 +35,7 @@ import {
 } from '@nebulahome/ui';
 
 import { runDayTime } from '@/lib/format-time';
+import { keepFocus } from '@/lib/keep-focus';
 import { namesText } from '@/library/scene-apply-toast';
 import { captureOf, limitsOf } from '@/library/scene-draft';
 import { useRunTrace } from '@/routes/library/editor/history/run-trace';
@@ -48,7 +51,7 @@ import {
   type SceneHouse,
 } from '@/routes/library/scene-editor/scene-house';
 import { dropStep, memberById } from '@/routes/library/scene-editor/scene-ops';
-import { ownedBy } from '@/routes/library/scene-editor/scene-rows';
+import { onOffWords, ownedBy } from '@/routes/library/scene-editor/scene-rows';
 import { useScene, useSceneStore } from '@/routes/library/scene-editor/scene-store';
 import { SceneTile } from '@/routes/library/scene-editor/scene-tile';
 import { cardDef } from '@/routes/library/set-entity/cards';
@@ -151,14 +154,7 @@ function NowLine(props: {
   }
 
   const now = nowOf(entities, states, {
-    /**
-     * Says how many are on.
-     *
-     * @param on - How many are.
-     * @param off - How many are not.
-     * @returns "2 on, 1 off".
-     */
-    onOff: (on, off) => t('sceneEditor.row.onOff', '{{on}} on, {{off}} off', { on, off }),
+    onOff: onOffWords,
     differ: t('sceneEditor.now.differ', 'Not all the same'),
     nothing: t('sceneEditor.now.nothing', 'Unknown'),
   });
@@ -318,6 +314,7 @@ function Settings(props: SettingsProps) {
   const { t } = useTranslation();
   const store = useSceneStore();
   const kept = useScene((state) => state.kept);
+  const adder = useRef<HTMLButtonElement>(null);
   const entities = members.flatMap((member) => house.entitiesOf(member.target));
   const common = commonEntityOf(members, house);
   const isSeveral = members.length > 1;
@@ -331,7 +328,8 @@ function Settings(props: SettingsProps) {
   const shown = isSeveral ? set.filter((key) => taken.includes(key)) : set;
   const [only] = entities;
   const isGroup = isSeveral || members[0]?.target.kind !== 'entity';
-  const hasKept = isOff && [...ids].some((id) => (kept.get(id)?.length ?? 0) > 1);
+  const hasKept =
+    isOff && members.some(({ target }) => (kept.get(sceneMemberKey(target))?.length ?? 0) > 1);
   const subject = common ?? only;
 
   if (subject === undefined) {
@@ -420,6 +418,7 @@ function Settings(props: SettingsProps) {
                 canRemove
                   ? () => {
                       store.getState().edit((draft) => dropStep(draft, ids, key));
+                      keepFocus(() => adder.current);
                     }
                   : undefined
               }
@@ -433,7 +432,10 @@ function Settings(props: SettingsProps) {
             className="border-t border-border first:border-t-0"
             trigger={({ isOpen, toggle, buttonRef }) => (
               <button
-                ref={buttonRef}
+                ref={(button) => {
+                  buttonRef.current = button;
+                  adder.current = button;
+                }}
                 type="button"
                 aria-haspopup="menu"
                 aria-expanded={isOpen}
@@ -470,13 +472,13 @@ function TraceNote(props: { readonly id: string }) {
   const when = runDayTime(trace.time);
 
   return (
-    <div className="px-3.5 pb-4.5">
+    <CanvasPanelSection look="plain">
       <Note tone={tag === undefined || tag.tone === 'running' ? 'neutral' : tag.tone}>
         {tag === undefined
           ? t('sceneEditor.history.notYet', 'Not in the scene yet, {{when}}.', { when })
           : `${tag.label} · ${when}`}
       </Note>
-    </div>
+    </CanvasPanelSection>
   );
 }
 
@@ -530,7 +532,10 @@ export function BlockFoot(props: BlocksProps) {
       state.sending === 'try' &&
       [...ids].some((id) => state.marks?.byId.get(id)?.tone === 'running'),
   );
+  const all = useScene((state) => state.draft.members);
   const isMissing = members.some((member) => !house.has(member.target));
+  const owned = ownedBy(all, house.house);
+  const isNothing = [...ids].every((id) => (owned.get(id)?.length ?? 0) === 0);
 
   // A room is many things: what they are "now" is not one thing to take.
   const canCapture = members.every((member) => member.target.kind === 'entity');
@@ -542,8 +547,12 @@ export function BlockFoot(props: BlocksProps) {
         label={
           isTrying ? t('sceneEditor.foot.trying', 'Trying…') : t('sceneEditor.foot.try', 'Try')
         }
-        title={t('sceneEditor.foot.tryTitle', 'Send only this to the house, now')}
-        disabled={isMissing || sending !== null}
+        title={
+          actions.canTry
+            ? t('sceneEditor.foot.tryTitle', 'Send only this to the house, now')
+            : t('sceneEditor.apply.denied', 'You may not apply scenes')
+        }
+        disabled={isMissing || isNothing || sending !== null || !actions.canTry}
         isBusy={isTrying}
         onPress={() => {
           actions.tryBlocks(ids);

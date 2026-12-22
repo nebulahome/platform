@@ -2,8 +2,8 @@
  * Leaving with changes not saved: a page's own moves, and any link of the app pressed elsewhere -
  * the rail's included - are held while the page has changes, and a dialog asks: Keep editing,
  * Discard changes, or (when the page can save from there) Save and leave. Closing or reloading the
- * tab gets the browser's own question. The automation editor (AT17, §E15.1) and the settings pages
- * with a save bar use it.
+ * tab gets the browser's own question. The editors of automations (AT17, §E15.1) and of scenes and
+ * the settings pages with a save bar use it.
  *
  * The app runs on `<BrowserRouter>`, where React Router's blocker is not there: the browser's Back
  * and the command palette's moves are not held (owner, D15).
@@ -212,9 +212,10 @@ export function useUnsavedGuard(options: UnsavedGuardOptions): LeaveGuard {
                   setSaving(true);
                   void (latest.current.onSave?.() ?? Promise.resolve(false)).then((isSaved) => {
                     setSaving(false);
+                    // Refused, it goes too: why is said on the page, which it would stand over.
+                    setPending(null);
 
                     if (isSaved && target !== null) {
-                      setPending(null);
                       go(target.to, target.state);
                     }
                   });

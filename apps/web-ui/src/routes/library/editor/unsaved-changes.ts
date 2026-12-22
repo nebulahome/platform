@@ -7,10 +7,12 @@
  * blocks it held); the document's own fields count one change each. How a document falls into
  * blocks and fields is its editor's to say ({@link DocumentShape}).
  */
+import { stableJson } from '@/lib/stable-json';
+import { isSameDocument } from '@/routes/library/editor/document-store';
 
 /** One block as compared. */
 export type ComparedBlock<TBlock extends object> = {
-  /** Its own content, as JSON. */
+  /** Its own content, as {@link stableJson}. */
   readonly json: string;
 
   /** Where it stands: a block inside it starts with the same path and a dot. */
@@ -88,12 +90,12 @@ export function changesBetween<TDraft, TBlock extends object, TField extends key
   }
 
   for (const field of shape.fields) {
-    if (JSON.stringify(draft[field]) !== JSON.stringify(saved[field])) {
+    if (stableJson(draft[field]) !== stableJson(saved[field])) {
       items.push({ kind: 'details', field });
     }
   }
 
-  const isReordered = items.length === 0 && JSON.stringify(draft) !== JSON.stringify(saved);
+  const isReordered = items.length === 0 && !isSameDocument(draft, saved);
 
   return { count: isReordered ? 1 : items.length, changedIds, items };
 }

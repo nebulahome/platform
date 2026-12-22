@@ -10,6 +10,7 @@ import {
   type TargetHouse,
 } from '@nebulahome/contracts';
 
+import { translate } from '@/i18n/messages';
 import { blockIdOf } from '@/lib/block-ids';
 import { DOMAIN_ORDER } from '@/routes/library/targets/target-words';
 
@@ -75,6 +76,28 @@ export function ownedBy(
   }
 
   return owned;
+}
+
+/**
+ * How many are on and how many off, in words.
+ *
+ * @param on - How many are on.
+ * @param off - How many are off.
+ * @returns "2 on, 1 off".
+ */
+export function onOffWords(on: number, off: number): string {
+  return [
+    translate('sceneEditor.row.on', {
+      count: on,
+      defaultValue_one: '{{count}} on',
+      defaultValue_other: '{{count}} on',
+    }),
+    translate('sceneEditor.row.off', {
+      count: off,
+      defaultValue_one: '{{count}} off',
+      defaultValue_other: '{{count}} off',
+    }),
+  ].join(', ');
 }
 
 /**

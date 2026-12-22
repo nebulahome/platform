@@ -11,7 +11,7 @@ import { AppIcon, Button, cn, Collapse, IconButton, useIsPhone } from '@nebulaho
 import { useSceneActions } from '@/routes/library/scene-editor/scene-actions';
 import { SceneCell, type SceneCellProps } from '@/routes/library/scene-editor/scene-cell';
 import { isChanged } from '@/routes/library/scene-editor/scene-changes';
-import { onAndOff, type SceneRowData } from '@/routes/library/scene-editor/scene-rows';
+import { onAndOff, onOffWords, type SceneRowData } from '@/routes/library/scene-editor/scene-rows';
 import { useScene, useSceneStore } from '@/routes/library/scene-editor/scene-store';
 import { domainIcon, domainLabel } from '@/routes/library/targets/target-words';
 
@@ -33,7 +33,7 @@ export const SceneRow = memo(function SceneRow(props: SceneRowProps) {
   const { row, owned, onOpen, onToggle, onMenu } = props;
   const { t } = useTranslation();
   const store = useSceneStore();
-  const { add } = useSceneActions();
+  const { add, canWrite } = useSceneActions();
   const ids = row.blocks.map((block) => block.id);
   const isFolded = useScene((state) => state.folded.has(row.domain));
   const chosen = useScene((state) => ids.filter((id) => state.picked.has(id)).length);
@@ -49,12 +49,14 @@ export const SceneRow = memo(function SceneRow(props: SceneRowProps) {
   const count = String(ids.length);
   const summary =
     chosen > 0
-      ? t('sceneEditor.row.chosen', '{{chosen}} of {{all}} selected', {
-          chosen,
-          all: ids.length,
-        })
+      ? isPhone
+        ? `${String(chosen)}/${count}`
+        : t('sceneEditor.row.chosen', '{{chosen}} of {{all}} selected', {
+            chosen,
+            all: ids.length,
+          })
       : isFolded && off > 0
-        ? `${count} · ${t('sceneEditor.row.onOff', '{{on}} on, {{off}} off', { on, off })}`
+        ? `${count} · ${onOffWords(on, off)}`
         : count;
 
   return (
@@ -70,7 +72,7 @@ export const SceneRow = memo(function SceneRow(props: SceneRowProps) {
           }}
         >
           <AppIcon id={domainIcon(row.domain)} size={15} />
-          <h2 className="truncate text-ui font-medium text-foreground">{name}</h2>
+          <h2 className="shrink-0 text-ui font-medium text-foreground">{name}</h2>
           <span className="truncate text-[12.5px] text-foreground-subtle tabular-nums">
             {summary}
           </span>
@@ -112,15 +114,17 @@ export const SceneRow = memo(function SceneRow(props: SceneRowProps) {
               : t('sceneEditor.row.selectAll', 'Select all')}
           </Button>
         ) : null}
-        <IconButton
-          className="max-sm:size-10"
-          label={t('sceneEditor.row.add', 'Add to {{kind}}', { kind: name })}
-          onClick={() => {
-            add(row.domain);
-          }}
-        >
-          <AppIcon id="plus" size={16} />
-        </IconButton>
+        {canWrite ? (
+          <IconButton
+            className="max-sm:size-10"
+            label={t('sceneEditor.row.add', 'Add to {{kind}}', { kind: name })}
+            onClick={() => {
+              add(row.domain);
+            }}
+          >
+            <AppIcon id="plus" size={16} />
+          </IconButton>
+        ) : null}
       </header>
       {/* Room inside for the rings, the corner marks and the second edge of a group. */}
       <div

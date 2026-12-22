@@ -126,8 +126,8 @@ describe('the editor store', () => {
     store.getState().select('block-1');
     store.getState().openOverlay('history');
     expect(store.getState().selectedId).toBeNull();
-    store.getState().showRun(3);
-    expect(store.getState().openRunIndex).toBe(3);
+    store.getState().showRun('run-3');
+    expect(store.getState().openRunId).toBe('run-3');
   });
 });
 

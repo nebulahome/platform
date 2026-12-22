@@ -6,7 +6,7 @@
  * kept and reported (`missing`), never dropped: until somebody says what it stands for, the scene
  * cannot be applied. Applying is `core`'s (`scene-apply.ts`), which also writes the runs read here.
  */
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 
 import {
   ConflictError,
@@ -26,6 +26,7 @@ import {
   type SceneMember,
   type SceneRun,
   type SceneUpdate,
+  type SceneUsers,
   type SceneView,
   type TargetHouse,
 } from '@nebulahome/contracts';
@@ -175,6 +176,54 @@ export async function readScene(db: Database, id: string): Promise<SceneView> {
   }
 
   return scene;
+}
+
+/**
+ * Finds what applies a scene: the automations and the aliases with a step that does, however deep.
+ *
+ * @param db - The database.
+ * @param id - The scene.
+ * @returns Their names, alphabetically.
+ * @throws {NotFoundError} When no scene has that id.
+ */
+export async function sceneUsersOf(db: Database, id: string): Promise<SceneUsers> {
+  const { aliases, automations, entities, scenes } = schema.registry;
+  const [scene] = await db
+    .select({ key: scenes.key })
+    .from(scenes)
+    .where(eq(scenes.id, id))
+    .limit(1);
+
+  if (scene === undefined) {
+    throw new NotFoundError('No scene has that id', { details: { id } });
+  }
+
+  /**
+   * Whether a document has a step that applies the scene.
+   *
+   * @param document - The column it is in.
+   * @returns The condition.
+   */
+  const applies = (document: AnyColumn): SQL =>
+    sql`jsonb_path_exists(${document}, '$.** ? (@.type == "scene" && @.sceneKey == $key)', ${JSON.stringify({ key: scene.key })}::jsonb)`;
+  const [byAutomations, byAliases] = await Promise.all([
+    db
+      .select({ name: automations.name })
+      .from(automations)
+      .where(applies(automations.definition))
+      .orderBy(asc(automations.name)),
+    db
+      .select({ name: entities.name })
+      .from(aliases)
+      .innerJoin(entities, eq(entities.id, aliases.entityId))
+      .where(applies(aliases.parts))
+      .orderBy(asc(entities.name)),
+  ]);
+
+  return {
+    automations: byAutomations.map((row) => row.name),
+    aliases: byAliases.map((row) => row.name),
+  };
 }
 
 /**
@@ -429,7 +478,15 @@ export async function listSceneRuns(
   sceneId: string,
   page: { limit: number; cursor?: string },
 ): Promise<PageResult<SceneRun>> {
-  await readScene(db, sceneId);
+  const [scene] = await db
+    .select({ id: schema.registry.scenes.id })
+    .from(schema.registry.scenes)
+    .where(eq(schema.registry.scenes.id, sceneId))
+    .limit(1);
+
+  if (scene === undefined) {
+    throw new NotFoundError('No scene has that id', { details: { id: sceneId } });
+  }
 
   const runs = schema.history.sceneRuns;
   const rows = await db

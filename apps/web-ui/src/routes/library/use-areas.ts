@@ -12,6 +12,9 @@ import { buildAreaTree, type HouseTree } from '@/lib/area-tree';
 import { signalled } from '@/lib/signalled';
 import { fetchAreas, LIBRARY_QUERY_KEYS } from '@/library/api';
 
+/** None read. */
+const NO_AREAS: readonly AreaView[] = [];
+
 /** What a consumer gets. */
 export type Areas = {
   /** Every area, flat, in the order the owner arranged; empty until read. */
@@ -40,7 +43,7 @@ export function useAreas(): Areas {
     queryKey: LIBRARY_QUERY_KEYS.areas,
     queryFn: signalled(fetchAreas),
   });
-  const areas = query.data ?? [];
+  const areas = query.data ?? NO_AREAS;
   const names = new Map(areas.map((area) => [area.id, area.name]));
 
   /**

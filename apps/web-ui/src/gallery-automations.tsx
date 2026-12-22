@@ -836,7 +836,7 @@ export function EveryBlockEditorSample() {
         at={`/automations/${EVERY_ID}`}
         cache={FULL_CACHE}
         nested={editor}
-        entry={{ showRun: 0 }}
+        entry={{ showRun: '00000000-0000-4000-8000-0000000000b1' }}
       >
         <AutomationsPage />
       </Frame>

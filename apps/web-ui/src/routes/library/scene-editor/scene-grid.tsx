@@ -53,6 +53,12 @@ const PANEL_GAP = 32;
 export type SceneGridHandle = {
   /** Brings a block into sight. */
   readonly reveal: (id: string, place: 'center' | 'nearest') => void;
+
+  /** The block after some of them, as they are drawn, or the one before; null when there is no other. */
+  readonly beside: (ids: ReadonlySet<string>) => string | null;
+
+  /** What a block is opened with; for none, the way to add one. */
+  readonly buttonOf: (id: string | null) => HTMLElement | null;
 };
 
 /**
@@ -113,7 +119,41 @@ export function SceneGrid(props: { readonly ref: Ref<SceneGridHandle> }) {
       ?.scrollIntoView({ block: place, behavior: isMotionReduced() ? 'auto' : 'smooth' });
   }, []);
 
-  useImperativeHandle(ref, () => ({ reveal }), [reveal]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      reveal,
+
+      /**
+       * Finds the block beside some of them.
+       *
+       * @param ids - Those.
+       * @returns The next one, or the last before them.
+       */
+      beside: (ids) => {
+        const drawn = [...(root.current?.querySelectorAll<HTMLElement>('[data-cell]') ?? [])].map(
+          (cell) => cell.dataset['cell'] ?? '',
+        );
+        const last = drawn.findLastIndex((id) => ids.has(id));
+
+        return (
+          drawn.slice(last + 1).at(0) ?? drawn.slice(0, last).findLast((id) => !ids.has(id)) ?? null
+        );
+      },
+
+      /**
+       * Finds what a block is opened with.
+       *
+       * @param id - The block; null for the way to add one.
+       * @returns The button.
+       */
+      buttonOf: (id) =>
+        root.current?.querySelector<HTMLElement>(
+          id === null ? 'button[data-add]' : `[data-cell="${CSS.escape(id)}"] button`,
+        ) ?? null,
+    }),
+    [reveal],
+  );
 
   // The blocks move over as the panel opens: the one opened may have gone out of sight.
   useEffect(() => {
@@ -161,7 +201,7 @@ export function SceneGrid(props: { readonly ref: Ref<SceneGridHandle> }) {
   }, []);
 
   useLongPress(root, (id) => {
-    if (isPhone && store.getState().traceIndex === null) {
+    if (isPhone && store.getState().traceId === null) {
       store.getState().hold(id);
     }
   });
@@ -195,16 +235,22 @@ export function SceneGrid(props: { readonly ref: Ref<SceneGridHandle> }) {
     const chosen = [...ids].flatMap((each) => memberById(state.draft, each) ?? []);
     const isMissing = chosen.some((member) => !house.has(member.target));
 
-    return [
-      {
-        label: t('common.open', 'Open'),
-        icon: 'panel-right',
+    const open: MenuItem = {
+      label: t('common.open', 'Open'),
+      icon: 'panel-right',
 
-        /** Opens the block. */
-        onSelect: () => {
-          state.select(id);
-        },
+      /** Opens the block. */
+      onSelect: () => {
+        state.select(id);
       },
+    };
+
+    if (!actions.canWrite) {
+      return [open];
+    }
+
+    return [
+      open,
       {
         label: state.picked.has(id)
           ? t('sceneEditor.menu.unpick', 'Deselect')
@@ -219,7 +265,7 @@ export function SceneGrid(props: { readonly ref: Ref<SceneGridHandle> }) {
       {
         label: t('sceneEditor.foot.try', 'Try'),
         icon: 'play',
-        disabled: isMissing,
+        disabled: isMissing || !actions.canTry || state.sending !== null,
 
         /** Sends them now, saving nothing. */
         onSelect: () => {
@@ -285,14 +331,17 @@ export function SceneGrid(props: { readonly ref: Ref<SceneGridHandle> }) {
                 'Add entities, a room or a tag. Entities come in as they are now.',
               )}
             </p>
-            <Button
-              onClick={() => {
-                actions.add(null);
-              }}
-            >
-              <AppIcon id="plus" size={16} />
-              {t('sceneEditor.add', 'Add to the scene')}
-            </Button>
+            {actions.canWrite ? (
+              <Button
+                data-add=""
+                onClick={() => {
+                  actions.add(null);
+                }}
+              >
+                <AppIcon id="plus" size={16} />
+                {t('sceneEditor.add', 'Add to the scene')}
+              </Button>
+            ) : null}
           </div>
         ) : (
           <>
@@ -306,17 +355,20 @@ export function SceneGrid(props: { readonly ref: Ref<SceneGridHandle> }) {
                 onMenu={onMenu}
               />
             ))}
-            <button
-              type="button"
-              data-flip="add"
-              className="flex h-11.5 shrink-0 items-center justify-center gap-2 rounded-inner border border-dashed border-border-strong text-ui text-foreground-muted transition-colors hover:border-foreground-subtle hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
-              onClick={() => {
-                actions.add(null);
-              }}
-            >
-              <AppIcon id="plus" size={15} className="text-primary" />
-              {t('sceneEditor.add', 'Add to the scene')}
-            </button>
+            {actions.canWrite ? (
+              <button
+                type="button"
+                data-flip="add"
+                data-add=""
+                className="flex h-11.5 shrink-0 items-center justify-center gap-2 rounded-inner border border-dashed border-border-strong text-ui text-foreground-muted transition-colors hover:border-foreground-subtle hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
+                onClick={() => {
+                  actions.add(null);
+                }}
+              >
+                <AppIcon id="plus" size={15} className="text-primary" />
+                {t('sceneEditor.add', 'Add to the scene')}
+              </button>
+            ) : null}
           </>
         )}
       </div>

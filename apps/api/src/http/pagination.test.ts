@@ -8,7 +8,13 @@ import { describe, expect, it } from 'vitest';
 
 import { ValidationError } from '@nebulahome/contracts';
 
-import { decodeCursor, decodeTimeCursor, encodeCursor, toPage } from './pagination.js';
+import {
+  decodeCursor,
+  decodeIsoCursor,
+  decodeTimeCursor,
+  encodeCursor,
+  toPage,
+} from './pagination.js';
 
 describe('cursors', () => {
   it('round-trips a key', () => {
@@ -58,6 +64,19 @@ describe('decodeTimeCursor', () => {
     { key: '2026-12-22 10:00:00+00' },
   ])('refuses what the database would: %j', (cursor) => {
     expect(() => decodeTimeCursor(encodeCursor(cursor))).toThrow(ValidationError);
+  });
+});
+
+describe('decodeIsoCursor', () => {
+  const key = '2026-12-22T10:00:00.000Z';
+  const id = '0f3c1a52-8f0e-4a53-9f5e-0c7b2f6d1a11';
+
+  it('reads a time as JavaScript writes it', () => {
+    expect(decodeIsoCursor(encodeCursor({ key, id }))).toEqual({ time: new Date(key), id });
+  });
+
+  it.each([{ key: 'x', id }, { key }, { key, id: 'x' }])('refuses %o', (cursor) => {
+    expect(() => decodeIsoCursor(encodeCursor(cursor))).toThrow(ValidationError);
   });
 });
 

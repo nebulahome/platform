@@ -2,12 +2,13 @@
  * The scene editor's panel (`DocumentPanel`): the open block's, that of several chosen together,
  * or else Details or History. It is in the colour the block will have.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { DocumentPanel, type DocumentPanelProps } from '@/routes/library/editor/document-panel';
 import { BlockBody, BlockFoot, BlockHead } from '@/routes/library/scene-editor/panel/block-panel';
 import { DetailsFields } from '@/routes/library/scene-editor/panel/details-fields';
+import { useSceneActions } from '@/routes/library/scene-editor/scene-actions';
 import { domainOf } from '@/routes/library/scene-editor/scene-face';
 import { useSceneHouse } from '@/routes/library/scene-editor/scene-house';
 import { memberById } from '@/routes/library/scene-editor/scene-ops';
@@ -31,6 +32,7 @@ export function ScenePanel(props: Pick<DocumentPanelProps, 'history'>) {
   const selectedId = useScene((state) => state.selectedId);
   const picked = useScene((state) => state.picked);
   const isHolding = useScene((state) => state.isHolding);
+  const { canWrite } = useSceneActions();
 
   // Several stay in the panel while it slides out, as one block does (adjusted in render,
   // RULES.md 15.2).
@@ -54,6 +56,20 @@ export function ScenePanel(props: Pick<DocumentPanelProps, 'history'>) {
       : selectedId !== null && memberById(draft, selectedId) !== undefined
         ? selectedId
         : null;
+  /**
+   * Fields, that can only be read when the scene is not this person's to change.
+   *
+   * @param fields - The fields.
+   * @returns The fields.
+   */
+  const guarded = (fields: ReactNode): ReactNode =>
+    canWrite ? (
+      fields
+    ) : (
+      <fieldset disabled className="contents">
+        {fields}
+      </fieldset>
+    );
   const shown = open === null || open === SEVERAL ? undefined : memberById(draft, open);
 
   return (
@@ -72,10 +88,10 @@ export function ScenePanel(props: Pick<DocumentPanelProps, 'history'>) {
       }
       block={(id) => ({
         head: <BlockHead ids={idsOf(id)} />,
-        body: <BlockBody ids={idsOf(id)} />,
-        foot: <BlockFoot ids={idsOf(id)} />,
+        body: guarded(<BlockBody ids={idsOf(id)} />),
+        ...(canWrite ? { foot: <BlockFoot ids={idsOf(id)} /> } : {}),
       })}
-      details={<DetailsFields />}
+      details={guarded(<DetailsFields />)}
       history={props.history}
     />
   );

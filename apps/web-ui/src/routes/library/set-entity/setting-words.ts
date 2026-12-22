@@ -203,6 +203,17 @@ const MODE_TINTS: Readonly<Record<string, string>> = {
 };
 
 /**
+ * A lamp's own colour as it can be read: words, icons and a ring are drawn in it, and on the light
+ * theme's white most lamps' colours would hardly show.
+ *
+ * @param colour - The colour.
+ * @returns It, darker in the light theme.
+ */
+function legible(colour: string): string {
+  return `light-dark(color-mix(in oklab, ${colour} 55%, black), ${colour})`;
+}
+
+/**
  * The colour an entity will have: a lamp's own light, a thermostat's mode, its kind's; grey for
  * what will be off.
  *
@@ -219,11 +230,11 @@ export function settingTint(steps: readonly CommandStep[], domain: string): stri
     const key = sceneSettingOf(step)?.key;
 
     if (key === 'color') {
-      return hsColor(numberIn(step, 'hue'), numberIn(step, 'saturation'));
+      return legible(hsColor(numberIn(step, 'hue'), numberIn(step, 'saturation')));
     }
 
     if (key === 'ct') {
-      return kelvinColor(miredsToKelvin(numberIn(step, 'mireds')));
+      return legible(kelvinColor(miredsToKelvin(numberIn(step, 'mireds'))));
     }
 
     if (key === 'hvac') {

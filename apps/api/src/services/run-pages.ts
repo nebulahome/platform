@@ -4,7 +4,7 @@
  */
 import { and, eq, lt, or, type AnyColumn, type SQL } from 'drizzle-orm';
 
-import { decodeCursor } from '../http/pagination.js';
+import { decodeIsoCursor } from '../http/pagination.js';
 
 /**
  * The runs after the page a cursor ended.
@@ -14,6 +14,7 @@ import { decodeCursor } from '../http/pagination.js';
  * @param runs.id - Its id.
  * @param cursor - Where the previous page ended; none for the first.
  * @returns The condition, or undefined for the first page.
+ * @throws {ValidationError} When the cursor is not one this API produced.
  */
 export function olderThan(
   runs: { readonly time: AnyColumn; readonly id: AnyColumn },
@@ -23,8 +24,7 @@ export function olderThan(
     return undefined;
   }
 
-  const { key, id } = decodeCursor(cursor);
-  const time = new Date(key);
+  const { time, id } = decodeIsoCursor(cursor);
 
-  return or(lt(runs.time, time), and(eq(runs.time, time), lt(runs.id, id ?? '')));
+  return or(lt(runs.time, time), and(eq(runs.time, time), lt(runs.id, id)));
 }

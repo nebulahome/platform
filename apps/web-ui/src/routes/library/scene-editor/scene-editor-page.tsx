@@ -17,10 +17,8 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
 
 import {
-  forEachBlock,
   MAX_SCENE_MEMBERS,
   sceneSettingOf,
-  type AutomationDefinition,
   type CommandStep,
   type EntityView,
 } from '@nebulahome/contracts';
@@ -36,14 +34,15 @@ import {
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
-import { blockIdOf, freshBlockId } from '@/lib/block-ids';
+import { translate } from '@/i18n/messages';
+import { blockIdOf } from '@/lib/block-ids';
 import { toMessage, whyFailed } from '@/lib/error-message';
-import { signalled } from '@/lib/signalled';
+import { keepFocus } from '@/lib/keep-focus';
 import {
   createScene,
   deleteScene,
-  fetchAutomations,
   fetchScene,
+  fetchSceneUsers,
   LIBRARY_QUERY_KEYS,
   updateScene,
 } from '@/library/api';
@@ -67,6 +66,9 @@ import { ImportDialog } from '@/routes/library/editor/import-dialog';
 import { ActionsIsland } from '@/routes/library/editor/islands/actions-island';
 import { useLeaveGuard } from '@/routes/library/editor/leave-guard';
 import { useEditorShortcuts } from '@/routes/library/editor/shortcuts';
+import { undoAction } from '@/routes/library/editor/undo-action';
+import { useEditorKey, type KeptEditor } from '@/routes/library/editor/use-editor-key';
+import { useOneAtATime } from '@/routes/library/editor/use-one-at-a-time';
 import { useSavedNote } from '@/routes/library/editor/use-saved-note';
 import { LibraryImportFlow } from '@/routes/library/library-import-flow';
 import { HoldBar } from '@/routes/library/scene-editor/islands/hold-bar';
@@ -110,11 +112,20 @@ import { domainLabel } from '@/routes/library/targets/target-words';
 /** How long after the grid starts moving a block shown from the list of changes glows. */
 const GLOW_DELAY_MS = 380;
 
+/** Says a scene takes no more blocks. */
+function sayFull(): void {
+  toast.warning({
+    title: translate('sceneEditor.full.title', 'The scene is full'),
+    message: translate('sceneEditor.full.note', 'It holds {{max}} blocks at most.', {
+      max: MAX_SCENE_MEMBERS,
+    }),
+  });
+}
+
 /** What the editor was opened with. */
 type EntryState = {
-  /** The scene a copy starts as, not saved yet, and what tells this copy from another. */
+  /** The scene a copy starts as, not saved yet. */
   readonly copy?: SceneDraft;
-  readonly copyId?: string;
 };
 
 /**
@@ -124,15 +135,11 @@ type EntryState = {
  */
 export function SceneEditorPage() {
   const { sceneId } = useParams();
-  const { copyId = '' } = (useLocation().state ?? {}) as EntryState;
-
-  // A new scene's first save gives it an address; the editor stays the same one through it.
-  const [created, setCreated] = useState<string | null>(null);
-  const key = sceneId === undefined || sceneId === created ? `new:${copyId}` : sceneId;
+  const key = useEditorKey(sceneId);
 
   return (
     <SceneHouseProvider>
-      <SceneLoader key={key} sceneId={sceneId} onCreated={setCreated} />
+      <SceneLoader key={key} editorKey={key} sceneId={sceneId} />
     </SceneHouseProvider>
   );
 }
@@ -140,16 +147,13 @@ export function SceneEditorPage() {
 /**
  * Reads the scene, then opens the editor on it.
  *
- * @param props - Which scene, and what to call once a new one is saved.
+ * @param props - Which scene.
  * @param props.sceneId - Its id; undefined for a new one.
- * @param props.onCreated - Called with a new scene's id once it is saved.
+ * @param props.editorKey - The editor's key, handed to the address a first save gives.
  * @returns The editor, or where it stands while it is read.
  */
-function SceneLoader(props: {
-  readonly sceneId: string | undefined;
-  readonly onCreated: (id: string) => void;
-}) {
-  const { sceneId, onCreated } = props;
+function SceneLoader(props: { readonly sceneId: string | undefined; readonly editorKey: string }) {
+  const { sceneId, editorKey } = props;
   const { t } = useTranslation();
   const { copy } = (useLocation().state ?? {}) as EntryState;
   const [store, setStore] = useState<SceneStore | null>(() => {
@@ -184,7 +188,7 @@ function SceneLoader(props: {
           </div>
         ) : (
           <SceneStoreProvider store={store}>
-            <Editor sceneId={sceneId} onCreated={onCreated} />
+            <Editor sceneId={sceneId} editorKey={editorKey} />
           </SceneStoreProvider>
         )}
       </div>
@@ -218,7 +222,9 @@ function useSceneQuery(sceneId: string | undefined) {
 /** What the editor needs. */
 type EditorProps = {
   readonly sceneId: string | undefined;
-  readonly onCreated: (id: string) => void;
+
+  /** The editor's key, handed to the address a first save gives. */
+  readonly editorKey: string;
 };
 
 /**
@@ -228,18 +234,17 @@ type EditorProps = {
  * @returns The grid, the islands and the panel.
  */
 function Editor(props: EditorProps) {
-  const { onCreated } = props;
+  const { editorKey } = props;
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const location = useLocation();
   const queryClient = useQueryClient();
   const store = useSceneStore();
   const house = useSceneHouse();
   const can = useSession((state) => state.can);
   const draft = useScene((state) => state.draft);
   const editorView = useScene((state) => state.view);
-  const isApplying = useScene((state) => state.sending === 'apply');
-  const traceIndex = useScene((state) => state.traceIndex);
+  const sending = useScene((state) => state.sending);
+  const traceId = useScene((state) => state.traceId);
   const [sceneId, setSceneId] = useState(props.sceneId);
   const saved = useSceneQuery(sceneId).data;
   const [adding, setAdding] = useState<{ readonly domain: string | null } | null>(null);
@@ -254,7 +259,7 @@ function Editor(props: EditorProps) {
   const { apply, tryBlocks } = useSceneSend();
   const { switchView, applyCode } = useSceneCode();
   const source = useSceneRunSource(sceneId);
-  const traced = traceIndex === null ? undefined : source.runs[traceIndex];
+  const traced = source.runs.find((run) => run.id === traceId);
   const trace = useMemo(
     () => (traced === undefined ? null : traceOfScene(traced, draft.members)),
     [traced, draft.members],
@@ -262,19 +267,44 @@ function Editor(props: EditorProps) {
   const isPhone = useIsPhone();
   const isHolding = useScene((state) => state.isHolding);
   const isNew = sceneId === undefined;
+  const canWrite = can('scene:write');
+  const canApply = can('scene:apply');
   const missing = draft.members.filter((member) => !house.has(member.target)).length;
   const toCode = useCallback(() => sceneToCode(draft), [draft]);
 
   // A run drawn over the grid has History open beside it, and nothing chosen; on a phone the sheet
   // would cover the grid, and closes.
   useEffect(() => {
-    if (traceIndex !== null) {
+    if (traceId !== null) {
       store.getState().openOverlay(isPhone ? null : 'history');
     }
-  }, [traceIndex, store, isPhone]);
+  }, [traceId, store, isPhone]);
+
+  // What went wrong in it is not left in a folded row, as after a send.
+  useEffect(() => {
+    const { draft: current, fold } = store.getState();
+
+    if (traced === undefined) {
+      return;
+    }
+
+    const { tags } = traceOfScene(traced, current.members);
+
+    for (const member of current.members) {
+      const tone = tags.get(blockIdOf(member))?.tone;
+
+      if (tone === 'danger' || tone === 'warning') {
+        fold(domainOf(member.target, house), false);
+      }
+    }
+    // Once for each run drawn: a row folded after it stays so.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [traced?.id]);
 
   const actions = useMemo(
     (): SceneActions => ({
+      canWrite,
+      canTry: canWrite && canApply,
       tryBlocks,
 
       /**
@@ -283,6 +313,10 @@ function Editor(props: EditorProps) {
        * @param ids - Which.
        */
       capture: (ids) => {
+        if (!applyCode()) {
+          return;
+        }
+
         const state = store.getState();
         const now = new Map<string, readonly CommandStep[]>();
         const names: string[] = [];
@@ -335,14 +369,17 @@ function Editor(props: EditorProps) {
        * @param ids - Which.
        */
       remove: (ids) => {
-        const state = store.getState();
-        const names = [...ids].flatMap((id) => {
-          const member = memberById(state.draft, id);
+        if (!canWrite || !applyCode()) {
+          return;
+        }
 
-          return member === undefined ? [] : [faceOf(member.target, house).name];
-        });
+        const state = store.getState();
+        const removed = state.draft.members.filter((member) => ids.has(blockIdOf(member)));
+        const names = removed.map((member) => faceOf(member.target, house).name);
+        const next = grid.current?.beside(ids) ?? null;
 
         state.edit((current) => removeMembers(current, ids), { select: null });
+        keepFocus(() => grid.current?.buttonOf(next));
         toast.info({
           title: t('sceneEditor.removed', {
             count: names.length,
@@ -350,14 +387,10 @@ function Editor(props: EditorProps) {
             defaultValue_one: '{{who}} removed',
             defaultValue_other: '{{who}} removed',
           }),
-          action: {
-            label: t('common.undo', 'Undo'),
-
-            /** Brings them back. */
-            onSelect: () => {
-              store.getState().undo();
-            },
-          },
+          // With newer changes they come back beside them.
+          action: undoAction(store, () => {
+            store.getState().edit((current) => addMembers(current, removed));
+          }),
         });
       },
 
@@ -367,7 +400,11 @@ function Editor(props: EditorProps) {
        * @param domain - The kind of thing to add; null for any.
        */
       add: (domain) => {
-        setAdding({ domain });
+        if (store.getState().draft.members.length >= MAX_SCENE_MEMBERS) {
+          sayFull();
+        } else {
+          setAdding({ domain });
+        }
       },
 
       /**
@@ -400,17 +437,17 @@ function Editor(props: EditorProps) {
         );
       },
     }),
-    [store, house, tryBlocks, switchView, t],
+    [store, house, canWrite, canApply, applyCode, tryBlocks, switchView, t],
   );
 
   /** Checks the scene and saves it: created the first time, changed after. */
-  const save = useCallback(async (): Promise<boolean> => {
+  const saveOnce = useCallback(async (): Promise<boolean> => {
     // What is saved is what is on the page, code just typed included.
     if (!applyCode()) {
       return false;
     }
 
-    const current = store.getState().draft;
+    const { draft: current, savedDraft } = store.getState();
     const name = current.name.trim();
 
     if (name === '') {
@@ -429,21 +466,20 @@ function Editor(props: EditorProps) {
       return false;
     }
 
-    const body = {
-      name,
-      icon: current.icon,
-      areaId: current.areaKey === null ? null : (house.areaOf(current.areaKey)?.id ?? null),
-      onFailure: current.onFailure,
-      members: [...current.members],
-    };
+    const { areaKey, icon, onFailure, members } = current;
+    const areaId = areaKey === null ? null : house.areaOf(areaKey)?.id;
+    const body = { name, icon, onFailure, members: [...members] };
+
+    // An area not changed is not sent, nor one that cannot be read: it would be taken away.
+    const area = areaKey === savedDraft.areaKey || areaId === undefined ? {} : { areaId };
 
     setSaving(true);
 
     try {
       const answer =
         sceneId === undefined
-          ? await withFreeKey({ ...body, key: toKey(name) }, createScene)
-          : await updateScene(sceneId, body);
+          ? await withFreeKey({ ...body, areaId: areaId ?? null, key: toKey(name) }, createScene)
+          : await updateScene(sceneId, { ...body, ...area });
       const synced: SceneDraft = {
         ...draftFromScene(answer),
         members: carryMemberIds(current.members, answer.members),
@@ -460,9 +496,13 @@ function Editor(props: EditorProps) {
       showSaved();
 
       if (sceneId === undefined) {
+        // The versions Undo goes back to were made before it had a key.
+        store.getState().revise((version) => ({ ...version, key: answer.key }));
         setSceneId(answer.id);
-        onCreated(answer.id);
-        void navigate(`/scenes/${answer.id}`, { replace: true, state: location.state as unknown });
+        void navigate(`/scenes/${answer.id}`, {
+          replace: true,
+          state: { editorKey } satisfies KeptEditor,
+        });
       }
 
       return true;
@@ -476,18 +516,8 @@ function Editor(props: EditorProps) {
     } finally {
       setSaving(false);
     }
-  }, [
-    applyCode,
-    house,
-    location.state,
-    navigate,
-    onCreated,
-    queryClient,
-    sceneId,
-    showSaved,
-    store,
-    t,
-  ]);
+  }, [applyCode, editorKey, house, navigate, queryClient, sceneId, showSaved, store, t]);
+  const save = useOneAtATime(saveOnce);
 
   /** Puts the saved version back, with Undo in the toast. */
   const discard = (): void => {
@@ -495,14 +525,7 @@ function Editor(props: EditorProps) {
     toast.info({
       title: t('automationTree.save.discarded', 'Discarded'),
       message: t('automationTree.save.discardedNote', 'Reverted to saved version.'),
-      action: {
-        label: t('common.undo', 'Undo'),
-
-        /** Brings the changes back. */
-        onSelect: () => {
-          store.getState().undo();
-        },
-      },
+      action: undoAction(store),
     });
   };
 
@@ -603,6 +626,22 @@ function Editor(props: EditorProps) {
     }
   };
 
+  const exporting: MenuItem = {
+    label: t('automationTree.menu.export', 'Export'),
+    description: t('automationTree.menu.exportNote', 'Download as .json'),
+    icon: 'download',
+
+    /** Saves the scene as it now is in a file. */
+    onSelect: () => {
+      const fileKey = draft.key === '' ? toKey(draft.name) : draft.key;
+
+      saveJsonFile(scenesFile([{ ...draft, key: fileKey }]), `${fileKey}.json`);
+      toast.success({
+        title: t('automationList.exported', 'Exported'),
+        message: `${fileKey}.json`,
+      });
+    },
+  };
   const menu: MenuItem[] = [
     {
       label: t('sceneEditor.menu.captureAll', 'Use current for all'),
@@ -625,7 +664,6 @@ function Editor(props: EditorProps) {
       onSelect: () => {
         const { savedDraft } = store.getState();
         const state: EntryState = {
-          copyId: freshBlockId(),
           copy: {
             ...savedDraft,
             key: '',
@@ -646,22 +684,7 @@ function Editor(props: EditorProps) {
         setImporting(true);
       },
     },
-    {
-      label: t('automationTree.menu.export', 'Export'),
-      description: t('automationTree.menu.exportNote', 'Download as .json'),
-      icon: 'download',
-
-      /** Saves the scene as it now is in a file. */
-      onSelect: () => {
-        const fileKey = draft.key === '' ? toKey(draft.name) : draft.key;
-
-        saveJsonFile(scenesFile([{ ...draft, key: fileKey }]), `${fileKey}.json`);
-        toast.success({
-          title: t('automationList.exported', 'Exported'),
-          message: `${fileKey}.json`,
-        });
-      },
-    },
+    exporting,
     {
       label: t('automationTree.menu.delete', 'Delete'),
       description: t('sceneEditor.menu.deleteNote', 'Remove this scene'),
@@ -678,7 +701,6 @@ function Editor(props: EditorProps) {
       },
     },
   ];
-  const canApply = can('scene:apply');
 
   return (
     <SceneActionsContext value={actions}>
@@ -699,6 +721,7 @@ function Editor(props: EditorProps) {
             })
           }
           sameWords={t('sceneEditor.code.same', 'Matches the grid')}
+          isReadOnly={!canWrite}
         />
         <SceneIdentityIsland
           ref={identity}
@@ -716,7 +739,7 @@ function Editor(props: EditorProps) {
         {isHolding ? <HoldBar /> : null}
         <ActionsIsland
           isHidden={isHolding}
-          menu={menu}
+          menu={canWrite ? menu : [exporting]}
           canvas={{ label: t('sceneEditor.view.grid', 'Grid'), icon: 'layout-grid' }}
           onView={switchView}
           primary={{
@@ -729,8 +752,8 @@ function Editor(props: EditorProps) {
                 : canApply
                   ? t('sceneEditor.apply.title', 'Set the house as this scene says, now')
                   : t('sceneEditor.apply.denied', 'You may not apply scenes'),
-            isDisabled: isNew || missing > 0 || !canApply,
-            isBusy: isApplying,
+            isDisabled: isNew || missing > 0 || !canApply || sending !== null,
+            isBusy: sending === 'apply',
 
             /** Applies the scene as it is saved. */
             onPress: () => {
@@ -774,7 +797,7 @@ function Editor(props: EditorProps) {
           value={null}
           accept={accept}
           confirmLabel={() => t('sceneEditor.adding.confirm', 'Add')}
-          maxEntities={Math.max(1, MAX_SCENE_MEMBERS - draft.members.length)}
+          maxEntities={MAX_SCENE_MEMBERS - draft.members.length}
           onChoose={addChosen}
         />
         <LibraryImportFlow
@@ -819,21 +842,24 @@ function Editor(props: EditorProps) {
               }}
               onFile={readFile}
               onApply={(way) => {
-                if (imported === null) {
-                  return '';
+                if (imported === null || !applyCode()) {
+                  return null;
                 }
 
                 const { members, onFailure } = imported;
+                const { draft: current, edit } = store.getState();
+                const next =
+                  way === 'append'
+                    ? mergeMembers(current, members)
+                    : { ...current, onFailure, members };
 
-                store
-                  .getState()
-                  .edit(
-                    (current) =>
-                      way === 'append'
-                        ? mergeMembers(current, members)
-                        : { ...current, onFailure, members },
-                    { select: null },
-                  );
+                if (next.members.length > MAX_SCENE_MEMBERS) {
+                  sayFull();
+
+                  return null;
+                }
+
+                edit(() => next, { select: null });
 
                 return t('automationTree.import.imported', 'Imported');
               }}
@@ -847,7 +873,8 @@ function Editor(props: EditorProps) {
         <DeleteDialog
           isOpen={isAskingDelete}
           isBusy={isDeleting}
-          draft={draft}
+          sceneId={sceneId}
+          name={draft.name}
           onClose={() => {
             setAskingDelete(false);
           }}
@@ -886,12 +913,14 @@ function Editor(props: EditorProps) {
 }
 
 /**
- * Asks before deleting a scene, naming the automations that apply it: they will not any more.
+ * Asks before deleting a scene, naming the automations and the aliases that apply it: they will not
+ * any more.
  *
  * @param props - The scene and what to do.
  * @param props.isOpen - Whether it asks.
  * @param props.isBusy - Whether it is being deleted.
- * @param props.draft - The scene.
+ * @param props.sceneId - The scene; none for one never saved.
+ * @param props.name - What it is called.
  * @param props.onClose - Called to keep it.
  * @param props.onConfirm - Called to delete it.
  * @returns The dialog.
@@ -899,41 +928,39 @@ function Editor(props: EditorProps) {
 function DeleteDialog(props: {
   readonly isOpen: boolean;
   readonly isBusy: boolean;
-  readonly draft: SceneDraft;
+  readonly sceneId: string | undefined;
+  readonly name: string;
   readonly onClose: () => void;
   readonly onConfirm: () => void;
 }) {
-  const { isOpen, isBusy, draft, onClose, onConfirm } = props;
+  const { isOpen, isBusy, sceneId, name, onClose, onConfirm } = props;
   const { t } = useTranslation();
-  const canRead = useSession((state) => state.can('automation:read'));
-  const automations = useQuery({
-    queryKey: LIBRARY_QUERY_KEYS.automations,
-    queryFn: signalled(fetchAutomations),
-    enabled: isOpen && canRead,
-  });
-  const users = (automations.data ?? []).filter((automation) => {
-    const applied: string[] = [];
+  const { data } = useQuery({
+    queryKey: [...LIBRARY_QUERY_KEYS.scenes, sceneId ?? 'new', 'users'],
+    enabled: isOpen && sceneId !== undefined,
 
-    forEachBlock(automation.definition as unknown as AutomationDefinition, ({ block }) => {
-      if (block.type === 'scene' && 'sceneKey' in block) {
-        applied.push(block.sceneKey);
-      }
-    });
-
-    return applied.includes(draft.key);
+    /**
+     * Reads what applies the scene.
+     *
+     * @param context - What TanStack Query provides.
+     * @param context.signal - Cancels the request.
+     * @returns The names.
+     */
+    queryFn: async ({ signal }: { signal: AbortSignal }) => fetchSceneUsers(sceneId ?? '', signal),
   });
+  const users = data === undefined ? [] : [...data.automations, ...data.aliases];
 
   return (
     <ConfirmDialog
       isOpen={isOpen}
       onClose={onClose}
-      title={t('library.automations.deleteName', 'Delete {{name}}?', { name: draft.name })}
+      title={t('library.automations.deleteName', 'Delete {{name}}?', { name })}
       description={
         users.length === 0
           ? t('sceneEditor.delete.note', 'What it set stays as it is. This cannot be undone.')
           : t('sceneEditor.delete.used', {
               count: users.length,
-              names: namesText(users.map((automation) => automation.name)),
+              names: namesText(users),
               defaultValue_one: '{{names}} applies it, and will fail at that step.',
               defaultValue_other: '{{names}} apply it, and will fail at that step.',
             })

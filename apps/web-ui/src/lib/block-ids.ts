@@ -1,5 +1,5 @@
 /**
- * An id for every block of the automation being edited, that follows it wherever it goes.
+ * An id for every block of the automation or the scene being edited, that follows it wherever it goes.
  *
  * The draft is plain objects, replaced on every edit: a block that was edited is a new object, a
  * block that was dragged is the same object in another list. The id is kept by object, editor-

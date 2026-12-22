@@ -17,9 +17,13 @@ import {
 } from '@nebulahome/contracts';
 
 import { blockIdOf, carryBlockId } from '@/lib/block-ids';
+import { stableJson } from '@/lib/stable-json';
 import { sceneMemberOf, type SceneDraft } from '@/library/scene-draft';
 
-/** What each block set before it was turned off, by id: given back when it is turned on again. */
+/**
+ * What each block set before it was turned off, by what it stands for (`sceneMemberKey`): given back
+ * when it is turned on again, and not to a block that stands for something else by then.
+ */
 export type KeptSteps = ReadonlyMap<string, readonly CommandStep[]>;
 
 /**
@@ -52,7 +56,7 @@ function changeMembers(
 
     return next === null
       ? []
-      : [JSON.stringify(next) === JSON.stringify(member) ? member : carryBlockId(member, next)];
+      : [stableJson(next) === stableJson(member) ? member : carryBlockId(member, next)];
   });
   const isSame =
     members.length === draft.members.length &&
@@ -112,8 +116,11 @@ export function setStep(
   step: CommandStep,
   kept: KeptSteps,
 ): SceneDraft {
-  return changeMembers(draft, ids, (member, id) =>
-    sceneMemberOf(member.target, withStep(member.commands, step, kept.get(id))),
+  return changeMembers(draft, ids, (member) =>
+    sceneMemberOf(
+      member.target,
+      withStep(member.commands, step, kept.get(sceneMemberKey(member.target))),
+    ),
   );
 }
 

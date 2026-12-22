@@ -2029,11 +2029,7 @@
 
 /* Several values in one bar: full up to the lowest, faint from there to the highest. */
 .range-bar--mixed .range-bar__fill {
-  mask: linear-gradient(
-    90deg,
-    #000 calc(var(--slider-low) / var(--slider-at) * 100%),
-    rgb(0 0 0 / 0.5) 0
-  );
+  mask: linear-gradient(90deg, #000 var(--slider-low), rgb(0 0 0 / 0.5) 0);
 }
 
 /* A fill drawn as a scale (a saturation from white to the full colour), cut where the value is:

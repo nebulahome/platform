@@ -29,7 +29,7 @@ import {
 import { jsonObjectSchema } from './json.js';
 import { deviceLinkViewSchema, suggestedLinkSchema } from './links.js';
 import { onFailureSchema } from './on-failure.js';
-import { MAX_SCENE_MEMBERS, sceneMembersSchema } from './scene-members.js';
+import { MAX_SCENE_MEMBERS, sceneMemberKey, sceneMembersSchema } from './scene-members.js';
 import { managedStatusSchema } from './supervisor.js';
 import { TAGS_PER_ROW_MAXIMUM } from './tags.js';
 import { timestampSchema } from './timestamp.js';
@@ -411,6 +411,15 @@ export const sceneViewSchema = z.object({
 /** A scene. */
 export type SceneView = z.output<typeof sceneViewSchema>;
 
+/** What applies a scene, by kind and name: what fails at that step if it goes. */
+export const sceneUsersSchema = z.object({
+  automations: z.array(z.string()),
+  aliases: z.array(z.string()),
+});
+
+/** What applies a scene. */
+export type SceneUsers = z.output<typeof sceneUsersSchema>;
+
 /** How an automation handles a second trigger while it is still running. */
 export const AUTOMATION_MODES = ['single', 'restart', 'queued', 'parallel'] as const;
 
@@ -475,10 +484,19 @@ export type SceneUpdate = z.output<typeof sceneUpdateSchema>;
  * All the members travel, since which of them sets an entity depends on the others; only those in
  * `only`, by key, are sent.
  */
-export const sceneTryRequestSchema = z.strictObject({
-  members: sceneMembersSchema,
-  only: z.array(z.string().min(1).max(200)).min(1).max(MAX_SCENE_MEMBERS),
-});
+export const sceneTryRequestSchema = z
+  .strictObject({
+    members: sceneMembersSchema,
+    only: z.array(z.string().min(1).max(200)).min(1).max(MAX_SCENE_MEMBERS),
+  })
+  .refine(
+    ({ members, only }) => {
+      const keys = new Set(members.map((member) => sceneMemberKey(member.target)));
+
+      return only.every((key) => keys.has(key));
+    },
+    { path: ['only'], message: 'Each must be the key of one of the members' },
+  );
 
 /** Trying some members of a scene. */
 export type SceneTryRequest = z.output<typeof sceneTryRequestSchema>;

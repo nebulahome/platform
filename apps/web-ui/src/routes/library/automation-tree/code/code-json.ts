@@ -8,7 +8,7 @@ import { forEachBlock, type AutomationDefinition, type ConditionNode } from '@ne
 
 import { translate } from '@/i18n/messages';
 import { emptyDraft, toCreate, type AutomationDraft } from '@/library/automation-draft';
-import { serialize, type CodeText } from '@/routes/library/editor/code/code-text';
+import { notJson, serialize, type CodeText } from '@/routes/library/editor/code/code-text';
 
 /** What edited text says: a definition to apply, or what is wrong with it. */
 export type CodeCheck =
@@ -56,7 +56,7 @@ export function readCode(text: string): CodeCheck {
   try {
     raw = JSON.parse(text);
   } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : String(error) };
+    return { ok: false, message: notJson(text, error) };
   }
 
   if (!isRecord(raw) || !Array.isArray(raw['triggers']) || !Array.isArray(raw['then'])) {

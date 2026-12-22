@@ -43,6 +43,7 @@ import {
   sceneRunSchema,
   sceneTryRequestSchema,
   sceneUpdateSchema,
+  sceneUsersSchema,
   sceneViewSchema,
   type AliasDetail,
   type AliasFile,
@@ -60,11 +61,12 @@ import {
   type Identity,
   type SceneOutcome,
   type SceneRun,
+  type SceneUsers,
   type SceneView,
   type TriggerAutomationReply,
 } from '@nebulahome/contracts';
 
-import { requirePermission } from '../auth/permissions.js';
+import { isPermitted, requirePermission } from '../auth/permissions.js';
 import type { ApiContext } from '../context.js';
 import { collectionSchema } from '../http/collection.js';
 import { defineRoute, type RouteEnvironment } from '../http/route.js';
@@ -110,6 +112,7 @@ import {
   listScenes,
   listSceneRuns,
   readScene,
+  sceneUsersOf,
   updateScene,
 } from '../services/scenes.js';
 
@@ -182,7 +185,7 @@ export function registerRegistryRoutes(environment: RouteEnvironment, context: A
      * Lists scenes.
      *
      * @param route - Who is asking.
-     * @returns Every scene, with the states it sets.
+     * @returns Every scene, with what it sets.
      */
     async (route): Promise<{ items: SceneView[] }> => {
       requirePermission(route.identity, 'scene:read');
@@ -206,8 +209,7 @@ export function registerRegistryRoutes(environment: RouteEnvironment, context: A
     /**
      * Creates a scene.
      *
-     * Members are stored as target states; applying them is a separate request that fans out
-     * ordinary entity commands.
+     * Nothing is sent: applying it is a request of its own.
      *
      * @param route - The body and who is asking.
      * @returns The scene as it now stands.
@@ -338,6 +340,38 @@ export function registerRegistryRoutes(environment: RouteEnvironment, context: A
     environment,
     {
       method: 'GET',
+      url: '/scenes/:sceneId/users',
+      summary: 'Read what applies a scene',
+      tag: 'Library',
+      permission: 'scene:read',
+      params: sceneParamsSchema,
+      response: sceneUsersSchema,
+    },
+
+    /**
+     * Names the automations and the aliases that apply a scene, those of them the caller may read.
+     *
+     * @param route - The id and who is asking.
+     * @returns Their names.
+     */
+    async (route): Promise<SceneUsers> => {
+      const { permissions } = route.identity;
+
+      requirePermission(route.identity, 'scene:read');
+
+      const users = await sceneUsersOf(context.db, route.params.sceneId);
+
+      return {
+        automations: isPermitted(permissions, 'automation:read') ? users.automations : [],
+        aliases: isPermitted(permissions, 'alias:read') ? users.aliases : [],
+      };
+    },
+  );
+
+  defineRoute(
+    environment,
+    {
+      method: 'GET',
       url: '/scenes/:sceneId/runs',
       summary: 'Read the times a scene was applied, newest first',
       tag: 'Library',
@@ -355,6 +389,8 @@ export function registerRegistryRoutes(environment: RouteEnvironment, context: A
      */
     async (route): Promise<Page<SceneRun>> => {
       requirePermission(route.identity, 'scene:read');
+      // Who was home and pressed it, and when: a guest may apply a scene and read no history.
+      requirePermission(route.identity, 'history:read');
 
       return listSceneRuns(context.db, route.params.sceneId, {
         limit: route.query.limit,

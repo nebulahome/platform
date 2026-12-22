@@ -74,19 +74,12 @@ export function createEditorStore(
     },
 
     /**
-     * Turns the automation on or off, in the saved version and the draft together.
+     * Turns the automation on or off, in every version there is.
      *
      * @param isEnabled - Whether it is on.
      */
     setEnabled: (isEnabled) => {
-      const { draft: current, savedDraft } = get();
-      const nextSaved = { ...savedDraft, isEnabled };
-
-      set({
-        draft: { ...current, isEnabled },
-        saved: JSON.stringify(nextSaved),
-        savedDraft: nextSaved,
-      });
+      get().revise((version) => ({ ...version, isEnabled }));
     },
   }));
 }

@@ -15,6 +15,8 @@
 import { createContext, useContext } from 'react';
 import { useStore, type StoreApi } from 'zustand';
 
+import { stableJson } from '@/lib/stable-json';
+
 /** How many edits Undo goes back through. */
 export const UNDO_STEPS = 100;
 
@@ -40,12 +42,9 @@ export type EditorShell = {
   /** The document as it is being written. */
   readonly draft: unknown;
 
-  /** The document as last saved, as JSON: what "changed" is measured from. */
-  readonly saved: string;
-
   /**
-   * The document as last saved, as the objects it was: their block ids are the ones the draft's
-   * blocks carry, so what changed can be told block by block.
+   * The document as last saved, what "changed" is measured from, as the objects it was: their block
+   * ids are the ones the draft's blocks carry, so what changed can be told block by block.
    */
   readonly savedDraft: unknown;
 
@@ -63,11 +62,11 @@ export type EditorShell = {
 
   readonly view: EditorView;
 
-  /** The run drawn over the document, by its place in the runs (0 is the newest), or none. */
-  readonly traceIndex: number | null;
+  /** The run drawn over the document, by its id: a newer one arriving does not change it. */
+  readonly traceId: string | null;
 
-  /** The run open in History; it follows the run drawn. */
-  readonly openRunIndex: number;
+  /** The run open in History, which follows the run drawn; {@link NEWEST_RUN} until one is chosen. */
+  readonly openRunId: string | null;
 
   /** The blocks the last edit put there, which pop in. */
   readonly born: ReadonlySet<string>;
@@ -107,16 +106,19 @@ export type EditorShell = {
   readonly setView: (view: EditorView) => void;
 
   /** Draws a run over the document, or none. */
-  readonly showRun: (index: number | null) => void;
+  readonly showRun: (id: string | null) => void;
 
-  /** Opens a run in History. */
-  readonly openRun: (index: number) => void;
+  /** Opens a run in History, or none. */
+  readonly openRun: (id: string | null) => void;
 
   /** Forgets which blocks were just put there. */
   readonly clearBorn: () => void;
 
   /** Keeps the Code view's edited text, or null to drop it. */
   readonly setCodeText: (text: string | null) => void;
+
+  /** Gives the store the Code view's way to make its text the document's (`use-code-switch.ts`). */
+  readonly bindCode: (applyCode: () => boolean) => void;
 
   /** Sets History's period and filter. */
   readonly setHistory: (change: { readonly days?: HistoryDays; readonly filter?: string }) => void;
@@ -156,8 +158,17 @@ export type DocumentState<TDraft> = Omit<
   readonly past: readonly TDraft[];
   readonly future: readonly TDraft[];
 
-  /** Changes the document, kept for Undo. */
+  /**
+   * Changes the document, kept for Undo. Code typed and not applied is applied first, so neither
+   * loses the other; while it has a problem, which is said, nothing is changed.
+   */
   readonly edit: (recipe: (draft: TDraft) => TDraft, options?: EditOptions) => void;
+
+  /**
+   * Changes every version there is, Undo's included: what the server decided and is no edit of
+   * anybody's, such as the key a first save gives.
+   */
+  readonly revise: (recipe: (draft: TDraft) => TDraft) => void;
 
   /** Says the document is saved as it now is (or as given). */
   readonly markSaved: (draft?: TDraft) => void;
@@ -177,6 +188,9 @@ export type DocumentOptions<TDraft> = {
   readonly panelWidth: PanelWidth;
 };
 
+/** What History opens until somebody chooses: the newest run, whichever it is. */
+export const NEWEST_RUN = 'newest';
+
 /** How close together two edits of one field are one step for Undo. */
 const COALESCE_MS = 1000;
 
@@ -184,6 +198,38 @@ const COALESCE_MS = 1000;
 // Kept by the Undo list it left: any other edit, Undo or Redo makes a new list, which ends the join.
 let lastCoalesce: { readonly past: object; readonly key: string; readonly at: number } | null =
   null;
+
+/** Each version's JSON, worked out once: every change of the store asks for it. */
+const written = new WeakMap<object, string>();
+
+/**
+ * Whether two versions of a document say the same.
+ *
+ * @param one - A version.
+ * @param other - Another.
+ * @returns True when they do, whatever order their keys are in.
+ */
+export function isSameDocument(one: unknown, other: unknown): boolean {
+  /**
+   * Writes a version as JSON.
+   *
+   * @param version - The version; never changed once made.
+   * @returns The JSON.
+   */
+  const jsonOf = (version: unknown): string => {
+    if (typeof version !== 'object' || version === null) {
+      return stableJson(version);
+    }
+
+    const known = written.get(version) ?? stableJson(version);
+
+    written.set(version, known);
+
+    return known;
+  };
+
+  return one === other || jsonOf(one) === jsonOf(other);
+}
 
 /** No blocks just born. */
 const NO_BORN: ReadonlySet<string> = new Set();
@@ -195,8 +241,8 @@ const NO_BORN: ReadonlySet<string> = new Set();
  * @param state - The editor's state.
  * @returns True when there is.
  */
-export function isDirty(state: Pick<EditorShell, 'draft' | 'saved' | 'codeText'>): boolean {
-  return state.codeText !== null || JSON.stringify(state.draft) !== state.saved;
+export function isDirty(state: Pick<EditorShell, 'draft' | 'savedDraft' | 'codeText'>): boolean {
+  return state.codeText !== null || !isSameDocument(state.draft, state.savedDraft);
 }
 
 /**
@@ -244,6 +290,13 @@ export function documentSlice<TDraft>(
 
   return (set, get) => {
     /**
+     * Applies the Code view's text, once the view has said how.
+     *
+     * @returns True: there is none before it does.
+     */
+    let applyCode = (): boolean => true;
+
+    /**
      * The selection, let go when the document no longer has its block.
      *
      * @param next - The document.
@@ -257,15 +310,14 @@ export function documentSlice<TDraft>(
 
     return {
       draft,
-      saved: JSON.stringify(saved),
       savedDraft: saved,
       past: [],
       future: [],
       selectedId: null,
       overlay: null,
       view: 'canvas',
-      traceIndex: null,
-      openRunIndex: 0,
+      traceId: null,
+      openRunId: NEWEST_RUN,
       born: NO_BORN,
       codeText: null,
       historyDays: 7,
@@ -281,6 +333,10 @@ export function documentSlice<TDraft>(
        * @param how - What the edit puts there, and what it selects.
        */
       edit: (recipe, how = {}) => {
+        if (get().codeText !== null && !applyCode()) {
+          return;
+        }
+
         const state = get();
         const next = recipe(state.draft);
 
@@ -304,6 +360,22 @@ export function documentSlice<TDraft>(
           past,
           future: [],
           born: how.born === undefined ? NO_BORN : new Set(how.born),
+        });
+      },
+
+      /**
+       * Changes every version there is.
+       *
+       * @param recipe - A version from what it was.
+       */
+      revise: (recipe) => {
+        const { draft: current, savedDraft, past, future } = get();
+
+        set({
+          draft: recipe(current),
+          savedDraft: recipe(savedDraft),
+          past: past.map((version) => recipe(version)),
+          future: future.map((version) => recipe(version)),
         });
       },
 
@@ -357,7 +429,7 @@ export function documentSlice<TDraft>(
        * @param savedDraft - What was saved; the draft as it is when not given.
        */
       markSaved: (savedDraft = get().draft) => {
-        set({ saved: JSON.stringify(savedDraft), savedDraft });
+        set({ savedDraft });
       },
 
       /**
@@ -390,19 +462,19 @@ export function documentSlice<TDraft>(
       /**
        * Draws a run over the document, and opens it in History.
        *
-       * @param index - Its place in the runs, or null for none.
+       * @param id - The run, or null for none.
        */
-      showRun: (index) => {
-        set(index === null ? { traceIndex: null } : { traceIndex: index, openRunIndex: index });
+      showRun: (id) => {
+        set(id === null ? { traceId: null } : { traceId: id, openRunId: id });
       },
 
       /**
        * Opens a run in History.
        *
-       * @param index - Its place in the runs.
+       * @param id - The run, or null for none.
        */
-      openRun: (index) => {
-        set({ openRunIndex: index });
+      openRun: (id) => {
+        set({ openRunId: id });
       },
 
       /** Forgets which blocks were just put there. */
@@ -417,6 +489,15 @@ export function documentSlice<TDraft>(
        */
       setCodeText: (text) => {
         set({ codeText: text });
+      },
+
+      /**
+       * Takes the Code view's way to apply its text.
+       *
+       * @param apply - Applies it; false when it has a problem.
+       */
+      bindCode: (apply) => {
+        applyCode = apply;
       },
 
       /**

@@ -109,7 +109,7 @@ describe('PanelRow in an editor’s panel', () => {
 
     expect(screen.getByText('Power')).toBeTruthy();
     expect(onRemove).toHaveBeenCalledTimes(1);
-    expect(bar?.style.getPropertyValue('--slider-low')).toBe('30%');
+    expect(bar?.style.getPropertyValue('--slider-low')).toBe('75%');
     expect(bar?.dataset['size']).toBe('row');
   });
 });

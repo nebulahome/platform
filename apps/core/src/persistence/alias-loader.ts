@@ -6,7 +6,7 @@
  * other way, through `core`, because the entity must leave the directory, the live states and
  * the buffered writes in the same step as its rows (see `services/alias-engine.ts`).
  */
-import { eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 
 import {
   ALIAS_FALLBACK_POLICIES,
@@ -229,19 +229,26 @@ export async function storePartValues(
 }
 
 /**
- * Writes what an alias's code keeps between runs.
+ * Writes what an alias's code keeps between runs, unless the API put another memory there since.
  *
  * @param db - The database.
  * @param aliasId - The aliases row.
  * @param memory - The memory.
+ * @param previous - What the row holds as far as the caller knows, as JSON.
+ * @returns Whether the row still held that, and now holds the memory.
  */
 export async function storeMemory(
   db: Database,
   aliasId: string,
   memory: Readonly<Record<string, JsonValue>>,
-): Promise<void> {
-  await db
-    .update(schema.registry.aliases)
+  previous: string,
+): Promise<boolean> {
+  const { aliases } = schema.registry;
+  const written = await db
+    .update(aliases)
     .set({ memory })
-    .where(eq(schema.registry.aliases.id, aliasId));
+    .where(and(eq(aliases.id, aliasId), sql`${aliases.memory} = ${previous}::jsonb`))
+    .returning({ id: aliases.id });
+
+  return written.length > 0;
 }

@@ -3,15 +3,16 @@
  *
  * Going to the code changes nothing. Leaving it with edited text reads the text first: text with a
  * problem keeps the person in the code with a toast saying what; text that holds becomes the
- * document's in one step Undo takes back. Saving applies it the same way, so what is saved is what
- * is on the page.
+ * document's in one step Undo takes back. Saving applies it the same way, and so does any edit made
+ * beside it - from the panel, the menu, a file - so what is saved is what is on the page.
  */
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { toast } from '@nebulahome/ui';
 
 import { useEditorShellStore, type EditorView } from '@/routes/library/editor/document-store';
+import { undoAction } from '@/routes/library/editor/undo-action';
 
 /** What edited text says: how to make it the document's, or what is wrong with it. */
 export type CodeReading =
@@ -64,11 +65,16 @@ export function useCodeSwitch(
       return false;
     }
 
-    reading.apply();
+    // Let go of first: applying it is an edit, and an edit applies what is left of it.
     setCodeText(null);
+    reading.apply();
 
     return true;
   }, [read, store, t]);
+
+  useEffect(() => {
+    store.getState().bindCode(applyCode);
+  }, [store, applyCode]);
 
   const switchView = useCallback(
     (view: EditorView): boolean => {
@@ -83,7 +89,7 @@ export function useCodeSwitch(
         toast.success({
           title: t('editor.code.applied', 'Code applied'),
           message: appliedNote,
-          action: { label: t('common.undo', 'Undo'), onSelect: store.getState().undo },
+          action: undoAction(store),
         });
       }
 

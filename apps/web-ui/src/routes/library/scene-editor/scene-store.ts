@@ -10,7 +10,7 @@
 import { createContext, createElement, useContext, type ReactNode } from 'react';
 import { createStore, useStore, type StoreApi } from 'zustand';
 
-import { isOffStep, type CommandStep } from '@nebulahome/contracts';
+import { isOffStep, sceneMemberKey, type CommandStep } from '@nebulahome/contracts';
 
 import { blockIdOf } from '@/lib/block-ids';
 import type { SceneDraft } from '@/library/scene-draft';
@@ -63,7 +63,7 @@ export type SceneState = DocumentState<SceneDraft> & {
   /** The rows folded, by domain. */
   readonly folded: ReadonlySet<string>;
 
-  /** What each block set before it was turned off, while the editor is open. */
+  /** What each block set before it was turned off, by what it stands for, while the editor is open. */
   readonly kept: KeptSteps;
 
   /** How the last send went, or how it is going. */
@@ -96,6 +96,9 @@ export type SceneState = DocumentState<SceneDraft> & {
   readonly setOn: (ids: ReadonlySet<string>, step: CommandStep, field?: string) => void;
 
   readonly mark: (byId: ReadonlyMap<string, SceneMark> | null) => void;
+
+  /** Lets the marks of what went well go, when they are still those of this send. */
+  readonly fade: (byId: ReadonlyMap<string, SceneMark>) => void;
   readonly setSending: (sending: SceneState['sending']) => void;
 };
 
@@ -258,7 +261,7 @@ export function createSceneStore(draft: SceneDraft, saved: SceneDraft = draft): 
             const id = blockIdOf(member);
 
             if (ids.has(id) && !member.commands.some((each) => isOffStep(each))) {
-              next.set(id, member.commands);
+              next.set(sceneMemberKey(member.target), member.commands);
             }
           }
 
@@ -280,6 +283,22 @@ export function createSceneStore(draft: SceneDraft, saved: SceneDraft = draft): 
         const { marks, draft: current } = get();
 
         set({ marks: byId === null ? null : { draft: current, key: (marks?.key ?? 0) + 1, byId } });
+      },
+
+      /**
+       * Lets the marks of what went well go.
+       *
+       * @param byId - The marks, as they were given.
+       */
+      fade: (byId) => {
+        const { marks } = get();
+
+        if (marks?.byId === byId) {
+          const left = [...byId].filter(([, { tone }]) => tone === 'danger' || tone === 'warning');
+
+          // Still of the same scene and the same send: one edited since shows none of them.
+          set({ marks: left.length === 0 ? null : { ...marks, byId: new Map(left) } });
+        }
       },
 
       /**

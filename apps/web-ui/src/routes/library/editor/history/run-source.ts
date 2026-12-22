@@ -40,6 +40,9 @@ export type RunSource<TRun extends EditorRun> = {
 
   readonly isPending: boolean;
 
+  /** Whether they are being read, for the first time or again. */
+  readonly isFetching: boolean;
+
   /** Whether older ones are left to read, and reading them. */
   readonly hasMore: boolean;
   readonly isLoadingMore: boolean;
@@ -59,8 +62,8 @@ export type RunSource<TRun extends EditorRun> = {
   readonly errorOf?: (run: TRun) => string | null;
 
   /** What its row opens into. */
-  readonly detailOf: (run: TRun, index: number) => ReactNode;
+  readonly detailOf: (run: TRun) => ReactNode;
 
-  /** What History says of a document never saved; undefined for one that was. */
+  /** What History says instead of runs: the document was never saved, or they may not be read. */
   readonly notSaved?: string | undefined;
 };

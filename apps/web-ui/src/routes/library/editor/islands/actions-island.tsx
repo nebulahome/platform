@@ -24,11 +24,13 @@ import {
   IslandDivider,
   OverflowMenu,
   Segmented,
+  SHEET_HEIGHT,
   useIsPhone,
   type MenuItem,
   type UiIconId,
 } from '@nebulahome/ui';
 
+import { keepFocus } from '@/lib/keep-focus';
 import { signalled } from '@/lib/signalled';
 import {
   isDirty,
@@ -48,8 +50,14 @@ const DEVELOPER_MODE = 'system.developer_mode';
 const DOCK_ROOM = 68;
 const BAR_ROOM = 76;
 
+/** The panel's own gap from the page's edge. */
+const PANEL_GAP = 16;
+
 /** The least room kept between the two islands at the top. */
 const ISLAND_GAP = 12;
+
+/** How narrow the island at the left may be made: its way back, its icon and the start of its name. */
+const ISLAND_LEAST = 124;
 
 /** What the document is for, done to it as saved: Run now, Apply now. */
 export type PrimaryAction = {
@@ -135,9 +143,28 @@ export function ActionsIsland(props: ActionsIslandProps) {
   const isDeveloper =
     settings.data?.items.find((item) => item.key === DEVELOPER_MODE)?.value === true;
   const isPhone = useIsPhone();
-  const isTracing = useEditorShell((state) => state.traceIndex !== null);
+  const isTracing = useEditorShell((state) => state.traceId !== null);
+  const hasPanel = useEditorShell((state) => state.selectedId !== null || state.overlay !== null);
+  const isPanelOpen = hasPanel && !isHidden;
+  const panelWidth = useEditorShell((state) => state.panelWidth);
   const island = useRef<HTMLDivElement>(null);
   const isSavedShown = isJustSaved && !hasChanges;
+
+  // Save and what stands with it go once there is nothing to save: the primary action, or the menu
+  // beside it, takes the focus they had.
+  const hadFocus = useRef(false);
+
+  useEffect(() => {
+    if (!hasChanges && hadFocus.current) {
+      hadFocus.current = false;
+      keepFocus(() =>
+        [...(island.current?.querySelectorAll('button') ?? [])].findLast(
+          // What is leaving is drawn on for a moment, as a copy nobody can reach.
+          (button) => !button.disabled && button.closest('[inert]') === null,
+        ),
+      );
+    }
+  }, [hasChanges]);
 
   useIslandFlip(island, `${String(hasChanges)}|${String(isSavedShown)}|${String(isRunning)}`);
 
@@ -145,9 +172,17 @@ export function ActionsIsland(props: ActionsIslandProps) {
   // icons, 2 Tree and Code too. It starts again from 0 whenever either island may have changed.
   const [fold, setFold] = useState(0);
   const [measured, setMeasured] = useState(0);
+  const capped = useRef<number | null>(null);
   const [shape, setShape] = useState('');
-  // Messages stand above what is along the bottom: the dock of a run, a phone's bar.
-  useToastRoom((isTracing ? DOCK_ROOM : 0) + (isPhone ? BAR_ROOM : 0));
+
+  // Messages stand above what is along the bottom - the dock of a run, a phone's bar or its sheet -
+  // and at the left of the panel, whose buttons they would cover.
+  const barRoom = (isTracing ? DOCK_ROOM : 0) + (isPhone ? BAR_ROOM : 0);
+
+  useToastRoom(
+    isPhone && isPanelOpen ? SHEET_HEIGHT : `${String(barRoom)}px`,
+    !isPhone && isPanelOpen ? `${String(panelWidth + PANEL_GAP)}px` : '0px',
+  );
 
   const nextShape = `${String(hasChanges)}|${String(isSavedShown)}|${String(isDeveloper)}`;
 
@@ -171,6 +206,28 @@ export function ActionsIsland(props: ActionsIslandProps) {
     }
   }, [identity, fold, nextShape, measured]);
 
+  // With nothing left to fold, the name at the left gives way.
+  useLayoutEffect(() => {
+    const own = island.current;
+    const stage = own?.parentElement;
+    const box = identity.current?.getBoundingClientRect();
+
+    if (own === null || stage == null || box === undefined || fold < 2) {
+      return undefined;
+    }
+
+    const left = own.getBoundingClientRect().right - settledWidth(own);
+    const most = Math.max(ISLAND_LEAST, Math.floor(left - ISLAND_GAP - box.left));
+
+    capped.current = most;
+    stage.style.setProperty('--identity-most', `${String(most)}px`);
+
+    return () => {
+      capped.current = null;
+      stage.style.removeProperty('--identity-most');
+    };
+  }, [identity, fold, nextShape, measured]);
+
   useEffect(() => {
     const other = identity.current;
     /** Starts the fold again from nothing, as either island may have changed size. */
@@ -178,7 +235,12 @@ export function ActionsIsland(props: ActionsIslandProps) {
       setFold(0);
       setMeasured((count) => count + 1);
     };
-    const observer = new ResizeObserver(unfold);
+    const observer = new ResizeObserver(() => {
+      // Made as narrow as it has just been told to: nothing to work out again.
+      if (other?.offsetWidth !== capped.current) {
+        unfold();
+      }
+    });
 
     if (other !== null) {
       observer.observe(other);
@@ -305,6 +367,9 @@ export function ActionsIsland(props: ActionsIslandProps) {
           aria-label={t('editor.unsaved', 'Unsaved changes')}
           data-island-group=""
           className="flex items-center gap-1"
+          onClickCapture={() => {
+            hadFocus.current = true;
+          }}
         >
           <IslandDivider />
           <IconButton

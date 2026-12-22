@@ -4,6 +4,8 @@
  */
 import { sceneSettingOf, type CommandStep, type SceneSettingKey } from '@nebulahome/contracts';
 
+import { stableJson } from '@/lib/stable-json';
+
 /** What is said of one setting. */
 export type SettingValue = {
   /** The commands sent for it, each once: one when all that set it say the same. */
@@ -26,7 +28,7 @@ export function mergeSteps(
   key: SceneSettingKey,
 ): SettingValue {
   const all = lists.flatMap((steps) => steps.filter((step) => sceneSettingOf(step)?.key === key));
-  const distinct = new Map(all.map((step) => [JSON.stringify(step.params), step]));
+  const distinct = new Map(all.map((step) => [stableJson(step.params), step]));
 
   return { steps: [...distinct.values()], count: all.length, total: lists.length };
 }

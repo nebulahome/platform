@@ -131,6 +131,36 @@ describe('sendToMembers', () => {
     expect(outcomes[3]?.error).toContain('no earlier state');
   });
 
+  it('puts back after the sending is over, on a time of its own', async () => {
+    const ports = portsOf({ states: { 'light.a': { on_off: { isOn: false } } } });
+    const undone: string[] = [];
+    let isOver = false;
+    const outcomes = await sendToMembers(
+      [
+        { entityId: 'light.a', commands: [ON] },
+        { entityId: 'light.a2', commands: [ON, LEVEL] },
+      ],
+      'rollback',
+      {
+        ...ports,
+        send: async (entityId, step, undoing) => {
+          if (undoing !== undefined) {
+            expect(undoing.aborted).toBe(false);
+            undone.push(`${entityId} ${String(step.params['command'])}`);
+          } else if (isOver) {
+            throw new Error('Out of time');
+          } else {
+            await ports.send(entityId, step);
+            isOver = ports.sent.length === 2;
+          }
+        },
+      },
+    );
+
+    expect(undone).toEqual(['light.a turn_off']);
+    expect(outcomes.map((outcome) => outcome.result)).toEqual(['rolled_back', 'failed']);
+  });
+
   it('is abandoned, not noted, when the caller says so', async () => {
     const ports = {
       ...portsOf({ refuses: ['light.a turn_on'] }),

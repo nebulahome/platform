@@ -67,8 +67,11 @@ export const sceneMemberSchema = z
       seen.add(slot);
     });
 
-    // Anything sent after an off would turn most devices straight back on.
-    const off = member.commands.find(isOffStep);
+    // Anything sent after an off would turn most devices straight back on. Switched off counts
+    // before a mode that is off, whichever comes first.
+    const off =
+      member.commands.find((step) => step.capability === 'on_off' && isOffStep(step)) ??
+      member.commands.find(isOffStep);
 
     member.commands.forEach((step, index) => {
       if (

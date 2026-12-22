@@ -8,7 +8,11 @@ import { useTranslation } from 'react-i18next';
 import { Button, CanvasPanelHead, FieldShell, Segmented, useNow } from '@nebulahome/ui';
 
 import { runDay } from '@/lib/format-time';
-import { useEditorShell, type HistoryDays } from '@/routes/library/editor/document-store';
+import {
+  NEWEST_RUN,
+  useEditorShell,
+  type HistoryDays,
+} from '@/routes/library/editor/document-store';
 import { RunRow } from '@/routes/library/editor/history/run-row';
 import type { EditorRun, RunSource } from '@/routes/library/editor/history/run-source';
 
@@ -116,7 +120,7 @@ export function HistoryPanelBody<TRun extends EditorRun>(props: HistoryPanelProp
   const { t } = useTranslation();
   const days = useEditorShell((state) => state.historyDays);
   const filter = useEditorShell((state) => state.historyFilter);
-  const openRunIndex = useEditorShell((state) => state.openRunIndex);
+  const openRunId = useEditorShell((state) => state.openRunId);
   const openRun = useEditorShell((state) => state.openRun);
   const setHistory = useEditorShell((state) => state.setHistory);
   const { shown, isMoreInPeriod } = useShownRuns(source);
@@ -181,7 +185,8 @@ export function HistoryPanelBody<TRun extends EditorRun>(props: HistoryPanelProp
               </h3>
               <ul className="flex flex-col">
                 {group.runs.map((run) => {
-                  const index = source.runs.indexOf(run);
+                  const isOpen =
+                    openRunId === run.id || (openRunId === NEWEST_RUN && run === source.runs[0]);
 
                   return (
                     <RunRow
@@ -190,12 +195,12 @@ export function HistoryPanelBody<TRun extends EditorRun>(props: HistoryPanelProp
                       outcome={source.outcomeOf(run)}
                       line={source.errorOf?.(run) ?? source.lineOf(run)}
                       durationMs={run.durationMs}
-                      isOpen={openRunIndex === index}
+                      isOpen={isOpen}
                       onToggle={() => {
-                        openRun(openRunIndex === index ? -1 : index);
+                        openRun(isOpen ? null : run.id);
                       }}
                     >
-                      {source.detailOf(run, index)}
+                      {source.detailOf(run)}
                     </RunRow>
                   );
                 })}

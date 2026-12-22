@@ -18,7 +18,6 @@ import {
   MOVIE_NIGHT,
   outcomeOf,
   runsOf,
-  SCENE_AREAS,
   SCENES,
   seedSceneHouse,
 } from '@/testing/scene-samples';
@@ -87,12 +86,13 @@ const block = (start: string): HTMLElement =>
   screen.getByRole('button', { name: new RegExp(`^${start} · `, 'u') });
 
 /**
- * What a block says: its name and how it will be.
+ * What a block says: its name and how it will be, without what its marks add.
  *
  * @param start - The start of it.
  * @returns "Floor lamp · On · 40% · Amber".
  */
-const says = (start: string): string => block(start).getAttribute('aria-label') ?? '';
+const says = (start: string): string =>
+  block(start).getAttribute('aria-label')?.split(', ')[0] ?? '';
 
 /**
  * Whether a button cannot be pressed.
@@ -340,7 +340,9 @@ describe('saving', () => {
     const [id, body] = vi.mocked(updateScene).mock.calls[0] ?? [];
 
     expect(id).toBe(MOVIE_NIGHT.id);
-    expect(body).toMatchObject({ name: 'Movie night', areaId: SCENE_AREAS[3]?.id });
+    expect(body).toMatchObject({ name: 'Movie night' });
+    // Its area was not touched, and is not sent.
+    expect(body).not.toHaveProperty('areaId');
     expect(body?.members?.[0]?.commands[2]?.params).toMatchObject({ hue: 125 });
     // Still the same block, still open.
     expect(panel().getByRole('heading', { level: 2 }).textContent).toBe('Floor lamp');

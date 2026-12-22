@@ -9,6 +9,8 @@
  * shutdown ({@link AliasCodeRuntime.flush}). The GET cache and the write rate limit of each
  * alias's HTTP last across runs too.
  */
+import { isDeepStrictEqual } from 'node:util';
+
 import {
   aliasCodeExpectation,
   aliasScalarFromState,
@@ -89,6 +91,9 @@ type Held = {
   from: JsonObject;
   writtenAt: number;
   timer: ReturnType<typeof setTimeout> | undefined;
+
+  /** The writes so far, one after the other. */
+  writing: Promise<void>;
 };
 
 /** What a run gives the engine. */
@@ -511,7 +516,8 @@ export class AliasCodeRuntime implements AliasCodeRunner {
 
     if (
       known !== undefined &&
-      (known.from === alias.memory || JSON.stringify(alias.memory) === known.stored)
+      // Not as text: the row gives the keys back in an order of its own.
+      (known.from === alias.memory || isDeepStrictEqual(alias.memory, JSON.parse(known.stored)))
     ) {
       known.from = alias.memory;
 
@@ -528,6 +534,7 @@ export class AliasCodeRuntime implements AliasCodeRunner {
       from: alias.memory,
       writtenAt: 0,
       timer: undefined,
+      writing: Promise.resolve(),
     };
 
     this.#held.set(alias.id, held);
@@ -568,12 +575,25 @@ export class AliasCodeRuntime implements AliasCodeRunner {
   }
 
   /**
-   * Writes a held mem to the alias's row, when it differs from what the row holds.
+   * Writes a held mem to the alias's row, after the write under way.
+   *
+   * @param aliasId - The alias.
+   * @param held - Its held mem.
+   * @returns Once written, or failed and said.
+   */
+  #write(aliasId: string, held: Held): Promise<void> {
+    held.writing = held.writing.then(() => this.#store(aliasId, held));
+
+    return held.writing;
+  }
+
+  /**
+   * Puts a held mem in the alias's row, when it differs from what the row holds.
    *
    * @param aliasId - The alias.
    * @param held - Its held mem.
    */
-  async #write(aliasId: string, held: Held): Promise<void> {
+  async #store(aliasId: string, held: Held): Promise<void> {
     const { mem, text } = held;
 
     if (text === held.stored) {
@@ -583,8 +603,9 @@ export class AliasCodeRuntime implements AliasCodeRunner {
     held.writtenAt = Date.now();
 
     try {
-      await storeMemory(this.#options.db, aliasId, mem);
-      held.stored = text;
+      if (await storeMemory(this.#options.db, aliasId, mem, held.stored)) {
+        held.stored = text;
+      }
     } catch (cause: unknown) {
       this.#options.logger.warn({ err: cause, aliasId }, 'Could not keep the alias code memory');
     }

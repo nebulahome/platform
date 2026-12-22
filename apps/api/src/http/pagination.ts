@@ -87,6 +87,25 @@ export function decodeTimeCursor(value: string): Required<Cursor> {
   return { key, id };
 }
 
+/**
+ * Reads the cursor of a list ordered by a time to the millisecond and an id, the time written as
+ * JavaScript does.
+ *
+ * @param value - The `cursor` query parameter.
+ * @returns The time and the id.
+ * @throws {ValidationError} When the string is not a cursor this API produced.
+ */
+export function decodeIsoCursor(value: string): { readonly time: Date; readonly id: string } {
+  const { key, id = '' } = decodeCursor(value);
+  const time = new Date(key);
+
+  if (Number.isNaN(time.getTime()) || !UUID.test(id)) {
+    throw new ValidationError('Cursor is not readable', { details: { cursor: value } });
+  }
+
+  return { time, id };
+}
+
 /** A page of rows, plus whether there are more. */
 export type PageResult<TItem> = {
   /** The rows, at most the requested limit. */

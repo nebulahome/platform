@@ -15,6 +15,7 @@ import {
 
 import { text, translate } from '@/i18n/messages';
 import { humanise } from '@/lib/command-choices';
+import { stableJson } from '@/lib/stable-json';
 import { paramsOf } from '@/library/entity-control';
 import {
   cardDef,
@@ -210,16 +211,6 @@ export function choicesOf(
 }
 
 /**
- * A choice's params as one string, whatever order they were written in.
- *
- * @param params - The params.
- * @returns The string: two choices with the same are the same.
- */
-export function choiceId(params: Readonly<Record<string, unknown>>): string {
-  return JSON.stringify(Object.entries(params).toSorted(([a], [b]) => a.localeCompare(b)));
-}
-
-/**
  * What a command chooses, in words.
  *
  * @param key - Its setting.
@@ -232,8 +223,8 @@ export function choiceLabel(
   params: Readonly<Record<string, unknown>>,
   entity: Pick<EntityView, 'capabilities'>,
 ): string {
-  const wanted = choiceId(params);
-  const chosen = choicesOf(key, entity)?.find((choice) => choiceId(choice.params) === wanted);
+  const wanted = stableJson(params);
+  const chosen = choicesOf(key, entity)?.find((choice) => stableJson(choice.params) === wanted);
 
   if (chosen !== undefined) {
     return chosen.label;

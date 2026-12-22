@@ -19,6 +19,7 @@ import {
   pageSchema,
   sceneOutcomeSchema,
   sceneRunSchema,
+  sceneUsersSchema,
   sceneViewSchema,
 } from '@nebulahome/contracts';
 import { createDatabase, schema, type Database } from '@nebulahome/db';
@@ -385,6 +386,46 @@ describe('trying part of a scene being edited', () => {
   });
 });
 
+describe('what applies a scene', () => {
+  it('names an automation that does deep inside, to who may read automations', async () => {
+    const { automations } = schema.registry;
+    const [automation] = await database.db
+      .insert(automations)
+      .values({
+        key: `${slug}_dusk`,
+        name: 'Dusk',
+        definition: {
+          triggers: [{ type: 'time', at: { kind: 'clock', time: '20:00' } }],
+          if: [],
+          then: [
+            {
+              type: 'if',
+              if: [],
+              then: [{ type: 'scene', sceneKey: `${slug}_evening` }],
+              else: [],
+            },
+          ],
+        },
+      })
+      .returning({ id: automations.id });
+    const read = [{ key: 'scene:read', scope: '*' }];
+    const all = [
+      ...read,
+      { key: 'automation:read', scope: '*' },
+      { key: 'alias:read', scope: '*' },
+    ];
+    const url = `/scenes/${sceneId}/users`;
+
+    expect(sceneUsersSchema.parse((await call(all, 'GET', url)).body)).toEqual({
+      automations: ['Dusk'],
+      aliases: [],
+    });
+    expect(sceneUsersSchema.parse((await call(read, 'GET', url)).body).automations).toEqual([]);
+
+    await database.db.delete(automations).where(eq(automations.id, automation?.id ?? ''));
+  });
+});
+
 describe('the times a scene was applied', () => {
   it('are read newest first, a page at a time, each with who applied it', async () => {
     const at = (minute: number) => new Date(Date.UTC(2026, 11, 1, 20, minute));
@@ -402,7 +443,10 @@ describe('the times a scene was applied', () => {
       })),
     );
 
-    const read = [{ key: 'scene:read', scope: '*' }];
+    const read = [
+      { key: 'scene:read', scope: '*' },
+      { key: 'history:read', scope: '*' },
+    ];
     const page = pageSchema(sceneRunSchema);
     const first = page.parse((await call(read, 'GET', `/scenes/${sceneId}/runs?limit=2`)).body);
     const next = page.parse(
@@ -410,6 +454,11 @@ describe('the times a scene was applied', () => {
         .body,
     );
     const view = await call(read, 'GET', `/scenes/${sceneId}`);
+
+    // A guest applies scenes and reads no history.
+    expect(
+      (await call([{ key: 'scene:read', scope: '*' }], 'GET', `/scenes/${sceneId}/runs`)).status,
+    ).toBe(403);
 
     expect(first.items.map((run) => [run.time, run.startedByName])).toEqual([
       [at(3), 'Scene tester'],

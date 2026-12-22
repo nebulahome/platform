@@ -13,7 +13,12 @@ import { useTranslation } from 'react-i18next';
 import { AppIcon, Button, copyText, playMotion, toast, useIsPhone } from '@nebulahome/ui';
 
 import { EditorFoot, EditorHead } from '@/routes/library/aliases/editor-frame';
-import { changedLines, formatCode, type CodeText } from '@/routes/library/editor/code/code-text';
+import {
+  changedLines,
+  formatCode,
+  notJson,
+  type CodeText,
+} from '@/routes/library/editor/code/code-text';
 import { isDirty, useEditorShell } from '@/routes/library/editor/document-store';
 
 const CodeEditor = lazy(async () => import('@/routes/library/editor/code/code-editor'));
@@ -42,6 +47,9 @@ export type CodeViewProps = {
 
   /** "Matches tree". */
   readonly sameWords: string;
+
+  /** Whether it is only to be read: the document is not this person's to change. */
+  readonly isReadOnly?: boolean;
 };
 
 /**
@@ -80,7 +88,17 @@ function CodeCard(
     readonly onLeft: () => void;
   },
 ) {
-  const { toCode, check, fileName, label, changedWords, sameWords, isLeaving, onLeft } = props;
+  const {
+    toCode,
+    check,
+    fileName,
+    label,
+    changedWords,
+    sameWords,
+    isReadOnly = false,
+    isLeaving,
+    onLeft,
+  } = props;
   const { t } = useTranslation();
   const codeText = useEditorShell((state) => state.codeText);
   const selectedId = useEditorShell((state) => state.selectedId);
@@ -166,7 +184,7 @@ function CodeCard(
     } catch (error) {
       toast.error({
         title: t('editor.code.fixFirst', 'Fix the code first'),
-        message: error instanceof Error ? error.message : String(error),
+        message: notJson(text, error),
       });
     }
   };
@@ -216,10 +234,12 @@ function CodeCard(
             <AppIcon id={read.ok ? 'check' : 'circle-x'} size={14} />
             {read.ok ? t('editor.code.valid', 'Valid') : t('editor.code.problem', 'Problem')}
           </span>
-          <Button variant="bare" size="compact" onClick={format}>
-            <AppIcon id="wand-sparkles" size={14} />
-            {t('editor.code.format', 'Format')}
-          </Button>
+          {isReadOnly ? null : (
+            <Button variant="bare" size="compact" onClick={format}>
+              <AppIcon id="wand-sparkles" size={14} />
+              {t('editor.code.format', 'Format')}
+            </Button>
+          )}
           <Button variant="ghost" size="compact" onClick={copy}>
             <AppIcon id="copy" size={14} />
             {t('editor.code.copy', 'Copy')}
@@ -231,6 +251,7 @@ function CodeCard(
             value={text}
             onChange={change}
             label={label}
+            isReadOnly={isReadOnly}
             band={lines === undefined ? null : [lines[0] + 1, lines[1] + 1]}
             onCursor={(line, column) => {
               setCursor({ line, column });

@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { AppIcon, Button, FileDrop, Modal, ModalActions, RadioGroup, toast } from '@nebulahome/ui';
 
 import { useEditorShellStore } from '@/routes/library/editor/document-store';
+import { undoAction } from '@/routes/library/editor/undo-action';
 
 /** What the import does with what is here: keeps it, or not. */
 export type ImportWay = 'append' | 'replace';
@@ -29,8 +30,8 @@ export type ImportDialogProps = {
   /** Reads a file dropped or chosen. */
   readonly onFile: (file: File) => void;
 
-  /** Edits the document; what the toast then says. */
-  readonly onApply: (way: ImportWay) => string;
+  /** Edits the document; what the toast then says, or null when it could not be, which it has said. */
+  readonly onApply: (way: ImportWay) => string | null;
 
   readonly onClose: () => void;
 };
@@ -51,17 +52,15 @@ export function ImportDialog(props: ImportDialogProps) {
   const apply = (): void => {
     const title = onApply(way);
 
+    if (title === null) {
+      return;
+    }
+
     onClose();
     toast.success({
       title,
       message: t('editor.import.saveToKeep', 'Save to apply changes.'),
-      action: {
-        label: t('common.undo', 'Undo'),
-        /** Takes the import back. */
-        onSelect: () => {
-          store.getState().undo();
-        },
-      },
+      action: undoAction(store),
     });
   };
 

@@ -138,7 +138,9 @@ describe('AutomationRow', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Failed · today / }));
 
-    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ showRun: 0 }));
+    expect(onOpen).toHaveBeenCalledWith(
+      expect.objectContaining({ showRun: expect.any(String) as string }),
+    );
 
     cleanup();
     renderRow(AUTOMATION);

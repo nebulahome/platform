@@ -34,6 +34,7 @@ import {
   integrationVendorViewSchema,
   sceneOutcomeSchema,
   sceneRunSchema,
+  sceneUsersSchema,
   sceneViewSchema,
   stateHistoryPointSchema,
   tagViewSchema,
@@ -83,6 +84,7 @@ import {
   type SceneRun,
   type SceneTryRequest,
   type SceneUpdate,
+  type SceneUsers,
   type SceneView,
   type StateHistoryPoint,
   type TagCreate,
@@ -379,6 +381,17 @@ export async function fetchSceneRuns(
     pageSchema(sceneRunSchema),
     { signal },
   );
+}
+
+/**
+ * Reads what applies a scene, of what the person may read.
+ *
+ * @param sceneId - Which.
+ * @param signal - Cancels the request.
+ * @returns The automations and the aliases, by name.
+ */
+export async function fetchSceneUsers(sceneId: string, signal?: AbortSignal): Promise<SceneUsers> {
+  return apiRequest(`/scenes/${sceneId}/users`, sceneUsersSchema, { signal });
 }
 
 /**

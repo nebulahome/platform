@@ -95,7 +95,8 @@ export function IdentityIsland(props: IdentityIslandProps) {
     <Island
       ref={ref}
       label={label}
-      className="absolute top-4 left-[calc(var(--rail-inset,0px)+16px)] z-10 pr-2 max-sm:top-2.5 max-sm:right-2.5 max-sm:left-[calc(var(--rail-inset,0px)+10px)]"
+      // `--identity-most`: what the actions island leaves it, once it has folded all it can.
+      className="absolute top-4 left-[calc(var(--rail-inset,0px)+16px)] z-10 max-w-(--identity-most) pr-2 max-sm:top-2.5 max-sm:right-2.5 max-sm:left-[calc(var(--rail-inset,0px)+10px)] max-sm:max-w-none"
     >
       <IconButton label={backLabel} title={backLabel} onClick={onBack}>
         <AppIcon id="chevron-left" size={16} />
@@ -108,7 +109,7 @@ export function IdentityIsland(props: IdentityIslandProps) {
           <DeviceIcon icon={drawing} size={16} />
         )}
       </IconWell>
-      <span className="flex min-w-0 flex-col pr-2 pl-1 leading-[1.2] max-sm:grow">
+      <span className="flex min-w-0 flex-col overflow-x-clip pr-2 pl-1 leading-[1.2] max-sm:grow">
         <b className="truncate text-[15px] font-medium tracking-[-0.01em]">{name}</b>
         <small
           ref={subtitle}

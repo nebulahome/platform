@@ -4,6 +4,7 @@
  * selected block is drawn as a band over its lines (Appendix C §13.3). The ids the editor gives
  * blocks live beside the draft, never in it, so there are none to strip.
  */
+import { translate } from '@/i18n/messages';
 import { blockIdOf } from '@/lib/block-ids';
 
 /** The document as text, and where each block is in it. */
@@ -116,4 +117,21 @@ export function changedLines(text: string, generated: string): number {
     edited.reduce((count, line, index) => count + (line === own[index] ? 0 : 1), 0) +
     Math.max(0, own.length - edited.length)
   );
+}
+
+/**
+ * What is wrong with text that is not JSON, and where: the browser's own words for it are English,
+ * and count characters from the start.
+ *
+ * @param text - The text.
+ * @param error - What reading it threw.
+ * @returns "Not valid JSON, at line 12".
+ */
+export function notJson(text: string, error: unknown): string {
+  const at = /position (\d+)/u.exec(error instanceof Error ? error.message : '')?.[1];
+  const before = at === undefined ? text : text.slice(0, Number(at));
+
+  return translate('editor.code.notJson', 'Not valid JSON, at line {{line}}', {
+    line: before.split('\n').length,
+  });
 }

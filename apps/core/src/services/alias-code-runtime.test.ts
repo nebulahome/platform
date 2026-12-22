@@ -82,7 +82,7 @@ describe('the alias code runtime', () => {
   };
 
   beforeEach(() => {
-    vi.mocked(storeMemory).mockReset().mockResolvedValue(undefined);
+    vi.mocked(storeMemory).mockReset().mockResolvedValue(true);
     vi.mocked(loadEntityLabels).mockReset().mockResolvedValue(new Map());
     vi.mocked(loadHouse).mockReset().mockResolvedValue({ timeZone: 'Europe/Rome', position: null });
 
@@ -191,6 +191,51 @@ describe('the alias code runtime', () => {
     expect(await run(aliasOf(COUNTER, {}))).toEqual({ value: 1 });
     await runtime.flush();
     expect(vi.mocked(storeMemory).mock.lastCall?.[2]).toEqual({ n: 1 });
+  });
+
+  it('writes one mem after the other, each over what the row held before it', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+
+    let finishFirst: ((isWritten: boolean) => void) | undefined;
+
+    vi.mocked(storeMemory).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishFirst = resolve;
+      }),
+    );
+
+    const alias = aliasOf(COUNTER, { n: 5 });
+
+    await run(alias);
+    await vi.advanceTimersByTimeAsync(0);
+    await run(alias);
+
+    const flushed = runtime.flush();
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(vi.mocked(storeMemory)).toHaveBeenCalledTimes(1);
+
+    finishFirst?.(true);
+    await flushed;
+    expect(vi.mocked(storeMemory).mock.calls.map((call) => call.slice(2))).toEqual([
+      [{ n: 6 }, '{"n":5}'],
+      [{ n: 7 }, '{"n":6}'],
+    ]);
+  });
+
+  it('knows its own mem when the row gives the keys back in another order', async () => {
+    const code = `def value():
+    mem["total"] = (mem["total"] or 0) + 1
+    mem["at"] = 1
+    return mem["total"]
+`;
+
+    expect(await run(aliasOf(code))).toEqual({ value: 1 });
+    await runtime.flush();
+    expect(await run(aliasOf(code, { total: 1, at: 1 }))).toEqual({ value: 2 });
+
+    // Two is not written yet.
+    expect(await run(aliasOf(code, { at: 1, total: 1 }))).toEqual({ value: 3 });
   });
 
   it('says whether the code reads the time', () => {

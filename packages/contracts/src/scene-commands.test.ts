@@ -217,6 +217,47 @@ describe('restoreCommandsFor', () => {
     ]);
   });
 
+  it('ends a preset given to a thermostat that ran none, beside its target', () => {
+    const before: CapabilityState = {
+      thermostat: { mode: 'heat', action: 'idle', targetTemperature: 20, preset: null },
+    };
+    const away = step('thermostat', 'set_preset', { preset: 'away' });
+    const none = step('thermostat', 'set_preset', { preset: null });
+
+    expect(restoreCommandsFor(before, [away], PLAIN)).toEqual([none]);
+    expect(
+      restoreCommandsFor(
+        before,
+        [step('thermostat', 'set_target', { temperature: 16 }), away],
+        PLAIN,
+      ),
+    ).toEqual([step('thermostat', 'set_target', { temperature: 20 }), none]);
+  });
+
+  it('gives back the target that was moved, also to a thermostat that reports a range', () => {
+    const target = step('thermostat', 'set_target', { temperature: 25 });
+    const range = step('thermostat', 'set_target_range', { low: 10, high: 12 });
+
+    expect(restoreCommandsFor(FULL, [target], PLAIN)).toEqual([
+      step('thermostat', 'set_target', { temperature: 21 }),
+    ]);
+    expect(restoreCommandsFor(FULL, [range], PLAIN)).toEqual([
+      step('thermostat', 'set_target_range', { low: 19, high: 24 }),
+    ]);
+  });
+
+  it('stops a player that had nothing on, or pauses one that cannot stop', () => {
+    const before: CapabilityState = {
+      media_player: { playback: 'idle', volume: 30, isMuted: false },
+    };
+    const play = step('media_player', 'play');
+
+    expect(restoreCommandsFor(before, [play], PLAIN)).toEqual([step('media_player', 'stop')]);
+    expect(restoreCommandsFor(before, [play], () => ({ canStop: false }))).toEqual([
+      step('media_player', 'pause'),
+    ]);
+  });
+
   it('has nothing to put back for what it cannot read', () => {
     expect(restoreCommandsFor({}, [step('on_off', 'turn_on')], PLAIN)).toEqual([]);
     expect(restoreCommandsFor(FULL, [step('button', 'press')], PLAIN)).toEqual([]);
@@ -244,6 +285,23 @@ describe('isAlreadySo', () => {
     expect(
       isAlreadySo(FULL, step('thermostat', 'set_target_range', { low: 19.5, high: 24 }), PLAIN),
     ).toBe(false);
+  });
+
+  it('goes round the colour wheel, and knows no effect and no preset', () => {
+    const red = step('color_hs', 'set_color', { hue: 0, saturation: 100 });
+
+    expect(isAlreadySo({ color_hs: { hue: 359.5, saturation: 100 } }, red, PLAIN)).toBe(true);
+    expect(isAlreadySo({ color_hs: { hue: 180, saturation: 100 } }, red, PLAIN)).toBe(false);
+    expect(
+      isAlreadySo(
+        { thermostat: { mode: 'heat', action: 'idle', targetTemperature: 20, preset: null } },
+        step('thermostat', 'set_preset', { preset: null }),
+        PLAIN,
+      ),
+    ).toBe(true);
+    expect(isAlreadySo(FULL, step('thermostat', 'set_preset', { preset: null }), PLAIN)).toBe(
+      false,
+    );
   });
 
   it('is not so for a colour while the lamp shows its white, nor for an effect it runs', () => {
