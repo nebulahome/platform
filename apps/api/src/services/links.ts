@@ -349,16 +349,10 @@ async function usesOf(
     return used;
   }
 
-  const { automations, scenes, sceneEntities, aliases, aliasReads, entities, dashboards } =
-    schema.registry;
-  const rowIds = rows.map((row) => row.rowId);
+  const { automations, scenes, aliases, aliasReads, entities, dashboards } = schema.registry;
   const [automationRows, sceneRows, aliasRows, dashboardRows] = await Promise.all([
     db.select({ name: automations.name, definition: automations.definition }).from(automations),
-    db
-      .select({ name: scenes.name, rowId: sceneEntities.entityId })
-      .from(sceneEntities)
-      .innerJoin(scenes, eq(scenes.id, sceneEntities.sceneId))
-      .where(inArray(sceneEntities.entityId, rowIds)),
+    db.select({ name: scenes.name, members: scenes.members }).from(scenes),
     db
       .select({ name: entities.name, address: aliasReads.entityId })
       .from(aliasReads)
@@ -378,9 +372,9 @@ async function usesOf(
       automations: automationRows
         .filter((automation) => mentions(automation.definition, row.entityId) > 0)
         .map((automation) => automation.name),
-      scenes: [
-        ...new Set(sceneRows.filter((scene) => scene.rowId === row.rowId).map((s) => s.name)),
-      ],
+      scenes: sceneRows
+        .filter((scene) => mentions(scene.members, row.entityId) > 0)
+        .map((scene) => scene.name),
       aliases: [
         ...new Set(aliasRows.filter((alias) => alias.address === row.entityId).map((a) => a.name)),
       ],

@@ -50,6 +50,7 @@ const USE_ACTIONS: readonly AuditAction[] = [
   'entity.command',
   'modbus.test_write',
   'scene.apply',
+  'scene.try',
   'serial.console.open',
   'sso.provider_down',
   'sso.provider_up',

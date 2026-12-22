@@ -38,8 +38,10 @@ import {
   pageQuerySchema,
   pageSchema,
   triggerAutomationReplySchema,
-  sceneApplyResultSchema,
   sceneCreateSchema,
+  sceneOutcomeSchema,
+  sceneRunSchema,
+  sceneTryRequestSchema,
   sceneUpdateSchema,
   sceneViewSchema,
   type AliasDetail,
@@ -55,7 +57,9 @@ import {
   type AutomationTestReply,
   type AutomationView,
   type Page,
-  type SceneApplyResult,
+  type Identity,
+  type SceneOutcome,
+  type SceneRun,
   type SceneView,
   type TriggerAutomationReply,
 } from '@nebulahome/contracts';
@@ -92,24 +96,41 @@ import {
 } from '../services/automations-core.js';
 import {
   createAutomation,
-  createScene,
   deleteAutomation,
-  deleteScene,
   listAutomationRuns,
   listAutomations,
-  listScenes,
   readAutomation,
   readAutomationHouse,
   updateAutomation,
-  updateScene,
 } from '../services/registry.js';
-import { applyScene } from '../services/scene-apply.js';
+import { applyScene, tryScene, type ApplySceneOptions } from '../services/scene-apply.js';
+import {
+  createScene,
+  deleteScene,
+  listScenes,
+  listSceneRuns,
+  readScene,
+  updateScene,
+} from '../services/scenes.js';
 
 /** Which automation a request is about. */
 const automationParamsSchema = z.object({ automationId: z.uuid() });
 
 /** Which scene a request is about. */
 const sceneParamsSchema = z.object({ sceneId: z.uuid() });
+
+/**
+ * How many entities took what a scene sent and how many did not, for the audit log.
+ *
+ * @param outcome - How it went.
+ * @returns The counts.
+ */
+function tallyOf(outcome: SceneOutcome): { applied: number; failed: number } {
+  const applied = outcome.entities.filter((entity) => entity.result === 'ok').length;
+  const skipped = outcome.entities.filter((entity) => entity.result === 'skipped').length;
+
+  return { applied, failed: outcome.entities.length - applied - skipped };
+}
 
 /**
  * Registers the configuration read endpoints.
@@ -291,13 +312,106 @@ export function registerRegistryRoutes(environment: RouteEnvironment, context: A
   defineRoute(
     environment,
     {
+      method: 'GET',
+      url: '/scenes/:sceneId',
+      summary: 'Read one scene',
+      tag: 'Library',
+      permission: 'scene:read',
+      params: sceneParamsSchema,
+      response: sceneViewSchema,
+    },
+
+    /**
+     * Reads one scene.
+     *
+     * @param route - The id and who is asking.
+     * @returns The scene.
+     */
+    async (route): Promise<SceneView> => {
+      requirePermission(route.identity, 'scene:read');
+
+      return readScene(context.db, route.params.sceneId);
+    },
+  );
+
+  defineRoute(
+    environment,
+    {
+      method: 'GET',
+      url: '/scenes/:sceneId/runs',
+      summary: 'Read the times a scene was applied, newest first',
+      tag: 'Library',
+      permission: 'scene:read',
+      params: sceneParamsSchema,
+      query: pageQuerySchema,
+      response: pageSchema(sceneRunSchema),
+    },
+
+    /**
+     * Reads one page of the times a scene was applied, each with how every entity fared.
+     *
+     * @param route - The id, the page and who is asking.
+     * @returns The page, newest first.
+     */
+    async (route): Promise<Page<SceneRun>> => {
+      requirePermission(route.identity, 'scene:read');
+
+      return listSceneRuns(context.db, route.params.sceneId, {
+        limit: route.query.limit,
+        ...(route.query.cursor === undefined ? {} : { cursor: route.query.cursor }),
+      });
+    },
+  );
+
+  /**
+   * What applying or trying a scene needs of the request.
+   *
+   * @param route - Who asked, and from where.
+   * @param about - What the audit log says each command came from.
+   * @returns The bus, the caller, the time it may take, and where audited commands go.
+   */
+  const applyOptions = (
+    route: Parameters<typeof auditOrigin>[0] & {
+      readonly identity: Identity;
+      readonly request: { readonly traceId: string };
+    },
+    about: Readonly<Record<string, string>>,
+  ): ApplySceneOptions => ({
+    client: requireBus(context, about),
+    identity: route.identity,
+    traceId: route.request.traceId,
+    deadlineMs: context.config.API_SCENE_APPLY_TIMEOUT_MS,
+
+    /**
+     * Records a lock or an unlock the scene sent, as the command route records one sent by hand,
+     * with the scene it came from.
+     *
+     * @param entityId - Which entity.
+     * @param capability - Which capability.
+     * @param command - Which command.
+     */
+    recordCommand: async (entityId, capability, command): Promise<void> => {
+      await context.audit.record({
+        action: 'entity.command',
+        resourceType: 'entity',
+        resourceId: entityId,
+        result: 'success',
+        ...auditOrigin(route),
+        details: { capability, command, ...about },
+      });
+    },
+  });
+
+  defineRoute(
+    environment,
+    {
       method: 'POST',
       url: '/scenes/:sceneId/apply',
       summary: 'Apply a scene',
       tag: 'Library',
       permission: 'scene:apply',
       params: sceneParamsSchema,
-      response: sceneApplyResultSchema,
+      response: sceneRunSchema,
 
       // An action, not a creation: nothing is made that a `Location` could name.
       successStatus: 200,
@@ -306,56 +420,74 @@ export function registerRegistryRoutes(environment: RouteEnvironment, context: A
     /**
      * Applies a scene.
      *
-     * `core` sends the commands; the members the caller may not control are left alone.
+     * `core` sends the commands; the entities the caller may not control are left alone.
      * Acknowledgements mean the adapter accepted each command; this does not wait for the
      * device to converge.
      *
      * @param route - The id and who is asking.
-     * @returns How each member fared.
+     * @returns How each entity fared.
      */
-    async (route): Promise<SceneApplyResult> => {
+    async (route): Promise<SceneRun> => {
       requirePermission(route.identity, 'scene:apply');
 
-      const bus = requireBus(context, { sceneId: route.params.sceneId });
-      const result = await applyScene(context.db, route.params.sceneId, {
-        client: bus,
-        identity: route.identity,
-        traceId: route.request.traceId,
-        deadlineMs: context.config.API_SCENE_APPLY_TIMEOUT_MS,
-
-        /**
-         * Records a lock or an unlock the scene sent, as the command route records one sent
-         * by hand, with the scene it came from.
-         *
-         * @param entityId - Which entity.
-         * @param capability - Which capability.
-         * @param command - Which command.
-         */
-        recordCommand: async (entityId, capability, command): Promise<void> => {
-          await context.audit.record({
-            action: 'entity.command',
-            resourceType: 'entity',
-            resourceId: entityId,
-            result: 'success',
-            identity: route.identity,
-            ipAddress: route.request.ip,
-            userAgent: route.request.headers['user-agent'] ?? null,
-            traceId: route.request.traceId,
-            details: { capability, command, sceneId: route.params.sceneId },
-          });
-        },
-      });
+      const { sceneId } = route.params;
+      const run = await applyScene(context.db, sceneId, applyOptions(route, { sceneId }));
 
       await context.audit.record({
         action: 'scene.apply',
         resourceType: 'scene',
-        resourceId: route.params.sceneId,
+        resourceId: sceneId,
         result: 'success',
         ...auditOrigin(route),
-        details: { applied: result.applied, failed: result.failed },
+        details: tallyOf(run),
       });
 
-      return result;
+      return run;
+    },
+  );
+
+  defineRoute(
+    environment,
+    {
+      method: 'POST',
+      url: '/scenes/try',
+      summary: 'Try part of a scene being edited',
+      tag: 'Library',
+      permission: 'scene:write',
+      body: sceneTryRequestSchema,
+      response: sceneOutcomeSchema,
+
+      // A question answered, not something made.
+      successStatus: 200,
+    },
+
+    /**
+     * Tries some members of a scene as the editor holds them, saved or not. The commands really
+     * go out, so it also takes the right to apply scenes, and what each entity allows.
+     *
+     * @param route - The members, which to try, and who is asking.
+     * @returns How each entity fared.
+     */
+    async (route): Promise<SceneOutcome> => {
+      requirePermission(route.identity, 'scene:write');
+      requirePermission(route.identity, 'scene:apply');
+
+      const outcome = await tryScene(
+        context.db,
+        route.body,
+        applyOptions(route, { via: 'scene.try' }),
+      );
+
+      await context.audit.record({
+        action: 'scene.try',
+        resourceType: 'scene',
+        resourceId: null,
+        result: 'success',
+        ...auditOrigin(route),
+        details: tallyOf(outcome),
+      });
+
+      return outcome;
     },
   );
 

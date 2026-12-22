@@ -5,7 +5,7 @@
  * which is exactly right for what the route tests assert: a configuration is checked against
  * the bundle before a row is touched, and the catalogue comes from the hub. What the hub is given and what comes back from it is the whole of the interest.
  */
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -18,9 +18,15 @@ import { FakeTransport } from '@nebulahome/bus/testing';
 import { resolveDataLayout } from '@nebulahome/config';
 import {
   applySceneRequestSchema,
-  capabilityStateSchema,
   commandNameOf,
-  commandsForTargetState,
+  houseChecks,
+  missingOf,
+  ownersOf,
+  parseEntityId,
+  referencesOfScene,
+  sceneMemberKey,
+  sceneMembersSchema,
+  targetHouseFromRows,
   cancelAutomationTestRequestSchema,
   CORE_APPLY_SCENE_METHOD,
   CORE_CANCEL_AUTOMATION_TEST_METHOD,
@@ -200,8 +206,9 @@ import {
   type UnregisterDeviceRequest,
   type VendorUiReply,
   type BackupStatus,
+  type SceneEntityOutcome,
 } from '@nebulahome/contracts';
-import { schema, sealSecret, secretsKeyFrom } from '@nebulahome/db';
+import { readTargetHouseRows, schema, sealSecret, secretsKeyFrom } from '@nebulahome/db';
 import { createLogger } from '@nebulahome/logging';
 
 import { Authenticator } from '../auth/authenticator.js';
@@ -1446,54 +1453,64 @@ export async function buildTestServer(
       busSubjects.service(CORE_SERVICE, CORE_APPLY_SCENE_METHOD),
       applySceneRequestSchema,
 
-      // Applies as `core` would: the members it was not told to skip get the commands their
-      // targets produce, recorded in `commanded` as the command subject would have.
+      // Applies as `core` would: each entity follows its closest member, those the caller may not
+      // control are sent nothing, and the rest is recorded in `commanded` as the command subject
+      // would have.
       async (request): Promise<ApplySceneReply> => {
         scenesApplied.push(request);
 
-        const rows =
-          database === undefined
+        const { scene, mayControl } = request;
+        const [row] =
+          database === undefined || !('id' in scene)
             ? []
             : await database
-                .select({
-                  entityId: schema.registry.entities.entityId,
-                  targetState: schema.registry.sceneEntities.targetState,
-                })
-                .from(schema.registry.sceneEntities)
-                .innerJoin(
-                  schema.registry.entities,
-                  eq(schema.registry.entities.id, schema.registry.sceneEntities.entityId),
-                )
-                .where(eq(schema.registry.sceneEntities.sceneId, request.sceneId));
-        const skipped = new Map(
-          request.skip.map((entry) => [String(entry.entityId), entry.reason]),
+                .select({ members: schema.registry.scenes.members })
+                .from(schema.registry.scenes)
+                .where(eq(schema.registry.scenes.id, scene.id));
+        const members =
+          'id' in scene ? sceneMembersSchema.parse(row?.members ?? []) : scene.members;
+        const house = targetHouseFromRows(
+          database === undefined
+            ? { entities: [], areas: [], tagKeys: [] }
+            : await readTargetHouseRows(database),
         );
-        const members = rows.map((row) => {
-          const reason = skipped.get(row.entityId);
+        const missing = missingOf(referencesOfScene(members), houseChecks(house));
 
-          if (reason !== undefined) {
-            return { entityId: row.entityId, ok: false, error: reason, sent: [] };
-          }
+        if (missing.entities.length > 0) {
+          throw new ConflictError(
+            `The scene names things that do not exist: ${missing.entities.join(', ')}`,
+          );
+        }
 
-          const sent = commandsForTargetState(capabilityStateSchema.parse(row.targetState));
+        const allowed = new Set<string>(mayControl);
+        const sent: ApplySceneReply['sent'] = [];
+        const entities = [...ownersOf(members, house)].map(
+          ([entityId, member]): SceneEntityOutcome => {
+            const outcome = { entityId, member: sceneMemberKey(member.target) };
 
-          for (const entry of sent) {
-            commanded.push({
-              entityId: row.entityId,
-              capability: entry.capability,
-              command: commandNameOf(entry.command),
-            });
-          }
+            if (!allowed.has(entityId)) {
+              return { ...outcome, result: 'failed', error: 'You may not control this entity' };
+            }
 
-          return { entityId: row.entityId, ok: true, error: null, sent };
-        });
-        const applied = members.filter((member) => member.ok).length;
+            for (const { capability, params } of member.commands) {
+              sent.push({ entityId: parseEntityId(entityId), capability, command: params });
+              commanded.push({ entityId, capability, command: commandNameOf(params) });
+            }
+
+            return { ...outcome, result: 'ok' };
+          },
+        );
+        const failed = entities.filter((entity) => entity.result === 'failed').length;
 
         return {
-          sceneId: request.sceneId,
-          applied,
-          failed: members.length - applied,
-          members: members as ApplySceneReply['members'],
+          runId: 'id' in scene ? randomUUID() : null,
+          time: new Date(),
+          outcome: {
+            result: failed === 0 ? 'applied' : failed === entities.length ? 'failed' : 'partial',
+            durationMs: 1,
+            entities,
+          },
+          sent,
         };
       },
     ),

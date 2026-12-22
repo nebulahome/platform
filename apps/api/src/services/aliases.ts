@@ -754,19 +754,13 @@ export async function entityUsersOf(
     return { automations: [], scenes: [], dashboards: [], readers: [], commanders: [] };
   }
 
-  const { automations, scenes, sceneEntities, entities, dashboards, aliases, aliasReads } =
-    schema.registry;
+  const { automations, scenes, entities, dashboards, aliases, aliasReads } = schema.registry;
   const addresses = [...entityIds];
   const [automationRows, sceneRows, dashboardRows, readerRows, aliasRows] = await Promise.all([
     db
       .select({ id: automations.id, name: automations.name, definition: automations.definition })
       .from(automations),
-    db
-      .selectDistinct({ id: scenes.id, name: scenes.name })
-      .from(sceneEntities)
-      .innerJoin(scenes, eq(scenes.id, sceneEntities.sceneId))
-      .innerJoin(entities, eq(entities.id, sceneEntities.entityId))
-      .where(inArray(entities.entityId, addresses)),
+    db.select({ id: scenes.id, name: scenes.name, members: scenes.members }).from(scenes),
     db
       .select({ id: dashboards.id, name: dashboards.name, layout: dashboards.layout })
       .from(dashboards),
@@ -803,7 +797,9 @@ export async function entityUsersOf(
     automations: automationRows
       .filter((row) => names(row.definition))
       .map((row) => ({ id: row.id, name: row.name })),
-    scenes: sceneRows.map((row) => ({ id: row.id, name: row.name })),
+    scenes: sceneRows
+      .filter((row) => names(row.members))
+      .map((row) => ({ id: row.id, name: row.name })),
     dashboards: dashboardRows
       .filter((row) => names(row.layout))
       .map((row) => ({ id: row.id, name: row.name })),
