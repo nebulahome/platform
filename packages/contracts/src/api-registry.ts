@@ -411,6 +411,15 @@ export const sceneViewSchema = z.object({
 /** A scene. */
 export type SceneView = z.output<typeof sceneViewSchema>;
 
+/** What applies a scene, by kind and name: what fails at that step if it goes. */
+export const sceneUsersSchema = z.object({
+  automations: z.array(z.string()),
+  aliases: z.array(z.string()),
+});
+
+/** What applies a scene. */
+export type SceneUsers = z.output<typeof sceneUsersSchema>;
+
 /** How an automation handles a second trigger while it is still running. */
 export const AUTOMATION_MODES = ['single', 'restart', 'queued', 'parallel'] as const;
 

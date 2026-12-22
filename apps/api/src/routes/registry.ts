@@ -43,6 +43,7 @@ import {
   sceneRunSchema,
   sceneTryRequestSchema,
   sceneUpdateSchema,
+  sceneUsersSchema,
   sceneViewSchema,
   type AliasDetail,
   type AliasFile,
@@ -60,11 +61,12 @@ import {
   type Identity,
   type SceneOutcome,
   type SceneRun,
+  type SceneUsers,
   type SceneView,
   type TriggerAutomationReply,
 } from '@nebulahome/contracts';
 
-import { requirePermission } from '../auth/permissions.js';
+import { isPermitted, requirePermission } from '../auth/permissions.js';
 import type { ApiContext } from '../context.js';
 import { collectionSchema } from '../http/collection.js';
 import { defineRoute, type RouteEnvironment } from '../http/route.js';
@@ -110,6 +112,7 @@ import {
   listScenes,
   listSceneRuns,
   readScene,
+  sceneUsersOf,
   updateScene,
 } from '../services/scenes.js';
 
@@ -330,6 +333,38 @@ export function registerRegistryRoutes(environment: RouteEnvironment, context: A
       requirePermission(route.identity, 'scene:read');
 
       return readScene(context.db, route.params.sceneId);
+    },
+  );
+
+  defineRoute(
+    environment,
+    {
+      method: 'GET',
+      url: '/scenes/:sceneId/users',
+      summary: 'Read what applies a scene',
+      tag: 'Library',
+      permission: 'scene:read',
+      params: sceneParamsSchema,
+      response: sceneUsersSchema,
+    },
+
+    /**
+     * Names the automations and the aliases that apply a scene, those of them the caller may read.
+     *
+     * @param route - The id and who is asking.
+     * @returns Their names.
+     */
+    async (route): Promise<SceneUsers> => {
+      const { permissions } = route.identity;
+
+      requirePermission(route.identity, 'scene:read');
+
+      const users = await sceneUsersOf(context.db, route.params.sceneId);
+
+      return {
+        automations: isPermitted(permissions, 'automation:read') ? users.automations : [],
+        aliases: isPermitted(permissions, 'alias:read') ? users.aliases : [],
+      };
     },
   );
 

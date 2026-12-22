@@ -19,6 +19,7 @@ import {
   pageSchema,
   sceneOutcomeSchema,
   sceneRunSchema,
+  sceneUsersSchema,
   sceneViewSchema,
 } from '@nebulahome/contracts';
 import { createDatabase, schema, type Database } from '@nebulahome/db';
@@ -382,6 +383,46 @@ describe('trying part of a scene being edited', () => {
     expect(commanded).toEqual([
       { entityId: porchEntityId, capability: 'on_off', command: 'turn_on' },
     ]);
+  });
+});
+
+describe('what applies a scene', () => {
+  it('names an automation that does deep inside, to who may read automations', async () => {
+    const { automations } = schema.registry;
+    const [automation] = await database.db
+      .insert(automations)
+      .values({
+        key: `${slug}_dusk`,
+        name: 'Dusk',
+        definition: {
+          triggers: [{ type: 'time', at: { kind: 'clock', time: '20:00' } }],
+          if: [],
+          then: [
+            {
+              type: 'if',
+              if: [],
+              then: [{ type: 'scene', sceneKey: `${slug}_evening` }],
+              else: [],
+            },
+          ],
+        },
+      })
+      .returning({ id: automations.id });
+    const read = [{ key: 'scene:read', scope: '*' }];
+    const all = [
+      ...read,
+      { key: 'automation:read', scope: '*' },
+      { key: 'alias:read', scope: '*' },
+    ];
+    const url = `/scenes/${sceneId}/users`;
+
+    expect(sceneUsersSchema.parse((await call(all, 'GET', url)).body)).toEqual({
+      automations: ['Dusk'],
+      aliases: [],
+    });
+    expect(sceneUsersSchema.parse((await call(read, 'GET', url)).body).automations).toEqual([]);
+
+    await database.db.delete(automations).where(eq(automations.id, automation?.id ?? ''));
   });
 });
 
