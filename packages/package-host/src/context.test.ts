@@ -30,10 +30,10 @@ import {
   SUPERVISOR_SERVICE,
   syncPackageRequestSchema,
   type SyncPackageRequest,
-  type EntityDisplay,
 } from '@nebulahome/contracts';
 import { createLogger } from '@nebulahome/logging';
 import { defineEntityType, field } from '@nebulahome/package-sdk';
+import type { CapabilityEntityInput } from '@nebulahome/package-sdk/server';
 
 import { createPackageContext, type PackageContextHandle } from './context.js';
 
@@ -274,7 +274,7 @@ describe("a package's context", () => {
       fields: {
         readonly deviceClass?: string;
         readonly unitOfMeasurement?: string;
-        readonly display?: EntityDisplay;
+        readonly display?: NonNullable<CapabilityEntityInput['display']>;
       },
     ) => ({
       domain: 'sensor' as const,

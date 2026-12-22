@@ -15,7 +15,8 @@ has 2.1.0, and says so in its manifest (`"sdk": "^2.1.0"`).
   every class, so the same quantity reads the same whoever reports it. Use `display` to insist.
 - **`useFormatReading()`** in `/ui` (interface contract 2.2): writes a reading as the whole interface
   does - `format(entity).text` is `1.5 GB` - in the closest unit, or what its owner chose, and in the
-  units of the house. `EntityView.unitOfMeasurement` stays the stored unit, to compute with.
+  units of the house. `format.change(entity, delta)` writes a difference, which a temperature needs.
+  `EntityView.unitOfMeasurement` stays the stored unit, to compute with.
 - **Fixed:** `EntityView.displayPrecision` was always null.
 
 ## 2.0.0

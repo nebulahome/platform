@@ -29,7 +29,7 @@ import { defineMessage, type Message, text, translate } from '@/i18n/messages';
 import { isPasswordText, miredsToKelvin } from '@/library/entity-control';
 import {
   formatReading,
-  storedUnitOf,
+  formatSetting,
   temperatureText,
   type ReadingEntity,
 } from '@/library/reading-format';
@@ -192,23 +192,6 @@ export const BINARY_WORDS: Readonly<Record<string, readonly [on: Message, off: M
     defineMessage('library.entityReading.upToDate', 'Up to date'),
   ],
 };
-
-/**
- * A number a person sets, with its unit: as the entity takes it, never converted.
- *
- * @param value - The number.
- * @param unit - Its unit, when it has one.
- * @returns "42 lx", "87%", "16 A".
- */
-function withUnit(value: number, unit: string | null): string {
-  const figure = numbers().format(value);
-
-  if (unit === null || unit === '') {
-    return figure;
-  }
-
-  return unit === '%' ? `${figure}%` : `${figure} ${unit}`;
-}
 
 /** A state's own word, for the states every device of a kind shares; others are capitalised. */
 const STATE_WORDS: Readonly<Record<string, Message>> = {
@@ -452,7 +435,7 @@ export function describeState(
   }
 
   if (value.number?.value != null) {
-    parts.push(withUnit(value.number.value, storedUnitOf(entity)));
+    parts.push(formatSetting(value.number.value, entity).text);
   }
 
   if (value.time_of_day?.value != null) {

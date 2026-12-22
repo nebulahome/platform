@@ -107,7 +107,13 @@ import { useMediaQuery } from '@/lib/use-media-query';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { commandEntity, fetchDevices, fetchEntities, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { NO_READING } from '@/library/entity-reading';
-import { formatReading, type ReadingEntity } from '@/library/reading-format';
+import {
+  formatChange,
+  formatReading,
+  formatSetting,
+  type ReadingEntity,
+  type ReadingText,
+} from '@/library/reading-format';
 import { useLive, type LiveReading } from '@/live/live-store';
 import { newPageId, packageLive } from '@/live/package-live';
 import { usePreferences } from '@/settings/preferences';
@@ -760,7 +766,27 @@ function useFormatReading(): FormatReading {
   return useMemo(() => {
     const byId = new Map((entities ?? []).map((entity) => [String(entity.entityId), entity]));
 
-    return (entity, value, unit) => {
+    /**
+     * What an entity's numbers are written from: a thermostat's are temperatures, whatever its row
+     * says.
+     *
+     * @param entity - The entity, as the SDK shows it.
+     * @returns Its class, its unit and what its owner chose.
+     */
+    const readAs = (entity: EntityView): ReadingEntity =>
+      entity.capabilities.thermostat === undefined
+        ? (byId.get(entity.entityId) ?? entity)
+        : THERMOSTAT;
+
+    /**
+     * Writes a number of an entity.
+     *
+     * @param entity - The entity.
+     * @param value - The number; its reading now when left out.
+     * @param unit - The unit to write it in, when it is to match others.
+     * @returns The reading.
+     */
+    const write = (entity: EntityView, value?: number, unit?: string | null): ReadingText => {
       const { sensor_numeric: sensor, thermostat, number: setting } = entity.state;
       const number =
         value ?? sensor?.value ?? thermostat?.currentTemperature ?? setting?.value ?? undefined;
@@ -769,14 +795,21 @@ function useFormatReading(): FormatReading {
         return { figure: NO_READING, unit: null, text: NO_READING };
       }
 
-      return formatReading(
-        number,
-        entity.capabilities.thermostat === undefined
-          ? (byId.get(entity.entityId) ?? entity)
-          : THERMOSTAT,
-        unit,
-      );
+      return entity.capabilities.number === undefined
+        ? formatReading(number, readAs(entity), unit)
+        : formatSetting(number, entity);
     };
+
+    return Object.assign(write, {
+      /**
+       * Writes how far a reading moved.
+       *
+       * @param entity - The entity.
+       * @param change - The difference.
+       * @returns It, or null when it rounds to nothing.
+       */
+      change: (entity: EntityView, change: number) => formatChange(change, readAs(entity)),
+    });
   }, [entities]);
 }
 

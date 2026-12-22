@@ -314,6 +314,13 @@ describe('useFormatReading', () => {
     expect(format(first, 300).text).toBe('300 W');
     expect(format(first, 300, format(first, 3000).unit).text).toBe('0.3 kW');
 
+    // A difference is not a temperature, and a number a person sets is never scaled.
+    expect(format.change(thermostat, -0.5)?.text).toBe('0.5 °C');
+    expect(format.change(first, 0.0001)).toBeNull();
+    expect(
+      format({ ...first, capabilities: { number: { min: 0, max: 6000, step: 1 } } }, 1500).text,
+    ).toBe('1,500 W');
+
     // What an extension computes with stays as it is stored.
     expect([first.unitOfMeasurement, first.displayPrecision]).toEqual(['W', 0]);
   });

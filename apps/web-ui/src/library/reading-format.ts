@@ -237,6 +237,21 @@ export function readingUnit(value: number, entity: ReadingEntity): string | null
 }
 
 /**
+ * Puts a figure and its unit together, close up for a percentage.
+ *
+ * @param figure - The figure, written.
+ * @param unit - Its unit, or null.
+ * @returns The reading.
+ */
+function withUnit(figure: string, unit: string | null): ReadingText {
+  return {
+    figure,
+    unit,
+    text: unit === null ? figure : unit === '%' ? `${figure}%` : `${figure} ${unit}`,
+  };
+}
+
+/**
  * Writes a number already in its unit.
  *
  * @param value - The number.
@@ -262,11 +277,7 @@ function written(value: number, entity: ReadingEntity, unit: string | null): Rea
     signDisplay: 'negative',
   }).format(value);
 
-  return {
-    figure,
-    unit,
-    text: unit === null ? figure : unit === '%' ? `${figure}%` : `${figure} ${unit}`,
-  };
+  return withUnit(figure, unit);
 }
 
 /**
@@ -287,6 +298,19 @@ export function formatReading(
   return shown === undefined
     ? written(value, entity, storedUnitOf(entity))
     : written(shown, entity, unit);
+}
+
+/**
+ * Writes a number a person sets: as the entity takes it, never converted.
+ *
+ * @param value - The number.
+ * @param entity - The entity.
+ * @returns "16 A", "87%".
+ */
+export function formatSetting(value: number, entity: ReadingEntity): ReadingText {
+  const figure = numberFormat({ maximumFractionDigits: 2 }).format(value);
+
+  return withUnit(figure, storedUnitOf(entity));
 }
 
 /**
