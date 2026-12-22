@@ -25,6 +25,7 @@ import {
   type EntityView,
 } from '@nebulahome/contracts';
 import {
+  cn,
   ConfirmDialog,
   DetailPlaceholder,
   isMotionReduced,
@@ -164,8 +165,14 @@ function SceneLoader(props: {
   }
 
   return (
-    // Over the rail on a phone, where the grid wants the whole width: the way back is its own.
-    <div className="absolute inset-y-0 right-0 left-[calc(-1*var(--rail-inset,0px))] overflow-hidden bg-canvas max-sm:z-30">
+    <div
+      className={cn(
+        'absolute inset-y-0 right-0 left-[calc(-1*var(--rail-inset,0px))] overflow-hidden bg-canvas',
+        // Over the rail on a phone, where the grid wants the whole width, once it has its own way
+        // back.
+        store !== null && 'max-sm:z-30',
+      )}
+    >
       <div className="absolute inset-0 max-sm:[--rail-inset:0px]">
         {store === null ? (
           <div className="flex size-full items-center justify-center">

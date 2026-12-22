@@ -6,7 +6,10 @@
 import type { QueryClient } from '@tanstack/react-query';
 
 import {
+  houseChecks,
+  missingOf,
   ownersOf,
+  referencesOfScene,
   sceneMemberKey,
   sceneViewSchema,
   type AreaView,
@@ -315,8 +318,18 @@ export function aScene(
     lastRun: null,
     ...overrides,
   });
+  const owned = [...ownersOf(scene.members, SCENE_HOUSE).keys()].map(
+    (entityId) => SCENE_ENTITIES.find((entity) => entity.entityId === entityId)?.domain ?? '',
+  );
 
-  return scene;
+  return {
+    ...scene,
+    counts: [...new Set(owned)].map((domain) => ({
+      domain,
+      count: owned.filter((each) => each === domain).length,
+    })),
+    missing: missingOf(referencesOfScene(scene.members), houseChecks(SCENE_HOUSE)),
+  };
 }
 
 /** Turned on, and off. */
