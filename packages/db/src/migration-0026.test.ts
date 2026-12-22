@@ -25,6 +25,9 @@ let tempDir: string | undefined;
 let testSql: ReturnType<typeof postgres> | undefined;
 let dbHandle: ReturnType<typeof createDatabase> | undefined;
 
+/** The scenes as 0026 left them: 0031 deletes every scene. */
+let scenesAfter0026: readonly { key: string; on_failure: string }[] = [];
+
 beforeAll(async () => {
   adminSql = postgres(ADMIN_URL, { max: 1, connect_timeout: 10 });
   await adminSql.unsafe(`CREATE DATABASE ${TEST_DB_NAME}`);
@@ -387,6 +390,15 @@ beforeAll(async () => {
       (${partialSceneId}, 'day_partial', 'Day partial', false)
   `;
 
+  copyFileSync(
+    path.join(MIGRATIONS_DIR, '0026_targets.sql'),
+    path.join(tempDir, '0026_targets.sql'),
+  );
+  await applyMigrations(testSql, tempDir);
+  scenesAfter0026 = await testSql<{ key: string; on_failure: string }[]>`
+    SELECT key, on_failure FROM registry.scenes ORDER BY key
+  `;
+
   await applyMigrations(testSql, MIGRATIONS_DIR);
   dbHandle = createDatabase({ connectionString: TEST_DB_URL, applicationName: 'test-m0026' });
 });
@@ -690,11 +702,7 @@ describe('migration 0026_targets.sql', () => {
   });
 
   it('replaces rollback_on_partial_failure with on_failure on scenes and drops helper functions', async () => {
-    const scenes = await testSql!<{ key: string; on_failure: string }[]>`
-      SELECT key, on_failure FROM registry.scenes ORDER BY key
-    `;
-
-    expect(scenes).toEqual([
+    expect(scenesAfter0026).toEqual([
       { key: 'day_partial', on_failure: 'partial' },
       { key: 'night_rollback', on_failure: 'rollback' },
     ]);
