@@ -14,7 +14,6 @@
  */
 import {
   capabilityStateSchema,
-  findSensorUnit,
   getSensorClass,
   isNumericSensorClass,
   isUpdateOffered,
@@ -28,6 +27,12 @@ import {
 import { numberFormat } from '@/i18n/formatters';
 import { defineMessage, type Message, text, translate } from '@/i18n/messages';
 import { isPasswordText, miredsToKelvin } from '@/library/entity-control';
+import {
+  formatReading,
+  storedUnitOf,
+  temperatureText,
+  type ReadingEntity,
+} from '@/library/reading-format';
 import { formatClock, formatDayOf, formatMoment, shownZone } from '@/library/time-values';
 import type { LiveReading } from '@/live/live-store';
 
@@ -189,41 +194,11 @@ export const BINARY_WORDS: Readonly<Record<string, readonly [on: Message, off: M
 };
 
 /**
- * The unit symbol to show for an entity.
- *
- * Catalogue classes use the symbol for the unit stored on the entity (canonical today). A future
- * display preference would convert the number with `fromCanonical` and pick a different symbol
- * here; history stays in the canonical unit either way.
- *
- * @param entity - The unit and device class.
- * @returns The symbol, or null when there is none.
- */
-function unitSymbol(entity: Pick<EntityView, 'unitOfMeasurement' | 'deviceClass'>): string | null {
-  const entry = getSensorClass(entity.deviceClass);
-
-  if (entry?.valueKind === 'number') {
-    if (entry.canonicalUnit === null) {
-      if (entity.unitOfMeasurement !== null && entity.unitOfMeasurement !== '') {
-        return findSensorUnit(entry, entity.unitOfMeasurement)?.symbol ?? entity.unitOfMeasurement;
-      }
-
-      return null;
-    }
-
-    const unitId = entity.unitOfMeasurement ?? entry.canonicalUnit;
-
-    return findSensorUnit(entry, unitId)?.symbol ?? unitId;
-  }
-
-  return entity.unitOfMeasurement;
-}
-
-/**
- * A number with its unit, the way a person writes it.
+ * A number a person sets, with its unit: as the entity takes it, never converted.
  *
  * @param value - The number.
  * @param unit - Its unit, when it has one.
- * @returns "42 lx", "87%", "215 °C".
+ * @returns "42 lx", "87%", "16 A".
  */
 function withUnit(value: number, unit: string | null): string {
   const figure = numbers().format(value);
@@ -287,7 +262,7 @@ function capitalised(word: string): string {
  */
 export function sensorFigureOf(
   state: JsonObject | null,
-  entity: Pick<EntityView, 'unitOfMeasurement' | 'deviceClass'>,
+  entity: ReadingEntity,
 ): SensorFigure | null {
   if (state === null || !isNumericSensorClass(entity.deviceClass)) {
     return null;
@@ -305,11 +280,9 @@ export function sensorFigureOf(
     return null;
   }
 
-  return {
-    figure: numbers().format(parsed.data.sensor_numeric.value),
-    unit: unitSymbol(entity),
-    classLabel: entry.label,
-  };
+  const { figure, unit } = formatReading(parsed.data.sensor_numeric.value, entity);
+
+  return { figure, unit, classLabel: entry.label };
 }
 
 /**
@@ -322,8 +295,7 @@ export function sensorFigureOf(
  */
 export function describeState(
   state: JsonObject | null,
-  entity: Pick<EntityView, 'unitOfMeasurement' | 'deviceClass'> &
-    Partial<Pick<EntityView, 'capabilities'>>,
+  entity: ReadingEntity & Partial<Pick<EntityView, 'capabilities'>>,
 ): string {
   if (state === null) {
     return NO_READING;
@@ -337,7 +309,6 @@ export function describeState(
 
   const value = parsed.data;
   const parts: string[] = [];
-  const unit = unitSymbol(entity);
 
   if (value.on_off !== undefined) {
     parts.push(value.on_off.isOn ? translate('common.on', 'On') : translate('common.off', 'Off'));
@@ -382,14 +353,14 @@ export function describeState(
 
     parts.push(
       currentTemperature === undefined
-        ? withUnit(targetTemperature, unit)
-        : `${withUnit(currentTemperature, unit)} → ${withUnit(targetTemperature, unit)}`,
+        ? temperatureText(targetTemperature).text
+        : `${temperatureText(currentTemperature).text} → ${temperatureText(targetTemperature).text}`,
       stateWord(action),
     );
   }
 
   if (value.sensor_numeric !== undefined) {
-    parts.push(withUnit(value.sensor_numeric.value, unit));
+    parts.push(formatReading(value.sensor_numeric.value, entity).text);
   }
 
   if (value.sensor_binary !== undefined) {
@@ -481,7 +452,7 @@ export function describeState(
   }
 
   if (value.number?.value != null) {
-    parts.push(withUnit(value.number.value, unit));
+    parts.push(withUnit(value.number.value, storedUnitOf(entity)));
   }
 
   if (value.time_of_day?.value != null) {

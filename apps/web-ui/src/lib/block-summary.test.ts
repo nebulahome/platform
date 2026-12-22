@@ -63,6 +63,21 @@ describe('the sentence a closed block reads', () => {
         NAMES,
       ),
     ).toBe('Living room lux drops below 50 for 2 min');
+    expect(
+      triggerSummary(
+        {
+          type: 'entity',
+          target: { kind: 'entity', entityId: lux },
+          change: { kind: 'numeric', operator: 'gt', value: 2_000_000_000 },
+        },
+        // The house says the number as it reads it.
+        {
+          ...NAMES,
+          reading: (entityId, value) =>
+            entityId === lux ? `${String(value / 1e9)} GB` : undefined,
+        },
+      ),
+    ).toBe('Living room lux rises above 2 GB');
     expect(triggerSummary({ type: 'sun', event: 'sunrise', offsetMinutes: 20 })).toBe(
       'Sunrise, 20 min after',
     );

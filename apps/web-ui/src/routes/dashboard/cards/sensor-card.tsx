@@ -26,15 +26,19 @@ import { clockText } from '@/lib/format-time';
 import { hasCapability, isPasswordText } from '@/library/entity-control';
 import { NO_READING } from '@/library/entity-reading';
 import type { HistoryRange } from '@/library/history-series';
+import {
+  formatChange,
+  formatReading,
+  readingUnit,
+  type ReadingText,
+} from '@/library/reading-format';
 import { BigValue, Caption, CardHead } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import { cardTime, sizeKey, type EntityCardModel } from '@/routes/dashboard/cards/entity-model';
 import {
   AreaLine,
   BatteryGlyph,
-  decimalsOf,
   Dial,
-  formatReading,
   LOW_BATTERY,
   NoHistory,
   RangeSwitch,
@@ -59,20 +63,8 @@ const COMFORT = { low: 40, high: 60 } as const;
 /** A unit of a price: money for a kilowatt-hour or a megawatt-hour, "€/kWh". */
 const PRICE_UNIT = /\/\s*[kKmM]?Wh$/u;
 
-/**
- * Writes a figure with its unit, close up for a percentage.
- *
- * @param figure - The figure, written.
- * @param unit - Its unit, if any.
- * @returns "18.6 °C", "62%".
- */
-function withUnit(figure: string, unit: string | undefined): string {
-  if (unit === undefined || unit === '') {
-    return figure;
-  }
-
-  return unit === '%' ? `${figure}%` : `${figure} ${unit}`;
-}
+/** How long a figure may be before it is written in the card's smallest size. */
+const LONG_FIGURE = 10;
 
 /**
  * Renders a numeric or text sensor card at its size.
@@ -186,13 +178,12 @@ function NumberCard(props: { readonly model: EntityCardModel }) {
     model.canReadHistory,
   );
   const value = state.sensor_numeric?.value;
-  const unit = model.reading.sensorFigure?.unit ?? entity.unitOfMeasurement ?? undefined;
+  const reading = value === undefined ? null : formatReading(value, entity);
+  const unit = reading === null ? readingUnit(0, entity) : reading.unit;
   const points = history?.points ?? [];
   const period = history?.window;
   // The window ends when it was read: the moment the change is measured to.
   const change = period === undefined ? null : changeInLastHour(points, value, period.to);
-  // What is worked out from the reading - a change, an average - is written as the reading is.
-  const places = value === undefined ? 1 : decimalsOf(value, entity);
   const isLow = entity.deviceClass === 'battery' && value !== undefined && value <= LOW_BATTERY;
   const isMuted = model.isOffline || value === undefined;
   const isWaiting = history !== undefined && points.length < 2;
@@ -207,12 +198,20 @@ function NumberCard(props: { readonly model: EntityCardModel }) {
    */
   const figure = (size: 26 | 30 | 36) => (
     <BigValue
-      value={value === undefined ? NO_READING : formatReading(value, entity)}
-      unit={unit}
-      size={size}
+      value={reading?.figure ?? NO_READING}
+      unit={unit ?? undefined}
+      size={(reading?.figure.length ?? 0) > LONG_FIGURE ? 22 : size}
       className={isMuted ? 'text-foreground-subtle' : isLow ? 'text-warning' : undefined}
     />
   );
+
+  /**
+   * Writes a number that stands beside the card's figure.
+   *
+   * @param shown - The number, written.
+   * @returns It, with its unit only when that is not the figure's.
+   */
+  const beside = (shown: ReadingText): string => (shown.unit === unit ? shown.figure : shown.text);
 
   /**
    * How far the reading moved in the last hour.
@@ -225,14 +224,15 @@ function NumberCard(props: { readonly model: EntityCardModel }) {
       return null;
     }
 
-    const amount = formatReading(Math.abs(change), entity, places);
-    const moved = form === 'short' ? amount : withUnit(amount, unit);
+    const amount = formatChange(change, entity);
 
-    if (Math.abs(change) < 10 ** -places / 2) {
+    if (amount === null) {
       return form === 'short'
         ? t('dashboard.cards.sensorCard.steadyShort', 'Steady in 1 h')
         : t('dashboard.cards.sensorCard.steadyLong', 'Steady in the last hour');
     }
+
+    const moved = form === 'short' ? beside(amount) : amount.text;
 
     if (form === 'short') {
       return change > 0
@@ -340,6 +340,10 @@ function NumberCard(props: { readonly model: EntityCardModel }) {
         );
   const values = bars.map((bar) => bar.value);
   const isPrice = PRICE_UNIT.test(unit ?? '');
+
+  // One unit for all the chart says, the one its largest value reads best in.
+  const drawn = isBars ? values.flatMap((each) => each ?? []) : [summary?.min, summary?.max];
+  const chartUnit = readingUnit(Math.max(0, ...drawn.map((each) => Math.abs(each ?? 0))), entity);
 
   /**
    * Names a bar: its day, or the hour it began.
@@ -453,7 +457,7 @@ function NumberCard(props: { readonly model: EntityCardModel }) {
                   {summary === null
                     ? ''
                     : t('dashboard.cards.sensorCard.maxMax', 'max {{max}}', {
-                        max: withUnit(formatReading(summary.max, entity, places), unit),
+                        max: formatReading(summary.max, entity, chartUnit).text,
                       })}
                 </Caption>
               </div>
@@ -503,14 +507,14 @@ function NumberCard(props: { readonly model: EntityCardModel }) {
                 {summary === null
                   ? ''
                   : t('dashboard.cards.sensorCard.minMin', 'min {{min}}', {
-                      min: formatReading(summary.min, entity, places),
+                      min: beside(formatReading(summary.min, entity, chartUnit)),
                     })}
               </Caption>
               <Caption>
                 {summary === null
                   ? ''
                   : t('dashboard.cards.sensorCard.maxMax', 'max {{max}}', {
-                      max: formatReading(summary.max, entity, places),
+                      max: beside(formatReading(summary.max, entity, chartUnit)),
                     })}
               </Caption>
             </div>
@@ -538,14 +542,14 @@ function NumberCard(props: { readonly model: EntityCardModel }) {
           value:
             lowest === undefined
               ? undefined
-              : `${barName(lowest.from, 'short')} · ${formatReading(lowest.value, entity, places)}`,
+              : `${barName(lowest.from, 'short')} · ${beside(formatReading(lowest.value, entity, chartUnit))}`,
         },
         {
           label: t('dashboard.cards.sensorCard.highest', 'Highest'),
           value:
             highest === undefined
               ? undefined
-              : `${barName(highest.from, 'short')} · ${formatReading(highest.value, entity, places)}`,
+              : `${barName(highest.from, 'short')} · ${beside(formatReading(highest.value, entity, chartUnit))}`,
         },
       ]
     : [
@@ -555,9 +559,7 @@ function NumberCard(props: { readonly model: EntityCardModel }) {
       ].map((row) => ({
         label: row.label,
         value:
-          row.value === undefined
-            ? undefined
-            : withUnit(formatReading(row.value, entity, places), unit),
+          row.value === undefined ? undefined : formatReading(row.value, entity, chartUnit).text,
       }));
   const level = levels.at(-1) ?? null;
   const tail =

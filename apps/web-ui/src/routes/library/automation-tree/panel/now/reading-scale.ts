@@ -9,7 +9,8 @@ import type { ComparisonOperator, EntityView } from '@nebulahome/contracts';
 import type { ReadingBarProps } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
-import { readingOf } from '@/routes/library/automation/entity-match-fields';
+import { readingUnit } from '@/library/reading-format';
+import { comparedText, readingOf } from '@/routes/library/automation/entity-match-fields';
 
 /** The units a 0–100 scale is meant for. */
 const PERCENT = '%';
@@ -25,16 +26,6 @@ function niceStep(span: number): number {
   const power = 10 ** Math.floor(Math.log10(rough));
 
   return ([1, 2, 5, 10].find((each) => each * power >= rough) ?? 10) * power;
-}
-
-/**
- * A number in a few characters.
- *
- * @param value - The number.
- * @returns It, to a tenth at most.
- */
-function short(value: number): string {
-  return String(Math.round(value * 10) / 10);
 }
 
 /**
@@ -59,7 +50,19 @@ export function readingBarOf(
   const step = niceStep(high - low);
   const min = isPercent ? 0 : Math.floor(low / step) * step;
   const max = isPercent ? 100 : Math.max(min + step, Math.ceil(high / step) * step);
-  const said = `${short(value)} ${unit}`.trim();
+  // One unit for the whole bar, the one its far end reads best in. The places stay in the stored
+  // number: only what is written changes.
+  const shown =
+    entity === undefined ? undefined : readingUnit(Math.max(Math.abs(min), Math.abs(max)), entity);
+  /**
+   * Writes a number of the bar.
+   *
+   * @param each - The number.
+   * @returns It, to a tenth at most where it has no decimals of its own.
+   */
+  const write = (each: number): string =>
+    comparedText(Math.round(each * 1000) / 1000, entity, shown);
+  const said = write(value);
   const zones: ReadingBarProps['zones'] =
     operator === 'lt' || operator === 'lte'
       ? [{ from: min, to: value, tone: 'lane' }]
@@ -77,7 +80,7 @@ export function readingBarOf(
       'automationPanels.now.readingBar',
       'Reads {{reading}}; threshold is {{line}}',
       {
-        reading: reading === null ? '—' : `${short(reading)} ${unit}`.trim(),
+        reading: reading === null ? '—' : write(reading),
         line: said,
       },
     ),
@@ -87,6 +90,6 @@ export function readingBarOf(
     reading,
     line: { at: value, text: said },
     zones,
-    ends: [`${short(min)} ${unit}`.trim(), `${short(max)} ${unit}`.trim()],
+    ends: [write(min), write(max)],
   };
 }

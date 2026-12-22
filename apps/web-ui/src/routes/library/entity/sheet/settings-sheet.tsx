@@ -1,7 +1,7 @@
 /**
  * The entity dialog's settings: a sheet that rises over the controls, as the Nebula canvas draws
  * it - the icon and the name, what it is shown as and the way it is read when it has those, the
- * tags, whether it is enabled, its address and its device. An entity has no room of its own: it
+ * unit and decimals of a number, the tags, whether it is enabled, its address and its device. An entity has no room of its own: it
  * is where its device is.
  *
  * The fields are the platform's own: the name with the icon picker, the tags with their colours.
@@ -14,7 +14,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
+  displayUnitsOf,
   integrationIdSchema,
+  numericReadingOf,
   shownAsOptions,
   type EntityUpdate,
   type EntityView,
@@ -23,10 +25,13 @@ import {
 } from '@nebulahome/contracts';
 import { AppIcon, Button, CopyButton, Segmented, SelectField, Switch } from '@nebulahome/ui';
 
+import { capabilityStateOf } from '@/library/entity-control';
 import { entityKindOf } from '@/library/entity-kind';
+import { formatReading, houseUnits, type ReadingEntity } from '@/library/reading-format';
 import { timeCapabilityOf } from '@/library/time-values';
 import { CalendarMark } from '@/routes/calendar/model-token';
 import { useCalendars } from '@/routes/calendar/use-calendars';
+import { DecimalsField } from '@/routes/library/decimals-field';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { useEntityWays } from '@/routes/library/entity/entity-ways';
 import { RaisedHead } from '@/routes/library/entity/sheet/parts/sheet-parts';
@@ -166,13 +171,48 @@ export function SettingsSheet(props: SettingsSheetProps) {
   );
   const [shown, setShown] = useState(shownKeyOf(entity));
 
+  // How its number is written. An alias's decimals are on its own page.
+  const [displayUnit, setDisplayUnit] = useState(entity.displayUnit ?? null);
+  const [displayDecimals, setDisplayDecimals] = useState(entity.displayDecimals ?? null);
+  const isNumeric = entity.capabilities.some((each) => each.capability === 'sensor_numeric');
+  const isAlias = entity.entityId.startsWith('alias.');
+  const deviceClass = (choices.get(shown) ?? original).deviceClass;
+  const units = isNumeric
+    ? displayUnitsOf(deviceClass, entity.unitOfMeasurement, houseUnits().system)
+    : [];
+  const number = isNumeric ? numericReadingOf(capabilityStateOf(entity, undefined)) : undefined;
+
+  /**
+   * The reading as a choice would write it, with the other choice as it now stands.
+   *
+   * @param choice - The unit or the decimals to try.
+   * @returns The reading, or undefined before the first one.
+   */
+  const preview = (choice: Pick<ReadingEntity, 'displayUnit' | 'displayDecimals'>) =>
+    number === undefined
+      ? undefined
+      : formatReading(number, {
+          ...entity,
+          deviceClass,
+          displayUnit,
+          displayDecimals,
+          ...choice,
+        });
+  const asDeclared = t('entity.sheet.settings.asDeclared', 'As its integration says');
+
   /** Hands what changed over, and puts the sheet away. */
   const save = (): void => {
     const update = diffOf(entity, name, icon, tagIds, transport, shown, choices);
 
+    // Show in calendar, the unit and the decimals travel with the rest of the entity's change.
+    const more: EntityUpdate = {
+      ...(calendarId === (entity.calendarId ?? null) ? {} : { calendarId }),
+      ...(displayUnit === (entity.displayUnit ?? null) ? {} : { displayUnit }),
+      ...(displayDecimals === (entity.displayDecimals ?? null) ? {} : { displayDecimals }),
+    };
+
     onSave({
-      // Show in calendar travels with the rest of the entity's change.
-      update: calendarId === (entity.calendarId ?? null) ? update : { ...update, calendarId },
+      update: Object.keys(more).length === 0 ? update : { ...update, ...more },
       ...(isEnabled === entity.isEnabled ? {} : { isEnabled }),
     });
     onClose();
@@ -225,6 +265,8 @@ export function SettingsSheet(props: SettingsSheetProps) {
               onChange={(value) => {
                 setShown(value);
                 setIcon(null);
+                // Another kind may be read in other units.
+                setDisplayUnit(null);
               }}
             />
           )}
@@ -253,6 +295,47 @@ export function SettingsSheet(props: SettingsSheetProps) {
                 isFilled
               />
             </div>
+          )}
+
+          {units.length === 0 ? null : (
+            <SelectField
+              label={t('entity.sheet.settings.unit', 'Unit')}
+              options={[
+                {
+                  value: '',
+                  label: t('entity.sheet.settings.auto', 'Auto'),
+                  note:
+                    entity.declaredDisplay?.unit === undefined
+                      ? t('entity.sheet.settings.unitAutoNote', 'The closest to the value')
+                      : asDeclared,
+                  meta: preview({ displayUnit: null })?.text ?? '',
+                },
+                ...units.map((unit) => ({
+                  value: unit,
+                  label: unit,
+                  meta: preview({ displayUnit: unit })?.figure ?? '',
+                })),
+              ]}
+              value={displayUnit !== null && units.includes(displayUnit) ? displayUnit : ''}
+              onChange={(value) => {
+                setDisplayUnit(value === '' ? null : value);
+              }}
+            />
+          )}
+
+          {!isNumeric || isAlias ? null : (
+            <DecimalsField
+              label={t('entity.sheet.settings.decimals', 'Decimals')}
+              autoLabel={t('entity.sheet.settings.auto', 'Auto')}
+              autoNote={
+                entity.declaredDisplay?.decimals === undefined
+                  ? t('entity.sheet.settings.decimalsAutoNote', 'The usual ones for this reading')
+                  : asDeclared
+              }
+              value={displayDecimals}
+              onChange={setDisplayDecimals}
+              preview={(decimals) => preview({ displayDecimals: decimals })?.figure}
+            />
           )}
 
           <TagField

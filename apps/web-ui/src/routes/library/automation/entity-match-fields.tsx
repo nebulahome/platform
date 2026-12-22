@@ -25,6 +25,7 @@ import { ChoiceChips, SelectField, TextField } from '@nebulahome/ui';
 import { translate } from '@/i18n/messages';
 import { WEEK_MS } from '@/lib/duration';
 import { isBlankTarget } from '@/library/automation-draft';
+import { formatReading, temperatureText } from '@/library/reading-format';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import { stateChoices } from '@/routes/library/automation/state-choices';
 import { DurationField } from '@/routes/library/duration-field';
@@ -105,6 +106,38 @@ export function readingOf(entity: EntityView | undefined): EntityReading | null 
   return has('media_player')
     ? { label: translate('automation.entityMatchFields.volume', 'Volume'), unit: '%' }
     : null;
+}
+
+/**
+ * A number an entity reads, or is compared with, as the house reads it.
+ *
+ * @param value - The number, as the entity stores it.
+ * @param entity - The entity.
+ * @param unit - The unit to write a sensor's in, to keep several alike; its own by default.
+ * @returns "2.0 GB", "21.5 °C", "60 %".
+ */
+export function comparedText(
+  value: number,
+  entity: EntityView | undefined,
+  unit?: string | null,
+): string {
+  /**
+   * Whether the entity declares a capability.
+   *
+   * @param capability - The capability.
+   * @returns True when it does.
+   */
+  const has = (capability: string): boolean =>
+    entity?.capabilities.some((entry) => entry.capability === capability) ?? false;
+
+  if (entity !== undefined && has('sensor_numeric')) {
+    return formatReading(value, entity, unit).text;
+  }
+
+  // A thermostat is compared by its room's temperature, unless a level or a position comes first.
+  return readingOf(entity)?.unit === '°'
+    ? temperatureText(value).text
+    : `${String(value)} ${readingOf(entity)?.unit ?? ''}`.trim();
 }
 
 /**

@@ -35,6 +35,7 @@ import {
   LIBRARY_QUERY_KEYS,
 } from '@/library/api';
 import { capabilityStateOf, isPasswordText } from '@/library/entity-control';
+import { formatReading } from '@/library/reading-format';
 import { CALENDAR_QUERY_KEYS, fetchCalendars } from '@/routes/calendar/api';
 import { stateLabel } from '@/routes/library/automation/state-choices';
 import { useTargetDirectory } from '@/routes/library/targets/use-target-directory';
@@ -246,6 +247,20 @@ export function EditorHouseProvider(props: { readonly children: ReactNode }) {
           const entity = byId.get(entityId);
 
           return entity === undefined ? undefined : stateLabel(token, entity);
+        },
+        /**
+         * A number an entity is compared with, as the house reads it.
+         *
+         * @param entityId - The address.
+         * @param value - The number.
+         * @returns It with its unit, or undefined for an entity that is no numeric sensor.
+         */
+        reading: (entityId, value) => {
+          const entity = byId.get(entityId);
+
+          return entity?.capabilities.some((each) => each.capability === 'sensor_numeric') === true
+            ? formatReading(value, entity).text
+            : undefined;
         },
         /**
          * A calendar's name.

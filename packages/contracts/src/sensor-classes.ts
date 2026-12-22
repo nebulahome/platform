@@ -433,6 +433,17 @@ export function fromCanonical(
 }
 
 /**
+ * The units a class is shown in, smallest first.
+ *
+ * @param entry - The class.
+ * @param system - The system of units the house reads in.
+ * @returns The units; none for a class shown in the unit it is stored in.
+ */
+export function shownUnitsOf(entry: SensorClass, system: UnitSystem): readonly string[] {
+  return (system === 'imperial' ? entry.imperialUnits : undefined) ?? entry.displayUnits ?? [];
+}
+
+/**
  * The units the owner can fix a stored reading to, smallest first.
  *
  * @param deviceClass - The class id.
@@ -447,14 +458,14 @@ export function displayUnitsOf(
   system: UnitSystem,
 ): readonly string[] {
   const entry = getSensorClass(deviceClass);
-  const units =
-    (system === 'imperial' ? entry?.imperialUnits : undefined) ?? entry?.displayUnits ?? [];
 
-  return entry !== undefined &&
-    units.length > 1 &&
-    toCanonical(entry.id, 1, storedUnit ?? '') !== undefined
-    ? units
-    : [];
+  if (entry === undefined || toCanonical(entry.id, 1, storedUnit ?? '') === undefined) {
+    return [];
+  }
+
+  const units = shownUnitsOf(entry, system);
+
+  return units.length > 1 ? units : [];
 }
 
 /**

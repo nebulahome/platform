@@ -7,19 +7,20 @@
  */
 import { useTranslation } from 'react-i18next';
 
-import type { EntityView, StateHistoryPoint } from '@nebulahome/contracts';
+import type { StateHistoryPoint } from '@nebulahome/contracts';
 import { AppIcon, cn } from '@nebulahome/ui';
 
 import { absoluteTime } from '@/lib/format-time';
 import { describeState } from '@/library/entity-reading';
 import type { TimeWindow } from '@/library/history-series';
+import type { ReadingEntity } from '@/library/reading-format';
 import { useCauseNames } from '@/library/use-cause-names';
 import { momentText } from '@/routes/library/entity/sheet/history';
 
 /** What the list needs. */
 export type ActivityListProps = {
   /** The entity, for the unit and the class its states are written with. */
-  readonly entity: Pick<EntityView, 'unitOfMeasurement' | 'deviceClass'>;
+  readonly entity: ReadingEntity;
 
   /** Its changes in the window, oldest first. */
   readonly points: readonly StateHistoryPoint[];

@@ -11,15 +11,11 @@ import type { DashboardCompareCard, EntityView, TelemetryPoint } from '@nebulaho
 import { kindName } from '@/dashboard/card-options';
 import { capabilityStateOf } from '@/library/entity-control';
 import type { TimeWindow } from '@/library/history-series';
+import { formatReading, readingUnit } from '@/library/reading-format';
 import { CardEmpty } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import { OverviewHead } from '@/routes/dashboard/cards/overview-parts';
-import {
-  formatReading,
-  RangeSwitch,
-  TimeAxis,
-  type ShownRange,
-} from '@/routes/dashboard/cards/reading-parts';
+import { RangeSwitch, TimeAxis, type ShownRange } from '@/routes/dashboard/cards/reading-parts';
 import { useTelemetry, type CardHistory } from '@/routes/dashboard/cards/use-card-history';
 import type { DashboardData } from '@/routes/dashboard/use-dashboard-data';
 
@@ -196,7 +192,7 @@ export function CompareCard(props: CompareCardProps) {
     };
   });
   const title = card.title ?? kindName('compare');
-  const unit = entities[0]?.unitOfMeasurement ?? '';
+  const largest = Math.max(0, ...rows.map((row) => Math.abs(row.value ?? 0)));
   const window = histories.find((history) => history !== undefined)?.window;
   const lines = window === undefined ? [] : linesOf(rows, window);
 
@@ -206,10 +202,16 @@ export function CompareCard(props: CompareCardProps) {
    * @param row - The row.
    * @returns "21.4°" - a temperature's unit shortened to its degree.
    */
-  const reading = (row: Row): string =>
-    row.value === null
-      ? '—'
-      : `${formatReading(row.value, row.entity)}${unit.startsWith('°') ? '°' : ` ${unit}`}`;
+  const reading = (row: Row): string => {
+    if (row.value === null) {
+      return '—';
+    }
+
+    // In the unit the largest of them reads best in, unless a row's owner chose its own.
+    const shown = formatReading(row.value, row.entity, readingUnit(largest, row.entity));
+
+    return shown.unit?.startsWith('°') === true ? `${shown.figure}°` : shown.text;
+  };
 
   const head = (
     <OverviewHead

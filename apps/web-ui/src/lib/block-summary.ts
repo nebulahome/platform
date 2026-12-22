@@ -53,6 +53,9 @@ export type BlockNames = {
   /** A state of an entity in its own words: a motion sensor's `on` is "Detected". */
   readonly stateWord?: (entityId: string, token: string) => string | undefined;
 
+  /** A number an entity is compared with, as the house reads it: "2.0 GB". */
+  readonly reading?: (entityId: string, value: number) => string | undefined;
+
   /** A calendar's name, by its id. */
   readonly calendar?: (calendarId: string) => string | undefined;
 
@@ -507,7 +510,7 @@ function triggerSaid(trigger: AutomationTrigger, names: BlockNames): Said {
 
       if (change.kind === 'numeric') {
         const crosses = CROSSES[change.operator];
-        const value = String(change.value);
+        const value = names.reading?.(stateEntityId, change.value) ?? String(change.value);
         const said =
           crosses === undefined
             ? `${name} ${change.operator} ${value}`
@@ -821,7 +824,7 @@ function conditionSaid(condition: ConditionNode, names: BlockNames): Said {
       if (match.kind === 'numeric') {
         const compares = COMPARES[match.operator];
         const comparison = compares === undefined ? match.operator : text(compares);
-        const value = String(match.value);
+        const value = names.reading?.(stateEntityId, match.value) ?? String(match.value);
 
         return {
           text: isNot

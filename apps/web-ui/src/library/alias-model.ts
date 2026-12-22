@@ -22,6 +22,7 @@ import {
   type AliasTypeDef,
   type AliasTypeGroup,
   type AliasTypeId,
+  type AliasDisplay,
 } from '@nebulahome/contracts';
 import { UI_ICON_IDS, type StatusDotTone, type UiIconId } from '@nebulahome/ui';
 
@@ -41,6 +42,7 @@ import {
   TYPE_PLURALS,
 } from '@/library/alias-words';
 import { NO_READING } from '@/library/entity-reading';
+import { formatReading, type ReadingEntity } from '@/library/reading-format';
 
 /** The interface's own icons, by id. */
 const UI_ICONS: ReadonlySet<string> = new Set(UI_ICON_IDS);
@@ -220,14 +222,28 @@ export function readable(word: string): string {
 }
 
 /**
+ * What an alias's number is written from: its Display section stands for the entity it is.
+ *
+ * @param display - How the alias is shown.
+ * @returns Its class, its unit and its decimals.
+ */
+function readingOfAlias(display: AliasDisplay | undefined): ReadingEntity {
+  return {
+    deviceClass: display?.deviceClass ?? null,
+    unitOfMeasurement: display?.unit ?? null,
+    displayDecimals: display?.precision ?? null,
+  };
+}
+
+/**
  * A part's value in words.
  *
  * @param def - The part.
  * @param value - Its value.
- * @param unit - The alias's own unit, for a reading without one of its own.
+ * @param display - How the alias is shown, for a reading without a unit of its own.
  * @returns The words, or a dash for none.
  */
-export function formatPartValue(def: AliasPartDef, value: unknown, unit?: string | null): string {
+export function formatPartValue(def: AliasPartDef, value: unknown, display?: AliasDisplay): string {
   if (value === undefined || value === null) {
     return NO_READING;
   }
@@ -243,10 +259,11 @@ export function formatPartValue(def: AliasPartDef, value: unknown, unit?: string
         return `${numberFormat({ maximumFractionDigits: 0 }).format(1_000_000 / value)} K`;
       }
 
-      const shown = numberFormat({ maximumFractionDigits: 2 }).format(value);
-      const suffix = def.unit ?? unit ?? null;
+      if (def.unit !== undefined) {
+        return `${numberFormat({ maximumFractionDigits: 2 }).format(value)} ${def.unit}`;
+      }
 
-      return suffix === null || suffix === '' ? shown : `${shown} ${suffix}`;
+      return formatReading(value, readingOfAlias(display)).text;
     }
     case 'boolean': {
       if (def.key === 'on') {

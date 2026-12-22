@@ -6,7 +6,7 @@
  * for a linked reading when the dialog is given a way to. A lamp's White | Colour answers at once.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { EntityView, StateHistoryPoint } from '@nebulahome/contracts';
@@ -141,7 +141,82 @@ describe('the entity dialog', () => {
     );
 
     expect(screen.getByText(/Not answering for 3 h/u)).toBeTruthy();
-    expect(screen.getByText('21.8')).toBeTruthy();
+    // The settings behind it preview the same reading, hidden until they are raised.
+    expect(screen.getByText('21.8', { ignore: '[aria-hidden="true"] *' })).toBeTruthy();
+  });
+
+  it('reads a sensor in the closest unit, and lets its owner fix the unit and the decimals', () => {
+    const onSave = vi.fn();
+    const disk = anEntity({
+      entityId: 'sensor.nas_used',
+      name: 'Used space',
+      capabilities: [{ capability: 'sensor_numeric', params: {} }],
+      state: { sensor_numeric: { value: 1_523_846_912 } },
+      deviceClass: 'data_size',
+      unitOfMeasurement: 'B',
+    });
+
+    show(disk, [], { initialView: 'settings', onSave });
+
+    expect(screen.getByRole('combobox', { name: /^Unit/u }).textContent).toBe('Auto1.5 GB');
+    expect(screen.getByRole('combobox', { name: /^Decimals/u }).textContent).toBe('Auto1.5');
+
+    fireEvent.click(screen.getByRole('combobox', { name: /^Unit/u }));
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'AutoThe closest to the value1.5 GB',
+      'B1,523,846,912',
+      'kB1,523,846.9',
+      'MB1,523.8',
+      'GB1.5',
+      'TB0.002',
+      'PB0.000002',
+    ]);
+    fireEvent.click(screen.getByRole('option', { name: /^MB/u }));
+
+    // Each list shows what the other choice makes of it.
+    fireEvent.click(screen.getByRole('combobox', { name: /^Decimals/u }));
+    fireEvent.click(screen.getByRole('option', { name: /^01,524$/u }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onSave).toHaveBeenCalledWith({ update: { displayUnit: 'MB', displayDecimals: 0 } });
+  });
+
+  it('offers a temperature its decimals alone, and an alias its unit alone', () => {
+    const reading = {
+      capabilities: [{ capability: 'sensor_numeric' as const, params: {} }],
+      state: { sensor_numeric: { value: 21 } },
+    };
+
+    show(
+      anEntity({
+        ...reading,
+        entityId: 'sensor.living_room',
+        name: 'Living room',
+        deviceClass: 'temperature',
+        unitOfMeasurement: '°C',
+        declaredDisplay: { decimals: 2 },
+      }),
+      [],
+      { initialView: 'settings' },
+    );
+    expect(screen.queryByRole('combobox', { name: /^Unit/u })).toBeNull();
+    fireEvent.click(screen.getByRole('combobox', { name: /^Decimals/u }));
+    expect(screen.getAllByRole('option')[0]?.textContent).toBe('AutoAs its integration says21.00');
+    cleanup();
+
+    show(
+      anEntity({
+        ...reading,
+        entityId: 'alias.power',
+        name: 'Power',
+        deviceClass: 'power',
+        unitOfMeasurement: 'W',
+      }),
+      [],
+      { initialView: 'settings' },
+    );
+    expect(screen.getByRole('combobox', { name: /^Unit/u })).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: /^Decimals/u })).toBeNull();
   });
 
   it('gives a capability with no body of its own the platform’s control', () => {

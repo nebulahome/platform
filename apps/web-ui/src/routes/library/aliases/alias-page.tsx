@@ -615,7 +615,7 @@ function LoadedAliasPage(props: { readonly detail: AliasDetail; readonly isFetch
                   setDraft({ ...draft, parts });
                 }}
                 state={state}
-                unit={alias.display.unit}
+                display={alias.display}
                 history={history?.points}
                 window={history?.window ?? { from: openedAt - 86_400_000, to: openedAt }}
                 canEdit={canWrite}

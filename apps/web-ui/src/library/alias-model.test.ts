@@ -84,7 +84,20 @@ describe('a part in a state', () => {
     expect(formatPartValue(defOf('light', 'color_temp'), 370)).toBe('2,703 K');
     expect(formatPartValue(defOf('light', 'on'), true)).toBe('On');
     expect(formatPartValue(defOf('thermostat', 'mode'), 'fan_only')).toBe('Fan only');
-    expect(formatPartValue(defOf('sensor', 'value'), 21.456, '°C')).toBe('21.46 °C');
+    expect(
+      formatPartValue(defOf('sensor', 'value'), 21.456, {
+        deviceClass: 'temperature',
+        unit: '°C',
+        precision: null,
+      }),
+    ).toBe('21.5 °C');
+    expect(
+      formatPartValue(defOf('sensor', 'value'), 21.456, {
+        deviceClass: 'temperature',
+        unit: '°C',
+        precision: 2,
+      }),
+    ).toBe('21.46 °C');
     expect(formatPartValue(defOf('sensor', 'value'), null)).toBe('—');
   });
 });

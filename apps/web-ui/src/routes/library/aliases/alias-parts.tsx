@@ -71,6 +71,7 @@ import {
 } from '@/routes/library/aliases/alias-charts';
 import { Field } from '@/routes/library/aliases/editor-field';
 import { EntityFormulaInput } from '@/routes/library/aliases/entity-formula-input';
+import { DecimalsField } from '@/routes/library/decimals-field';
 import { EntityField } from '@/routes/library/entity-field';
 import { EntityPicker } from '@/routes/library/entity-picker/entity-picker';
 import { useEntityDirectory } from '@/routes/library/entity-picker/use-entity-directory';
@@ -182,8 +183,8 @@ export type AliasPartsProps = {
   /** The alias's state now. */
   readonly state: unknown;
 
-  /** The alias's unit, for a reading. */
-  readonly unit: string | null;
+  /** How the alias is shown, for a reading. */
+  readonly display: AliasDisplay;
 
   /** The alias's changes over the window, oldest first; undefined while read. */
   readonly history: readonly StateHistoryPoint[] | undefined;
@@ -389,7 +390,7 @@ type PartRowProps = AliasPartsProps & {
  */
 function PartRow(props: PartRowProps) {
   const { t } = useTranslation();
-  const { def, parts, saved, state, unit, history, window, isOpen, isNew, onToggle } = props;
+  const { def, parts, saved, state, display, history, window, isOpen, isNew, onToggle } = props;
   const config = parts[def.key];
   const was = saved[def.key];
   const isEdited = JSON.stringify(config) !== JSON.stringify(was);
@@ -490,12 +491,12 @@ function PartRow(props: PartRowProps) {
           {def.kind === 'number' || def.kind === 'boolean' || def.kind === 'enum' ? (
             <PartChart track={track} marks={marks} window={window} edited={preview} />
           ) : (
-            <NoValues>{formatPartValue(def, now, unit)}</NoValues>
+            <NoValues>{formatPartValue(def, now, display)}</NoValues>
           )}
         </div>
         <span className="flex min-w-0 flex-col items-end">
           <span className="max-w-full truncate text-ui font-medium text-foreground tabular">
-            {formatPartValue(def, now, unit)}
+            {formatPartValue(def, now, display)}
           </span>
           {isEdited && !isNew ? (
             <span className="text-caption text-warning">
@@ -810,7 +811,7 @@ function StoredValue(
   },
 ) {
   const { t } = useTranslation();
-  const { def, config, set, unit } = props;
+  const { def, config, set, display } = props;
   const value = config.value ?? (def.initial as never);
   const label = t('library.aliasPage.value', 'Value');
 
@@ -829,7 +830,7 @@ function StoredValue(
                   : value
                 : undefined
             }
-            suffix={isMireds ? 'K' : (def.unit ?? unit ?? undefined)}
+            suffix={isMireds ? 'K' : (def.unit ?? display.unit ?? undefined)}
             onChange={(next) => {
               set({
                 ...config,
@@ -1578,19 +1579,13 @@ export function DisplaySection(props: {
                 onChange({ ...display, unit: value === '' ? null : value });
               }}
             />
-            <SelectField
-              label={t('library.aliasPage.precision', 'Precision')}
+            <DecimalsField
+              label={t('library.aliasPage.decimals', 'Decimals')}
               size="compact"
-              options={[
-                { value: '', label: t('library.aliasPage.asItComes', 'As it comes') },
-                ...[0, 1, 2, 3].map((digits) => ({
-                  value: String(digits),
-                  label: digits === 0 ? '1' : `0.${'0'.repeat(digits - 1)}1`,
-                })),
-              ]}
-              value={display.precision === null ? '' : String(display.precision)}
-              onChange={(value) => {
-                onChange({ ...display, precision: value === '' ? null : Number(value) });
+              autoLabel={t('library.aliasPage.auto', 'Auto')}
+              value={display.precision}
+              onChange={(precision) => {
+                onChange({ ...display, precision });
               }}
             />
           </>

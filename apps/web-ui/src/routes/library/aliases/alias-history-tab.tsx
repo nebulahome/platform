@@ -17,6 +17,7 @@ import {
   type AliasView,
   type StateHistoryPoint,
   type TraceStep,
+  type AliasDisplay,
 } from '@nebulahome/contracts';
 import { AppIcon, Button, Card, Modal, Segmented, SelectField } from '@nebulahome/ui';
 
@@ -64,14 +65,14 @@ const COLUMNS =
  *
  * @param points - The alias's changes, oldest first.
  * @param defs - Its parts.
- * @param unit - Its unit.
+ * @param display - How it is shown.
  * @param originOf - Who caused a change, in words.
  * @returns The rows.
  */
 export function valueRows(
   points: readonly StateHistoryPoint[],
   defs: readonly AliasPartDef[],
-  unit: string | null,
+  display: AliasDisplay,
   originOf: (point: StateHistoryPoint) => string,
 ): Row[] {
   const rows: Row[] = [];
@@ -89,7 +90,7 @@ export function valueRows(
         continue;
       }
 
-      const now = formatPartValue(def, value, unit);
+      const now = formatPartValue(def, value, display);
       const was = previous.get(def.key);
 
       if (was !== undefined && was !== now) {
@@ -164,10 +165,14 @@ function setupWords(changes: readonly AliasChange[], action: AliasSetupChange['a
  *
  * @param run - The run.
  * @param defs - The alias's parts.
- * @param unit - Its unit.
+ * @param display - How it is shown.
  * @returns The words.
  */
-function runWords(run: AliasActionRun, defs: readonly AliasPartDef[], unit: string | null): string {
+function runWords(
+  run: AliasActionRun,
+  defs: readonly AliasPartDef[],
+  display: AliasDisplay,
+): string {
   const def = defs.find((each) => each.key === run.part);
   const command = run.when.kind === 'command' ? run.when.command['command'] : undefined;
   const started =
@@ -175,7 +180,7 @@ function runWords(run: AliasActionRun, defs: readonly AliasPartDef[], unit: stri
       ? commandLabel(typeof command === 'string' ? command : '')
       : def === undefined
         ? `${wordOf(run.when.from)} → ${wordOf(run.when.to)}`
-        : `${formatPartValue(def, run.when.from, unit)} → ${formatPartValue(def, run.when.to, unit)}`;
+        : `${formatPartValue(def, run.when.from, display)} → ${formatPartValue(def, run.when.to, display)}`;
   const took = run.durationMs === null ? '' : ` · ${formatDuration(run.durationMs)}`;
 
   return run.result === 'success' ? `${started}${took}` : `${started} · ${run.error ?? run.result}`;
@@ -248,7 +253,7 @@ export function AliasHistoryTab(props: {
   const rows: Row[] = [
     ...(show === 'setup' || show === 'actions'
       ? []
-      : valueRows(values.data ?? [], defs, alias.display.unit, (point) => {
+      : valueRows(values.data ?? [], defs, alias.display, (point) => {
           if (point.context?.type === 'alias') {
             const fn = Object.values(alias.parts).find((part) => part.from === 'code');
 
@@ -266,7 +271,7 @@ export function AliasHistoryTab(props: {
             at: run.time,
             kind: 'action',
             part: def === undefined ? run.part : partLabel(def),
-            change: runWords(run, defs, alias.display.unit),
+            change: runWords(run, defs, alias.display),
             origin: run.origin.name ?? causeName({ type: 'alias' }).label,
             run,
           };
