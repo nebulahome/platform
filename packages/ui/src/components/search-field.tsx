@@ -189,7 +189,7 @@ export function SearchField(props: SearchFieldProps) {
   // The card body is padded inside an unpadded scroller: the negative margins cancel that padding
   // at rest, and the wrapper's own keeps the field where it was, stuck or not.
   return isSticky ? (
-    <div className="sticky top-0 z-2 -mx-6 -mt-5.5 bg-surface px-6 pt-5.5 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3.5 after:bg-gradient-to-b after:from-surface after:to-transparent after:content-['']">
+    <div className="sticky top-0 z-2 -mt-5.5 mr-[calc(var(--scrollbar-size)-1.5rem)] -ml-6 bg-surface pt-5.5 pr-[calc(1.5rem-var(--scrollbar-size))] pl-6 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3.5 after:bg-gradient-to-b after:from-surface after:to-transparent after:content-['']">
       {field}
     </div>
   ) : (
