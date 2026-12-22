@@ -510,7 +510,8 @@ describe('migration 0026_targets.sql', () => {
         actions: [
           {
             id: 'a1',
-            when: { kind: 'command', command: 'set_level' },
+            // 0033 says what it always did: the lamp the part follows does not get the command.
+            when: { kind: 'command', command: 'set_level', isInstead: true },
             then: [
               {
                 type: 'command',
@@ -522,7 +523,8 @@ describe('migration 0026_targets.sql', () => {
           },
         ],
       },
-      untouched: { from: 'stored', value: true },
+      // Its value is in stored_values since 0033.
+      untouched: { from: 'stored' },
     });
   });
 
