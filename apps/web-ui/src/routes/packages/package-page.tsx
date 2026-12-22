@@ -45,10 +45,10 @@ import {
   fetchPackageLogs,
   PACKAGE_QUERY_KEYS,
   removePackage,
-  updatePackage,
 } from '@/extensions/api';
 import { listed } from '@/extensions/package-health';
 import { packageAppPath } from '@/extensions/package-paths';
+import { usePackageUpdate } from '@/extensions/use-package-update';
 import { text } from '@/i18n/messages';
 import { toMessage, whyFailed } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
@@ -264,58 +264,55 @@ export function PackagePage() {
     },
   });
   const trust = useTrustPrompt();
-  const update = useMutation({
-    /**
-     * Updates it.
-     *
-     * @param trustPublisher - Whether the owner said they trust the publisher (§5.12).
-     * @returns It, as it now is.
-     */
-    mutationFn: async (trustPublisher: boolean) => updatePackage(packageId, trustPublisher),
-    onSettled: settle,
-
-    /**
-     * Says it is up to date.
-     *
-     * @param done - The package as it now is.
-     */
-    onSuccess: (done) => {
-      toast.success({
-        title: t('packages.packagePage.updated', '{{name}} updated', { name: shownName }),
-        message: t('packages.packagePage.updatedTo', 'It runs {{version}} now.', {
-          version: done.version,
-        }),
-      });
-    },
-
-    /**
-     * Says why it did not work.
-     *
-     * @param error - What the server answered.
-     */
-    onError: (error) => {
-      const subject = {
-        name: shownName,
-        publisher: detail.data?.repository?.split('/')[0] ?? null,
-        isUpdate: true,
-      };
-
-      if (
-        trust.ask(error, subject, () => {
-          update.mutate(true);
-        })
-      ) {
-        return;
-      }
-
-      toast.error({
-        title: t('packages.packagePage.updateFailed', 'Couldn’t update {{name}}', {
-          name: shownName,
-        }),
-        ...whyFailed(error),
-      });
-    },
+  const update = usePackageUpdate(packageId, (done) => {
+    toast.success({
+      title: t('packages.packagePage.updated', '{{name}} updated', { name: shownName }),
+      message: t('packages.packagePage.updatedTo', 'It runs {{version}} now.', {
+        version: done.version,
+      }),
+    });
   });
+
+  /**
+   * Says why an update did not work.
+   *
+   * @param error - What the server answered.
+   */
+  const updateFailed = (error: unknown): void => {
+    toast.error({
+      title: t('packages.packagePage.updateFailed', 'Couldn’t update {{name}}', {
+        name: shownName,
+      }),
+      ...whyFailed(error),
+    });
+  };
+
+  /** Updates or reinstalls it, asking first when the API holds the release back. */
+  const startUpdate = (): void => {
+    update.mutate(false, {
+      /**
+       * Asks the owner when the API asks for them, else says what failed.
+       *
+       * @param error - What failed.
+       */
+      onError: (error) => {
+        const subject = {
+          kind: 'package',
+          id: packageId,
+          name: shownName,
+          publisher: detail.data?.repository?.split('/')[0] ?? null,
+          isUpdate: true,
+        } as const;
+        const isAsked = trust.ask(error, subject, () => {
+          update.mutate(true, { onError: updateFailed });
+        });
+
+        if (!isAsked) {
+          updateFailed(error);
+        }
+      },
+    });
+  };
 
   const found = detail.data;
   const offered = available.data?.items.find((each) => each.id === packageId);
@@ -351,7 +348,7 @@ export function PackagePage() {
                   disabled: update.isPending,
                   /** Installs the newer release. */
                   onSelect: () => {
-                    update.mutate(false);
+                    startUpdate();
                   },
                 },
               ]
@@ -368,7 +365,7 @@ export function PackagePage() {
                   disabled: update.isPending,
                   /** Installs the rebuild of the same version. */
                   onSelect: () => {
-                    update.mutate(false);
+                    startUpdate();
                   },
                 },
               ]
@@ -520,7 +517,7 @@ export function PackagePage() {
                     ? {
                         /** Updates it, or reinstalls the rebuild. */
                         onUpdate: () => {
-                          update.mutate(false);
+                          startUpdate();
                         },
                       }
                     : {})}

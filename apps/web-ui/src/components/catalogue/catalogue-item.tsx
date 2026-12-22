@@ -1,18 +1,14 @@
 /**
- * An item's own page inside an install dialog: who it is and who publishes it, the marks of how it
- * works, what the Community Hub says of it, what it is, what it works with, and - before anything
- * is downloaded - what installing it does.
+ * An item's own page inside an install dialog: on the left who it is and who publishes it, the one
+ * thing to do, and its facts, which stay while the rest scrolls; on the right what it is, what it
+ * works with and - before anything is downloaded - what installing it does. A container has its
+ * settings there instead.
  *
- * What installing does is a list of facts the caller worked out from real data: the packages that
- * go in with it, what it talks over, what it needs, whether it ships code. The page draws them; it
- * invents none.
+ * On a phone the two are one column, and the action is the dialog's foot.
  */
 import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 
-import { AppIcon, cn, GroupLabel, type UiIconId } from '@nebulahome/ui';
-
-import type { InstallEffect } from '@/lib/install-effects';
+import type { CatalogueFact } from './catalogue-listing';
 
 /** What the page needs. */
 export type CatalogueItemProps = {
@@ -21,25 +17,21 @@ export type CatalogueItemProps = {
 
   readonly name: string;
 
-  /** Who publishes it: "by nebulahome". */
-  readonly by: string | null;
+  /** Under the name: whether it is official, who publishes it. */
+  readonly by: ReactNode;
 
-  /** The marks under the name: Official, Local network, a wire. */
-  readonly chips: ReactNode;
+  /** The one thing to do, and what is said of it. */
+  readonly action: ReactNode;
 
-  /** The line of figures: stars, installs, version, the last release. */
-  readonly stats: ReactNode;
+  /** Whether the page draws the action itself, rather than the dialog's foot. */
+  readonly isActionShown: boolean;
 
-  /** What it is. */
-  readonly description: string;
+  readonly facts: readonly CatalogueFact[];
 
-  /** The devices or services it works with; nothing when it names none. */
-  readonly worksWith?: readonly string[] | undefined;
+  /** What it is, in a paragraph. */
+  readonly description: string | null;
 
-  /** What installing it does. */
-  readonly effects: readonly InstallEffect[];
-
-  /** Below: what is installed, why it cannot be, a confirmation, an error. */
+  /** The rest: its models, what installing it does, its settings. */
   readonly children?: ReactNode;
 };
 
@@ -50,149 +42,53 @@ export type CatalogueItemProps = {
  * @returns The page.
  */
 export function CatalogueItem(props: CatalogueItemProps) {
-  const { t } = useTranslation();
-  const { logo, name, by, chips, stats, description, worksWith = [], effects, children } = props;
+  const { logo, name, by, action, isActionShown, facts, description, children } = props;
 
   return (
-    <div className="flex flex-col gap-5 px-7.5 pt-7 pb-8">
-      <div className="flex items-start gap-5">
-        {logo}
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <h3 className="text-display font-medium break-words text-foreground">{name}</h3>
-          {by === null ? null : <span className="text-ui-sm text-foreground-subtle">{by}</span>}
-          <div className="mt-1 flex flex-wrap items-center gap-2">{chips}</div>
+    <div className="grid gap-x-7 gap-y-6 sm:grid-cols-[16rem_minmax(0,1fr)]">
+      {/* As tall as what it holds, so it can stay in place beside a longer column. */}
+      <div className="flex min-w-0 flex-col gap-5 sm:sticky sm:top-5.5 sm:self-start">
+        <div className="flex flex-col gap-4 max-sm:flex-row max-sm:items-center">
+          {logo}
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <h3 className="text-display-sm font-semibold break-words text-foreground">{name}</h3>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-ui-sm text-foreground-muted">
+              {by}
+            </div>
+          </div>
         </div>
-      </div>
 
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-border py-3.5 text-ui-sm text-foreground-muted">
-        {stats}
-      </div>
+        {isActionShown ? action : null}
 
-      {description === '' ? null : (
-        <p className="text-ui leading-relaxed text-foreground-muted">{description}</p>
-      )}
-
-      {worksWith.length === 0 ? null : (
-        <section className="flex flex-col gap-2.5">
-          <GroupLabel as="h4">{t('catalogue.worksWith', 'Works with')}</GroupLabel>
-          <ul className="flex flex-wrap gap-2">
-            {worksWith.map((model) => (
-              <li
-                key={model}
-                className="rounded-chip bg-surface-raised px-3 py-1.5 text-ui-sm text-foreground-muted"
+        {facts.length === 0 ? null : (
+          <dl className="flex flex-col border-b border-border">
+            {facts.map((fact) => (
+              <div
+                key={fact.label}
+                className="flex min-h-11 items-center justify-between gap-3 border-t border-border py-2"
               >
-                {model}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {effects.length === 0 ? null : (
-        <section className="flex flex-col">
-          <GroupLabel as="h4" className="pb-2.5">
-            {t('catalogue.whatInstallingDoes', 'What installing does')}
-          </GroupLabel>
-          <ul className="flex flex-col">
-            {effects.map((effect) => (
-              <li
-                key={effect.title}
-                className="flex items-start gap-3.5 border-t border-border py-3"
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'flex size-7.5 shrink-0 items-center justify-center rounded-field bg-surface-raised',
-                    effect.tone === 'warning' ? 'text-warning' : 'text-foreground-muted',
+                <dt className="text-ui-sm text-foreground-subtle">{fact.label}</dt>
+                <dd className="flex min-w-0 flex-col items-end text-right">
+                  <span className="flex items-center gap-1.5 text-ui-sm font-medium text-foreground tabular">
+                    {fact.value}
+                  </span>
+                  {fact.note === undefined ? null : (
+                    <span className="text-caption text-foreground-subtle">{fact.note}</span>
                   )}
-                >
-                  <AppIcon id={effect.icon} size={15} />
-                </span>
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-ui font-medium text-foreground">{effect.title}</span>
-                  <span className="text-ui-sm text-foreground-subtle">{effect.note}</span>
-                </span>
-              </li>
+                </dd>
+              </div>
             ))}
-          </ul>
-        </section>
-      )}
+          </dl>
+        )}
+      </div>
 
-      {children}
+      {/* Its line runs from bar to bar: the body's own padding is cancelled, and kept inside. */}
+      <div className="flex min-w-0 flex-col gap-7 sm:-my-5.5 sm:border-l sm:border-border sm:py-5.5 sm:pl-7">
+        {description === null || description === '' ? null : (
+          <p className="text-ui leading-relaxed text-foreground-muted">{description}</p>
+        )}
+        {children}
+      </div>
     </div>
-  );
-}
-
-/** What a mark under the name needs. */
-export type CatalogueChipProps = {
-  /** A glyph before the words; a dot for the accent. */
-  readonly icon?: UiIconId;
-
-  /** Accent for Official, warning for what needs the internet. */
-  readonly tone?: 'neutral' | 'accent' | 'warning';
-
-  readonly children: ReactNode;
-};
-
-/**
- * One mark under an item's name.
- *
- * @param props - See {@link CatalogueChipProps}.
- * @returns The mark.
- */
-export function CatalogueChip(props: CatalogueChipProps) {
-  const { icon, tone = 'neutral', children } = props;
-
-  return (
-    <span
-      className={cn(
-        'inline-flex h-6.5 items-center gap-1.5 rounded-pill border px-2.5 text-ui-sm whitespace-nowrap',
-        tone === 'accent' && 'border-primary/40 bg-primary-soft text-primary',
-        tone === 'warning' && 'border-warning-line text-warning',
-        tone === 'neutral' && 'border-border-strong text-foreground-muted',
-      )}
-    >
-      {icon === undefined ? (
-        tone === 'accent' ? (
-          <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
-        ) : null
-      ) : (
-        <AppIcon id={icon} size={13} />
-      )}
-      {children}
-    </span>
-  );
-}
-
-/** What a figure of the stats line needs. */
-export type CatalogueStatProps = {
-  /** Its glyph. */
-  readonly icon: UiIconId;
-
-  /** The figure, in mono. */
-  readonly value: ReactNode;
-
-  /** The words after it. */
-  readonly label?: ReactNode;
-
-  /** A colour for the glyph: the star's warmth. */
-  readonly iconClassName?: string;
-};
-
-/**
- * One figure of an item's stats line.
- *
- * @param props - See {@link CatalogueStatProps}.
- * @returns The figure.
- */
-export function CatalogueStat(props: CatalogueStatProps) {
-  const { icon, value, label, iconClassName } = props;
-
-  return (
-    <span className="flex items-center gap-1.5 tabular">
-      <AppIcon id={icon} size={14} className={iconClassName ?? 'text-foreground-subtle'} />
-      <span className="font-mono font-medium text-foreground">{value}</span>
-      {label === undefined ? null : <span>{label}</span>}
-    </span>
   );
 }

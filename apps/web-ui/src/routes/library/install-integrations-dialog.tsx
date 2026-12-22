@@ -1,94 +1,36 @@
 /**
- * Installing integrations: one dialog with two pages.
+ * Installing an integration: a search of the Community Hub - with the integrations folder of this
+ * machine beside it - and the page of the one picked, with the models it works with and what
+ * installing it does.
  *
- * The first page is the search across the whole dialog - the integrations folder's files first,
- * then the Community Hub's results - each a full-width row: logo, name, the official mark, one
- * line, stars, installs, who publishes it, and "Needs the internet" when it does. Picking one
- * opens its own page, "‹ Results" back: what installing it does, before anything is downloaded.
- *
- * Nothing is found on the network before an integration is installed: its devices are added from
- * its page afterwards, which is where the dialog sends the owner once the hub runs it.
+ * What is found is installed, updated or reinstalled from here; one that is installed and current
+ * opens its page instead. Nothing restarts: the hub loads the bundle, and its page is where its
+ * devices are added. Code nobody reviewed is asked about once, when the API says so.
  */
-import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { IntegrationInstallReply, IntegrationListing } from '@nebulahome/contracts';
-import { Button } from '@nebulahome/ui';
+import { AppIcon } from '@nebulahome/ui';
 
+import { CatalogueAction } from '@/components/catalogue/catalogue-action';
 import { CatalogueDialog } from '@/components/catalogue/catalogue-dialog';
-import { CatalogueRow, Installs, Stars } from '@/components/catalogue/catalogue-row';
+import { listingFactsOf, publisherOf } from '@/components/catalogue/catalogue-listing';
+import { CatalogueResults } from '@/components/catalogue/catalogue-results';
+import { InstallEffectsList } from '@/components/catalogue/install-effects-list';
+import { ListingBy } from '@/components/catalogue/listing-by';
 import { ListingLogo } from '@/components/catalogue/listing-logo';
+import { ModelList } from '@/components/catalogue/model-list';
+import { useCatalogue } from '@/components/catalogue/use-catalogue';
 import { toMessage } from '@/lib/error-message';
-import { integrationActionOf, needsTrust } from '@/lib/install-effects';
+import { BUNDLE_ACTION_ICONS, bundleActionOf, integrationEffects } from '@/lib/install-effects';
 import { trustRequiredOf } from '@/lib/trust';
-import { useCatalogueSearch } from '@/lib/use-catalogue-search';
 import {
   fetchIntegrationDetail,
   INTEGRATION_CATALOGUE_KEYS,
   searchIntegrationCatalogue,
 } from '@/library/integration-catalogue-api';
 import { useIntegrationInstall } from '@/library/use-integration-install';
-import { IntegrationCatalogueItem } from '@/routes/library/integration-catalogue-item';
 import { useTrustPrompt } from '@/routes/library/trust-prompt';
-
-/** What a row's line of facts needs. */
-type FactsProps = {
-  readonly listing: IntegrationListing;
-};
-
-/**
- * What the Hub says of an integration, under its name: stars, installs, who publishes it, and
- * whether it needs the internet.
- *
- * @param props - See {@link FactsProps}.
- * @returns The facts.
- */
-function Facts(props: FactsProps) {
-  const { t } = useTranslation();
-
-  const { listing } = props;
-  const owner = listing.repository?.split('/')[0];
-
-  if (listing.origin === 'local') {
-    return (
-      <>
-        <span>{t('library.installIntegrationsDialog.byYouLocal', 'by you · local')}</span>
-        <span className="rounded-chip border border-warning-line px-1.5 font-mono text-label text-warning uppercase">
-          {t('library.installIntegrationsDialog.localFile', 'Local file')}
-        </span>
-        {listing.hasNewBuild ? (
-          <span className="text-primary">
-            {t('library.installIntegrationsDialog.newBuild', 'New build')}
-          </span>
-        ) : null}
-      </>
-    );
-  }
-
-  return (
-    <>
-      <Stars count={listing.stars} />
-      <Installs count={listing.downloads} />
-      {owner === undefined ? null : (
-        <span>{t('library.installIntegrationsDialog.byOwner', 'by {{owner}}', { owner })}</span>
-      )}
-      {listing.internetRequired === true ? (
-        <span className="rounded-pill border border-warning-line px-2 text-warning">
-          {t('library.installIntegrationsDialog.needsTheInternet', 'Needs the internet')}
-        </span>
-      ) : null}
-      {listing.isBuiltIn ? (
-        <span>{t('library.installIntegrationsDialog.inDevelopment', 'In development')}</span>
-      ) : null}
-      {listing.hasUpdate ? (
-        <span className="text-primary">
-          {t('library.installIntegrationsDialog.updateOut', 'Update out')}
-        </span>
-      ) : null}
-    </>
-  );
-}
 
 /** What the dialog needs. */
 export type InstallIntegrationsDialogProps = {
@@ -114,34 +56,18 @@ export type InstallIntegrationsDialogProps = {
 export function InstallIntegrationsDialog(props: InstallIntegrationsDialogProps) {
   const { t } = useTranslation();
 
-  const { isOpen, onClose, onInstalled, onOpen, initialSearch = '' } = props;
-  const [search, setSearch] = useState(initialSearch);
-  const [picked, setPicked] = useState<IntegrationListing | null>(null);
-  const [isTrusted, setTrusted] = useState(false);
-  const results = useCatalogueSearch({
-    text: search,
+  const { isOpen, onClose, onInstalled, onOpen, initialSearch } = props;
+  const { search, setSearch, results, picked, pick, detail } = useCatalogue<IntegrationListing>({
     isOpen,
     keyOf: INTEGRATION_CATALOGUE_KEYS.search,
     search: searchIntegrationCatalogue,
-  });
-  const detail = useQuery({
-    queryKey: INTEGRATION_CATALOGUE_KEYS.detail(picked?.id ?? ''),
-    enabled: picked !== null && picked.origin === 'hub',
-    retry: false,
-    staleTime: 60_000,
-
-    /**
-     * Asks the Hub what it says of the integration.
-     *
-     * @param context - The abort signal.
-     * @param context.signal - Cancels the request.
-     * @returns What it says.
-     */
-    queryFn: async ({ signal }) => fetchIntegrationDetail(picked?.id ?? '', signal),
+    detailKeyOf: INTEGRATION_CATALOGUE_KEYS.detail,
+    fetchDetail: fetchIntegrationDetail,
+    initialSearch,
   });
   const trust = useTrustPrompt();
   const install = useIntegrationInstall((reply) => {
-    setPicked(null);
+    pick(null);
     onInstalled(reply);
   });
 
@@ -150,220 +76,168 @@ export function InstallIntegrationsDialog(props: InstallIntegrationsDialogProps)
    *
    * @param listing - The integration; null for the results.
    */
-  const pick = (listing: IntegrationListing | null): void => {
-    if (!install.isPending) {
-      install.reset();
-      setTrusted(false);
-      setPicked(listing);
-    }
+  const show = (listing: IntegrationListing | null): void => {
+    install.reset();
+    pick(listing);
   };
 
-  /** Closes, unless an install is under way. */
-  const close = (): void => {
-    if (!install.isPending) {
-      pick(null);
-      onClose();
-    }
+  /**
+   * Installs, updates or reinstalls it, asking first when the API holds the release back.
+   *
+   * @param listing - The integration.
+   * @param version - The release an update takes; the newest that fits when not said.
+   */
+  const run = (listing: IntegrationListing, version: string | undefined): void => {
+    const request = { vendorId: listing.id, version };
+
+    install.mutate(
+      { ...request, trustPublisher: false },
+      {
+        /**
+         * Asks the owner when the API asks for them.
+         *
+         * @param error - What failed.
+         */
+        onError: (error) => {
+          trust.ask(
+            error,
+            {
+              kind: 'integration',
+              id: listing.id,
+              name: listing.name,
+              publisher: publisherOf(listing, detail),
+              isUpdate: listing.installedVersion !== null,
+            },
+            () => {
+              install.mutate({ ...request, trustPublisher: true });
+            },
+          );
+        },
+      },
+    );
   };
 
-  const action = picked === null ? null : integrationActionOf(picked);
-  const isBlocked = picked?.latest == null || (needsTrust(picked) && !isTrusted);
+  /**
+   * The page of one integration.
+   *
+   * @param listing - The integration.
+   * @returns What the dialog draws.
+   */
+  const itemOf = (listing: IntegrationListing) => {
+    const action = bundleActionOf(listing);
+    const internetRequired = listing.internetRequired ?? detail?.internetRequired ?? null;
+    const isBlocked = action.kind !== 'open' && listing.latest === null;
+
+    return {
+      id: listing.id,
+      name: listing.name,
+      tint: listing.color,
+      logo: <ListingLogo listing={listing} size={80} />,
+      by: <ListingBy listing={listing} detail={detail} />,
+      isBusy: install.isPending,
+
+      /** Goes back to the results. */
+      onBack: () => {
+        show(null);
+      },
+      action: (
+        <CatalogueAction
+          icon={BUNDLE_ACTION_ICONS[action.kind]}
+          label={action.label}
+          isQuiet={action.kind === 'open'}
+          isBusy={install.isPending}
+          isDisabled={isBlocked}
+          progress={t(
+            'catalogue.installingIntegration',
+            'Downloading it and loading it into the hub. Nothing restarts.',
+          )}
+          problems={[
+            ...(install.error === null || trustRequiredOf(install.error) !== null
+              ? []
+              : [toMessage(install.error)]),
+            ...(listing.unavailableReason === null ? [] : [`${listing.unavailableReason}.`]),
+          ]}
+          note={
+            listing.isBuiltIn
+              ? t(
+                  'catalogue.copyUnderDevelopment',
+                  'A copy under development runs from the development folder of the hub. Installing it puts this release in its place.',
+                )
+              : undefined
+          }
+          onRun={() => {
+            if (action.kind === 'open') {
+              onOpen(listing.id);
+            } else {
+              run(listing, action.kind === 'update' ? action.version : undefined);
+            }
+          }}
+        />
+      ),
+      facts: [
+        ...listingFactsOf(listing, detail),
+        ...(internetRequired === null
+          ? []
+          : [
+              {
+                label: t('catalogue.connection', 'Connection'),
+                value: internetRequired ? (
+                  <>
+                    <AppIcon id="globe" size={14} className="text-warning" />
+                    {t('library.vendorCard.needsTheInternet', 'Needs the internet')}
+                  </>
+                ) : (
+                  <>
+                    <AppIcon id="network" size={14} className="text-success" />
+                    {t('catalogue.localNetwork', 'Local network')}
+                  </>
+                ),
+              },
+            ]),
+      ],
+      description: listing.description,
+      children: (
+        <>
+          {detail === undefined || detail.models.length === 0 ? null : (
+            <ModelList models={detail.models} />
+          )}
+          <InstallEffectsList
+            effects={listing.latest === null ? [] : integrationEffects(listing, detail)}
+          />
+        </>
+      ),
+    };
+  };
 
   return (
-    <>
-      <CatalogueDialog
-        isOpen={isOpen}
-        onClose={close}
-        title={t(
-          'library.installIntegrationsDialog.installAnIntegration',
-          'Install an integration',
-        )}
-        subtitle={t(
-          'library.installIntegrationsDialog.fromTheCommunityHub',
-          'From the Community Hub, and the integrations folder on this machine',
-        )}
-        icon="library"
-        item={
-          picked === null
-            ? null
-            : {
-                name: picked.name,
-                backLabel: t('library.installIntegrationsDialog.results', 'Results'),
-
-                /** Goes back to the results. */
-                onBack: () => {
-                  pick(null);
-                },
-              }
-        }
-        search={search}
-        onSearch={setSearch}
-        searchLabel={t(
-          'library.installIntegrationsDialog.searchTheCommunityHub',
-          'Search the Community Hub',
-        )}
-        searchPlaceholder={t(
-          'library.installIntegrationsDialog.searchIntegrationsBrandsModels',
-          'Search integrations, brands, models',
-        )}
-        status={
-          results.hubError === null ? (
-            results.isPending ? (
-              t('library.installIntegrationsDialog.askingTheHub', 'Asking the Hub…')
-            ) : results.query === '' ? (
-              t('library.installIntegrationsDialog.resultCount', {
-                count: results.items.length,
-                more: results.hasMore ? '+' : '',
-                defaultValue_one: '{{count}}{{more}} result',
-                defaultValue_other: '{{count}}{{more}} results',
-              })
-            ) : (
-              t('library.installIntegrationsDialog.resultsFor', {
-                count: results.items.length,
-                more: results.hasMore ? '+' : '',
-                query: results.query,
-                defaultValue_one: '{{count}}{{more}} result for “{{query}}”',
-                defaultValue_other: '{{count}}{{more}} results for “{{query}}”',
-              })
-            )
-          ) : (
-            <span role="status" className="text-warning">
-              {t(
-                'library.installIntegrationsDialog.huberrorTheLocalFolder',
-                "{{hubError}}. The local folder's files are listed still.",
-                { hubError: results.hubError },
-              )}
-            </span>
-          )
-        }
-        footer={
-          picked === null || action === null ? undefined : (
-            <>
-              <span />
-              <div className="flex items-center gap-2.5">
-                <Button variant="bare" disabled={install.isPending} onClick={close}>
-                  {action.kind === 'open'
-                    ? t('common.close', 'Close')
-                    : t('common.cancel', 'Cancel')}
-                </Button>
-                {action.kind === 'open' ? (
-                  <Button
-                    onClick={() => {
-                      onOpen(picked.id);
-                    }}
-                  >
-                    {action.label}
-                  </Button>
-                ) : (
-                  <Button
-                    isBusy={install.isPending}
-                    disabled={isBlocked}
-                    onClick={() => {
-                      const request = {
-                        vendorId: picked.id,
-                        version: action.kind === 'update' ? action.version : undefined,
-                      };
-
-                      install.mutate(
-                        { ...request, trustPublisher: isTrusted },
-                        {
-                          /**
-                           * Asks the owner's trust when the API holds the release back for it.
-                           *
-                           * @param error - What failed.
-                           */
-                          onError: (error) => {
-                            trust.ask(
-                              error,
-                              {
-                                name: picked.name,
-                                publisher:
-                                  detail.data?.owner ?? picked.repository?.split('/')[0] ?? null,
-                                isUpdate: picked.installedVersion !== null,
-                              },
-                              () => {
-                                install.mutate({ ...request, trustPublisher: true });
-                              },
-                            );
-                          },
-                        },
-                      );
-                    }}
-                  >
-                    {action.label}
-                  </Button>
-                )}
-              </div>
-            </>
-          )
-        }
-      >
-        {picked === null ? (
-          <>
-            {results.error === null ? null : (
-              <p role="alert" className="px-1 text-ui text-danger">
-                {toMessage(results.error)}
-              </p>
-            )}
-            {!results.isPending && results.error === null && results.items.length === 0 ? (
-              <p className="px-1 py-6 text-center text-ui text-foreground-subtle">
-                {results.query === ''
-                  ? t(
-                      'library.installIntegrationsDialog.noIntegrationToOffer',
-                      'No integration to offer yet.',
-                    )
-                  : t(
-                      'library.installIntegrationsDialog.noIntegrationMatchesQuery',
-                      'No integration matches “{{query}}”.',
-                      { query: results.query },
-                    )}
-              </p>
-            ) : null}
-            <ul className="flex flex-col">
-              {results.items.map((listing) => (
-                <CatalogueRow
-                  key={`${listing.origin}:${listing.id}`}
-                  logo={<ListingLogo listing={listing} size={48} />}
-                  name={listing.name}
-                  isOfficial={listing.isOfficial}
-                  description={listing.description}
-                  facts={<Facts listing={listing} />}
-                  isInstalled={
-                    listing.installedVersion !== null && !listing.hasUpdate && !listing.hasNewBuild
-                  }
-                  onOpen={() => {
-                    pick(listing);
-                  }}
-                />
-              ))}
-            </ul>
-            {results.hasMore ? (
-              <Button
-                variant="ghost"
-                className="self-center"
-                isBusy={results.isLoadingMore}
-                onClick={results.loadMore}
-              >
-                {t('library.installIntegrationsDialog.showMore', 'Show more')}
-              </Button>
-            ) : null}
-          </>
-        ) : (
-          <IntegrationCatalogueItem
-            listing={picked}
-            detail={detail.data}
-            isTrusted={isTrusted}
-            onTrustChange={setTrusted}
-            error={
-              install.error === null || trustRequiredOf(install.error) !== null
-                ? null
-                : toMessage(install.error)
-            }
-            isInstalling={install.isPending}
-          />
-        )}
-      </CatalogueDialog>
-      {trust.prompt}
-    </>
+    <CatalogueDialog
+      isOpen={isOpen}
+      onClose={() => {
+        show(null);
+        onClose();
+      }}
+      icon="library"
+      title={t('catalogue.installAnIntegration', 'Install an integration')}
+      subtitle={t(
+        'catalogue.integrationsFrom',
+        'From the Community Hub, and the integrations folder on this machine',
+      )}
+      search={search}
+      onSearch={setSearch}
+      searchPlaceholder={t('catalogue.searchIntegrations', 'Search integrations, brands, models')}
+      results={
+        <CatalogueResults
+          results={results}
+          folderLabel={t('catalogue.integrationsFolder', 'In the integrations folder')}
+          emptyMessage={t('catalogue.noIntegration', 'No integration to offer yet.')}
+          onClear={() => {
+            setSearch('');
+          }}
+          onPick={show}
+        />
+      }
+      item={picked === null ? null : itemOf(picked)}
+      question={trust.question}
+    />
   );
 }

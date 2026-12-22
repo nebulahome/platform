@@ -19,6 +19,7 @@ import {
 import { AppIcon, Button, IconButton, ModalActions } from '@nebulahome/ui';
 
 import { ContinueButton, StepHead } from '@/components/wizard-parts';
+import { ApiError } from '@/lib/api-error';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
 import { AccountStep } from '@/routes/library/add-device/account-step';
 import { AddDeviceWizard } from '@/routes/library/add-device/add-device-wizard';
@@ -37,7 +38,7 @@ import { DeviceDialog, type DeviceDialogTarget } from '@/routes/library/device-d
 import { DeviceIcon } from '@/routes/library/device-icon';
 import { PairingSteps } from '@/routes/library/pairing/pairing-steps';
 import type { Pairing, PairingStage } from '@/routes/library/pairing/use-pairing';
-import { TrustPrompt } from '@/routes/library/trust-prompt';
+import { useTrustPrompt } from '@/routes/library/trust-prompt';
 import { VendorLogo } from '@/routes/library/vendor-logo';
 import { aConnection, aDevice, aDeviceWay, anArea, aTag, aVendor } from '@/testing/fixtures';
 
@@ -994,44 +995,69 @@ export function AddDeviceGallery() {
   );
 }
 
+/** Refusals as the API words them, for each thing the question may be about. */
+const TRUST_SAMPLES = [
+  {
+    label: 'First install',
+    subject: { kind: 'integration', id: 'acme', name: 'Acme', isUpdate: false },
+    details: { reasons: ['code', 'cards'], version: '1.3.0' },
+  },
+  {
+    label: 'Update that adds a card',
+    subject: { kind: 'integration', id: 'acme', name: 'Acme', isUpdate: true },
+    details: { reasons: ['cards'], version: '1.3.0' },
+  },
+  {
+    label: 'Package with another',
+    subject: { kind: 'package', id: 'acme', name: 'Acme', isUpdate: false },
+    details: {
+      reasons: ['code'],
+      version: '1.3.0',
+      packages: [
+        { id: 'acme', name: 'Acme' },
+        { id: 'maps', name: 'Maps' },
+      ],
+    },
+  },
+  {
+    label: 'Official package that needs one',
+    subject: { kind: 'package', id: 'weather', name: 'Weather', isUpdate: false },
+    details: { reasons: ['code'], version: '1.3.0', packages: [{ id: 'maps', name: 'Maps' }] },
+  },
+] as const;
+
 /**
- * The trust prompt (board TRUST): a first install of code, and an update that adds a card.
+ * The trust question: a first install of code, an update that adds a card, a package that brings
+ * another in, and an official one that needs one nobody reviewed.
  *
  * @returns The sample.
  */
 export function TrustPromptSample() {
-  const [shown, setShown] = useState<'install' | 'update' | null>(null);
+  const trust = useTrustPrompt();
 
   return (
     <div className="flex flex-wrap gap-2">
-      <Button
-        variant="ghost"
-        onClick={() => {
-          setShown('install');
-        }}
-      >
-        First install
-      </Button>
-      <Button
-        variant="ghost"
-        onClick={() => {
-          setShown('update');
-        }}
-      >
-        Update that adds a card
-      </Button>
-      {shown === null ? null : (
-        <TrustPrompt
-          subject={{ name: 'Acme', publisher: 'acme-labs', isUpdate: shown === 'update' }}
-          trust={{ reasons: shown === 'update' ? ['cards'] : ['code', 'cards'], version: '1.3.0' }}
-          onConfirm={() => {
-            setShown(null);
+      {TRUST_SAMPLES.map(({ label, subject, details }) => (
+        <Button
+          key={label}
+          variant="ghost"
+          onClick={() => {
+            trust.ask(
+              new ApiError({
+                code: 'CONFLICT',
+                status: 409,
+                message: 'Refused',
+                details: { reason: 'trust-required', ...details },
+              }),
+              { ...subject, publisher: 'acme-labs' },
+              () => undefined,
+            );
           }}
-          onClose={() => {
-            setShown(null);
-          }}
-        />
-      )}
+        >
+          {label}
+        </Button>
+      ))}
+      {trust.prompt}
     </div>
   );
 }

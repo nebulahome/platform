@@ -24,7 +24,20 @@ describe('trustRequiredOf', () => {
       trustRequiredOf(
         refusal(409, { reason: 'trust-required', reasons: ['code', 'cards'], version: '1.3.0' }),
       ),
-    ).toEqual({ reasons: ['code', 'cards'], version: '1.3.0' });
+    ).toEqual({ reasons: ['code', 'cards'], version: '1.3.0', packages: [] });
+  });
+
+  it('reads whose code goes in with a package', () => {
+    expect(
+      trustRequiredOf(
+        refusal(409, {
+          reason: 'trust-required',
+          reasons: ['code'],
+          version: '1.0.0',
+          packages: [{ id: 'maps', name: 'Maps' }],
+        }),
+      )?.packages,
+    ).toEqual([{ id: 'maps', name: 'Maps' }]);
   });
 
   it('is null for any other error', () => {
