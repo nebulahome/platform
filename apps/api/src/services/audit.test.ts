@@ -14,7 +14,7 @@ const route: AuditRoute = {
 };
 
 /** What is done, to what. */
-const entry = { action: 'package.install', resourceType: 'package', resourceId: 'music' };
+const entry = { action: 'package.install', resourceType: 'package', resourceId: 'music' } as const;
 
 /**
  * An audit log that keeps what it is handed.

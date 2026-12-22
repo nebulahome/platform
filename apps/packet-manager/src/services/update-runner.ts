@@ -37,7 +37,7 @@ import {
   type UpdateItem,
   type UpdateRound,
 } from '@nebulahome/contracts';
-import { readQuietTime, type Database } from '@nebulahome/db';
+import { readQuietTime, recordSystemAudit, type Database } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
 
 import { isBackupSucceeded, isRecentBackupEnough } from '../domain/backup-first.js';
@@ -172,6 +172,11 @@ export class UpdateRunner {
 
   /** The day, on its window's clock, each kind's window last came or was let go by. */
   readonly #handled = new Map<AutoKind, string>();
+  /** What each thing of an automatic round goes from and to, by `kind:id`. */
+  readonly #versions = new Map<
+    string,
+    { readonly from: string | null; readonly to: string | null }
+  >();
 
   /** The kinds whose window came while a round ran, with the day it came on. */
   readonly #due = new Map<AutoKind, string>();
@@ -432,6 +437,18 @@ export class UpdateRunner {
       }
     }
 
+    this.#versions.clear();
+
+    for (const [kind, each] of [
+      ...(installed?.items ?? []).map((item) => ['package', item] as const),
+      ...(vendors?.items ?? []).map((item) => ['integration', item] as const),
+    ]) {
+      this.#versions.set(`${kind}:${each.id}`, {
+        from: each.installedVersion,
+        to: each.latest?.version ?? null,
+      });
+    }
+
     const items: UpdateItem[] = [
       ...(installed?.items ?? [])
         .filter((each) => each.hasUpdate)
@@ -551,7 +568,43 @@ export class UpdateRunner {
         { round: round.id, status: round.status, backup: round.backup },
         'A round of updates ended',
       );
+      await this.#recordRound(round);
       this.#startDue();
+    }
+  }
+
+  /**
+   * Writes what an automatic round did in the audit trail. A round somebody asked for was written
+   * by `api`, in their name.
+   *
+   * @param round - The round, ended.
+   */
+  async #recordRound(round: UpdateRound): Promise<void> {
+    if (round.trigger !== 'schedule') {
+      return;
+    }
+
+    for (const { item, status, error } of round.items) {
+      if (item.kind === 'core' || status === 'skipped') {
+        continue;
+      }
+
+      const versions = this.#versions.get(`${item.kind}:${item.id}`);
+
+      // eslint-disable-next-line no-await-in-loop -- a few rows, in the order they were updated
+      await recordSystemAudit(this.#options.db, this.#options.logger, {
+        action: item.kind === 'package' ? 'package.update' : 'integration.install',
+        resourceType: item.kind,
+        resourceId: item.id,
+        result: status === 'done' ? 'success' : 'failure',
+        details: {
+          isAutomatic: true,
+          ...(versions === undefined
+            ? {}
+            : { changes: [{ field: 'version', from: versions.from, to: versions.to }] }),
+          ...(error === null ? {} : { error }),
+        },
+      });
     }
   }
 

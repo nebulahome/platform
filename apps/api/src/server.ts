@@ -32,6 +32,7 @@ import { createErrorHandler, handleNotFound, loggedPath } from './http/errors.js
 import { RouteRegistry, type RouteEnvironment } from './http/route.js';
 import { registerActivityRoutes } from './routes/activity.js';
 import { registerAreaRoutes } from './routes/areas.js';
+import { registerAuditRoutes } from './routes/audit.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerBackupRoutes } from './routes/backup.js';
 import { registerBluetoothRoutes } from './routes/bluetooth.js';
@@ -462,6 +463,7 @@ export async function buildServer(context: ApiContext): Promise<FastifyInstance>
   registerUserRoutes(environment, context);
   registerRoleRoutes(environment, context);
   registerSettingsRoutes(environment, context);
+  registerAuditRoutes(environment, context);
   registerFirewallRoutes(environment, context);
   registerFirewallAddressRoutes(environment, context);
   registerFirewallRuleRoutes(environment, context);

@@ -55,6 +55,9 @@ export type AuditableChange = {
   /** Which setting was changed. */
   readonly key: string;
 
+  /** What it held until then. */
+  readonly from?: unknown;
+
   /**
    * What it was changed to. No setting holds personal data - where the house is lives on the
    * house area, not here - so every value is recorded.
@@ -273,10 +276,18 @@ export async function writeSettings(
  * Shapes a set of changes for the audit trail.
  *
  * @param values - What was written.
- * @returns One entry per key, carrying the new value.
+ * @param before - What the settings held until then; left out, only the new values are kept.
+ * @returns One entry per key, carrying the value before and the new one.
  */
-export function auditableChanges(values: ReadonlyMap<string, JsonValue>): AuditableChange[] {
-  return [...values.entries()].map(([key, value]) => ({ key, value }));
+export function auditableChanges(
+  values: ReadonlyMap<string, JsonValue>,
+  before?: ReadonlyMap<string, unknown>,
+): AuditableChange[] {
+  return [...values.entries()].map(([key, value]) => {
+    const from = before?.get(key);
+
+    return { key, ...(from === undefined ? {} : { from }), value };
+  });
 }
 
 /**

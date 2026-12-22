@@ -35,6 +35,7 @@ import {
 import { requirePermission } from '../auth/permissions.js';
 import type { ApiContext } from '../context.js';
 import { defineRoute, type RouteEnvironment } from '../http/route.js';
+import { readAuditName } from '../services/audit-trail.js';
 import { auditOrigin } from '../services/audit.js';
 import {
   identifyModbus,
@@ -275,6 +276,8 @@ export function registerModbusRoutes(environment: RouteEnvironment, context: Api
     async (route): Promise<void> => {
       requirePermission(route.identity, 'device:write');
 
+      const name = await readAuditName(context.db, 'modbus', route.params.id);
+
       await removeModbusTemplate(forRequest(context, route.request.traceId), route.params.id);
       await context.audit.record({
         action: 'modbus.template.remove',
@@ -282,7 +285,7 @@ export function registerModbusRoutes(environment: RouteEnvironment, context: Api
         resourceId: route.params.id,
         result: 'success',
         ...auditOrigin(route),
-        details: {},
+        details: { name },
       });
     },
   );

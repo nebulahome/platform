@@ -371,6 +371,62 @@ describe('UpdateRunner, by itself', () => {
     expect(done).toEqual(['package mqtt']);
   });
 
+  it('writes what it updated by itself in the audit trail, and leaves a round asked for to api', async () => {
+    const written: Record<string, unknown>[] = [];
+    const { runner, clock } = runnerWith({
+      db: {
+        insert: () => ({
+          values: async (row: Record<string, unknown>) => {
+            written.push(row);
+
+            return Promise.resolve();
+          },
+        }),
+      } as unknown as Database,
+      readSettings: async () => Promise.resolve(AUTO_PACKAGES),
+      packages: {
+        update: vi.fn(async (id: string) =>
+          id === 'broken' ? Promise.reject(new Error('no archive')) : Promise.resolve({}),
+        ),
+        available: vi.fn(async () =>
+          Promise.resolve({
+            items: ['music', 'broken'].map((id) => ({
+              id,
+              hasUpdate: true,
+              installedVersion: '1.3.0',
+              latest: { version: '1.4.0' },
+            })),
+            checkedAt: null,
+            error: null,
+          }),
+        ),
+      } as unknown as UpdateRunnerOptions['packages'],
+    });
+
+    clock.at = new Date('2026-11-06T01:00:00Z');
+    await runner.start();
+    await tickAt(runner, clock, '2026-11-06T03:00:00Z');
+    await ended(runner);
+    await vi.waitFor(() => {
+      expect(written).toHaveLength(2);
+    });
+
+    const changes = [{ field: 'version', from: '1.3.0', to: '1.4.0' }];
+
+    expect(written[0]).toMatchObject({
+      actorType: 'system',
+      action: 'package.update',
+      resourceId: 'music',
+      result: 'success',
+      details: { isAutomatic: true, changes },
+    });
+    expect(written[1]).toMatchObject({ result: 'failure', details: { error: 'no archive' } });
+
+    runner.run([{ kind: 'package', id: 'music' }], null);
+    await ended(runner);
+    expect(written).toHaveLength(2);
+  });
+
   it('reads the index again, not as kept, to choose what an automatic round updates', async () => {
     const available = vi.fn(async () =>
       Promise.resolve({ items: [{ id: 'mqtt', hasUpdate: true }], checkedAt: null, error: null }),

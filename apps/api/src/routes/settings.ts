@@ -110,7 +110,7 @@ export function registerSettingsRoutes(environment: RouteEnvironment, context: A
         resourceType: 'settings',
         result: 'success',
         ...auditOrigin(route),
-        details: { changes: auditableChanges(accepted) },
+        details: { changes: auditableChanges(accepted, current) },
       });
 
       // The backup schedule is the backup service's to run: it reads its settings again now, so

@@ -93,6 +93,7 @@ const fakes = vi.hoisted(() => {
     missed: [] as string[],
     forgotten: [] as string[],
     kept: [] as string[],
+    audited: [] as Record<string, unknown>[],
     session: null as unknown,
     /** Whether the schedule is on, and when the last backup started: long ago is a missed one. */
     isScheduled: false,
@@ -319,7 +320,15 @@ async function serviceOf(): Promise<BackupService> {
       BACKUP_LOCATION_TIMEOUT_MS: 1000,
       BACKUP_CATCH_UP_DELAY_MS: 10,
     } as unknown as BackupConfig,
-    db: {} as unknown as Database,
+    db: {
+      insert: () => ({
+        values: async (row: Record<string, unknown>): Promise<void> => {
+          fakes.audited.push(row);
+
+          return Promise.resolve();
+        },
+      }),
+    } as unknown as Database,
     client: { publish } as unknown as BusClient,
     logger: {
       error: vi.fn(),
@@ -446,6 +455,7 @@ beforeEach(() => {
   fakes.missed = [];
   fakes.forgotten = [];
   fakes.kept = [];
+  fakes.audited = [];
   fakes.session = emptySession();
   fakes.isScheduled = false;
   fakes.lastStartedAt = null;
@@ -1395,6 +1405,13 @@ describe('one run at a time', () => {
 
     await vi.waitFor(() => {
       expect(fakes.runs.map(({ run }) => run['trigger'])).toContain('catch_up');
+    });
+
+    // Nobody asked for it: Nebula writes it down itself.
+    await vi.waitFor(() => {
+      expect(fakes.audited).toContainEqual(
+        expect.objectContaining({ actorType: 'system', action: 'backup.run' }),
+      );
     });
   });
 });

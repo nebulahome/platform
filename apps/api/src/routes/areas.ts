@@ -28,6 +28,7 @@ import type { ApiContext } from '../context.js';
 import { collectionSchema } from '../http/collection.js';
 import { defineRoute, type RouteEnvironment } from '../http/route.js';
 import { createArea, deleteArea, listAreas, readArea, updateArea } from '../services/areas.js';
+import { askedChanges, readAuditName } from '../services/audit-trail.js';
 import { auditOrigin } from '../services/audit.js';
 import { syncHouseOnCore } from '../services/automations-core.js';
 import { BUFFER_RADIUS_METRES } from '../services/map-tile-geometry.js';
@@ -164,6 +165,7 @@ export function registerAreaRoutes(environment: RouteEnvironment, context: ApiCo
     async (route): Promise<AreaView> => {
       requirePermission(route.identity, 'area:write');
 
+      const nameBefore = await readAuditName(context.db, 'area', route.params.areaId);
       const area = await updateArea(context.db, context.icons, route.params.areaId, route.body);
 
       await context.audit.record({
@@ -172,7 +174,7 @@ export function registerAreaRoutes(environment: RouteEnvironment, context: ApiCo
         resourceId: area.id,
         result: 'success',
         ...auditOrigin(route),
-        details: { changed: Object.keys(route.body) },
+        details: { changes: askedChanges(route.body, nameBefore) },
       });
 
       if (area.kind === 'house' && ('latitude' in route.body || 'longitude' in route.body)) {
@@ -209,6 +211,8 @@ export function registerAreaRoutes(environment: RouteEnvironment, context: ApiCo
     async (route): Promise<void> => {
       requirePermission(route.identity, 'area:write');
 
+      const name = await readAuditName(context.db, 'area', route.params.areaId);
+
       await deleteArea(context.db, route.params.areaId);
 
       await context.audit.record({
@@ -217,7 +221,7 @@ export function registerAreaRoutes(environment: RouteEnvironment, context: ApiCo
         resourceId: route.params.areaId,
         result: 'success',
         ...auditOrigin(route),
-        details: {},
+        details: { name },
       });
     },
   );

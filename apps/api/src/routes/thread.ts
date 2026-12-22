@@ -12,6 +12,7 @@
 import { z } from 'zod';
 
 import {
+  type AuditAction,
   threadBorderRoutersReplySchema,
   threadDatasetReplySchema,
   threadDevicesReplySchema,
@@ -103,7 +104,7 @@ export function registerThreadRoutes(environment: RouteEnvironment, context: Api
    * @param details - What the trail keeps of it: never a key or a dataset.
    */
   const audit = async (
-    action: string,
+    action: AuditAction,
     route: Pick<RouteContext<unknown, unknown, unknown>, 'identity' | 'request'>,
     details: Record<string, unknown> = {},
   ): Promise<void> => {

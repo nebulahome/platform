@@ -9,7 +9,7 @@
  * deliberately not a foreign key, so that a record survives the deletion of the person it names.
  * An audit trail that forgets who did the thing when the account is closed is not one.
  */
-import { isNebulaError, type Identity } from '@nebulahome/contracts';
+import { isNebulaError, type AuditAction, type Identity } from '@nebulahome/contracts';
 import { schema, type Database } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
 
@@ -40,7 +40,7 @@ export type AuditResult = (typeof AUDIT_RESULTS)[number];
 /** One thing worth remembering that somebody did. */
 export type AuditEntry = {
   /** What happened, in `resource.verb` form, e.g. `auth.login`. */
-  readonly action: string;
+  readonly action: AuditAction;
 
   /** What kind of thing it happened to. */
   readonly resourceType: string;
@@ -76,7 +76,11 @@ export type AuditEntry = {
 /** Who asked and from where, as a route has it. */
 export type AuditRoute = {
   readonly identity: Identity | undefined;
-  readonly request: { readonly ip: string; readonly traceId: string };
+  readonly request: {
+    readonly ip: string;
+    readonly traceId: string;
+    readonly headers?: { readonly 'user-agent'?: string | undefined };
+  };
 };
 
 /**
@@ -87,11 +91,14 @@ export type AuditRoute = {
  */
 export function auditOrigin(
   route: AuditRoute,
-): Pick<AuditEntry, 'identity' | 'ipAddress' | 'traceId'> {
+): Pick<AuditEntry, 'identity' | 'ipAddress' | 'traceId' | 'userAgent'> {
+  const userAgent = route.request.headers?.['user-agent'];
+
   return {
     identity: route.identity,
     ipAddress: route.request.ip,
     traceId: route.request.traceId,
+    ...(userAgent === undefined ? {} : { userAgent: userAgent.slice(0, 500) }),
   };
 }
 
@@ -112,7 +119,11 @@ export function auditOrigin(
 export async function audited<TResult>(
   audit: Pick<AuditLog, 'record'>,
   route: AuditRoute,
-  entry: { readonly action: string; readonly resourceType: string; readonly resourceId: string },
+  entry: {
+    readonly action: AuditAction;
+    readonly resourceType: string;
+    readonly resourceId: string;
+  },
   work: () => Promise<TResult>,
   detailsOf?: (result: TResult) => Record<string, unknown>,
 ): Promise<TResult> {
@@ -225,4 +236,51 @@ export class AuditLog {
       this.#logger.warn({ err: error, action: entry.action }, 'Could not announce an audit entry');
     }
   }
+}
+
+/** Sensitive audit-detail keys stripped defensively before returning entries to the UI. */
+const SENSITIVE_DETAIL_KEYS = new Set([
+  'password',
+  'confirmpassword',
+  'newpassword',
+  'onetimepassword',
+  'onetimepasswords',
+  'secret',
+  'clientsecret',
+  'bindpassword',
+  'refreshtoken',
+  'providerrefreshtoken',
+  'directorypasswordhash',
+  'passwordhash',
+  'accesstoken',
+  'idtoken',
+  'token',
+  'code',
+  'state',
+  'nonce',
+  'codeverifier',
+]);
+
+/**
+ * Scrubs any potentially sensitive keys from an audit details object before serving it to clients.
+ *
+ * @param raw - Raw `system.audit_log.details` value.
+ * @returns Shallow sanitized record safe for API output.
+ */
+export function sanitizeAuditDetails(raw: unknown): Record<string, unknown> {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return {};
+  }
+
+  const output: Record<string, unknown> = {};
+
+  for (const [key, value] of Object.entries(raw)) {
+    if (SENSITIVE_DETAIL_KEYS.has(key.toLowerCase())) {
+      continue;
+    }
+
+    output[key] = value;
+  }
+
+  return output;
 }

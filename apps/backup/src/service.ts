@@ -44,7 +44,14 @@ import {
   type MaintenanceState,
   type QuietTime,
 } from '@nebulahome/contracts';
-import { openSecret, openSecrets, readQuietTime, sealSecret, type Database } from '@nebulahome/db';
+import {
+  openSecret,
+  openSecrets,
+  readQuietTime,
+  recordSystemAudit,
+  sealSecret,
+  type Database,
+} from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
 
 import { adminDatabaseUrl, type BackupConfig } from './config.js';
@@ -701,8 +708,9 @@ export class BackupService {
     this.#logger.info({ runId, trigger, sections }, 'Backup started');
 
     void this.#runBackup(active, sections, true)
-      .then((outcome) => {
+      .then(async (outcome) => {
         this.#announceRun(active, outcome.status, null);
+        await this.#recordOwnRun(runId, trigger, outcome.status, outcome.error);
       })
       .catch(async (error: unknown) => {
         this.#logger.error({ err: error, runId }, 'The backup ended badly');
@@ -714,6 +722,7 @@ export class BackupService {
           this.#now(),
         ).catch(() => undefined);
         this.#announceRun(active, 'failure', null);
+        await this.#recordOwnRun(runId, trigger, 'failure', errorMessage(error));
       })
       .finally(() => {
         this.#estimates.invalidate();
@@ -721,6 +730,34 @@ export class BackupService {
       });
 
     return runId;
+  }
+
+  /**
+   * Writes a backup nobody asked for in the audit trail. One somebody asked for was written by
+   * `api`, in their name.
+   *
+   * @param runId - The run.
+   * @param trigger - Why it ran.
+   * @param status - How it ended.
+   * @param error - What went wrong, when something did.
+   */
+  async #recordOwnRun(
+    runId: string,
+    trigger: 'schedule' | 'catch_up' | 'manual',
+    status: BackupJobOutcome['status'],
+    error: string | null,
+  ): Promise<void> {
+    if (trigger === 'manual') {
+      return;
+    }
+
+    await recordSystemAudit(this.#db, this.#logger, {
+      action: 'backup.run',
+      resourceType: 'backup_run',
+      resourceId: runId,
+      result: status === 'success' ? 'success' : 'failure',
+      details: { isAutomatic: true, status, ...(error === null ? {} : { error }) },
+    });
   }
 
   /**

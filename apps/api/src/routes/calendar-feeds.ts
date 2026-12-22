@@ -23,6 +23,7 @@ import { requirePermission } from '../auth/permissions.js';
 import type { ApiContext } from '../context.js';
 import { collectionSchema } from '../http/collection.js';
 import { defineRoute, type RouteEnvironment } from '../http/route.js';
+import { readAuditName } from '../services/audit-trail.js';
 import { auditOrigin } from '../services/audit.js';
 import {
   createFeed,
@@ -169,6 +170,8 @@ export function registerCalendarFeedRoutes(
     async (route): Promise<void> => {
       requirePermission(route.identity, 'calendar:manage');
 
+      const name = await readAuditName(context.db, 'calendar_feed', route.params.feedId);
+
       await deleteFeed(context.db, route.params.feedId);
 
       await context.audit.record({
@@ -177,7 +180,7 @@ export function registerCalendarFeedRoutes(
         resourceId: route.params.feedId,
         result: 'success',
         ...auditOrigin(route),
-        details: {},
+        details: { name },
       });
       void route.reply.status(204);
     },
