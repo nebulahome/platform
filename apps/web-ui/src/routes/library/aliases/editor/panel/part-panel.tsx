@@ -43,6 +43,7 @@ import { withPart, withSource, type AliasDraft } from '@/library/alias-draft';
 import { partLabel, sourceLabel, typeLabel, typeOf } from '@/library/alias-model';
 import { whenIcon } from '@/library/alias-starts';
 import { RULE_LABELS, SOURCE_NOTES } from '@/library/alias-words';
+import { paramsOf } from '@/library/entity-control';
 import { NO_READING, readingOf } from '@/library/entity-reading';
 import { useLive } from '@/live/live-store';
 import { useAliasActions } from '@/routes/library/aliases/editor/alias-actions';
@@ -142,7 +143,7 @@ export function PartPanelHead(props: PartPanelProps) {
 export function PartPanelBody(props: PartPanelProps) {
   const { part } = props;
   const { t } = useTranslation();
-  const { detail, defs, canWrite, canCode, canControl, check } = useAliasScope();
+  const { detail, defs, entity, canWrite, canCode, canControl, check } = useAliasScope();
   const edit = useAlias((state) => state.edit);
   const found = usePart(part);
 
@@ -152,6 +153,12 @@ export function PartPanelBody(props: PartPanelProps) {
 
   const { def, config } = found;
   const saved = detail.alias.parts[part];
+  // One that follows a text its device lets be written sends it on.
+  const isWritableText =
+    def.capability === 'sensor_text' &&
+    saved?.from === 'entity' &&
+    entity !== undefined &&
+    paramsOf(entity, 'sensor_text')?.canSet === true;
   /**
    * Writes the value's configuration back.
    *
@@ -225,7 +232,10 @@ export function PartPanelBody(props: PartPanelProps) {
           <SourceFields def={def} config={config} onChange={change} />
         </CanvasPanelSection>
       </fieldset>
-      {saved !== undefined && canControl && canSet(def, saved) && detail.alias.isEnabled ? (
+      {saved !== undefined &&
+      canControl &&
+      (canSet(def, saved) || isWritableText) &&
+      detail.alias.isEnabled ? (
         <CanvasPanelSection
           look="plain"
           title={t('aliasEditor.now.title', 'Set it now')}

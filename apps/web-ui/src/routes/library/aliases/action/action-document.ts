@@ -300,12 +300,16 @@ export function actionDocument(
                     store.getState().select(WHEN_ID);
                   },
                 },
-                {
-                  label: translate('aliasEditor.action.remove', 'Remove the action'),
-                  icon: 'trash-2',
-                  tone: 'danger',
-                  onSelect: reads.onRemove,
-                },
+                ...(reads.isReadOnly
+                  ? []
+                  : [
+                      {
+                        label: translate('aliasEditor.action.remove', 'Remove the action'),
+                        icon: 'trash-2' as const,
+                        tone: 'danger' as const,
+                        onSelect: reads.onRemove,
+                      },
+                    ]),
               ],
             };
       },

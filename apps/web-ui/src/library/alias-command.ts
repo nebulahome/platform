@@ -6,12 +6,13 @@
  * one; what no command sets - a thermostat's "Heating now", a media title - is stored by the
  * alias alone, and set on its own route.
  */
-import type {
-  AliasPartConfig,
-  AliasPartDef,
-  CapabilityName,
-  JsonObject,
-  JsonValue,
+import {
+  ALIAS_READINGS,
+  type AliasPartConfig,
+  type AliasPartDef,
+  type CapabilityName,
+  type JsonObject,
+  type JsonValue,
 } from '@nebulahome/contracts';
 
 /** A command, with the capability it goes to. */
@@ -57,14 +58,6 @@ const ORDERS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   playback: { playing: 'play', paused: 'pause', stopped: 'stop' },
   activity: { cleaning: 'start', mowing: 'start', paused: 'pause', docked: 'dock', idle: 'stop' },
 };
-
-/** The capabilities that are readings: only a stored one is set, and only on an alias. */
-const READINGS: ReadonlySet<string> = new Set([
-  'sensor_numeric',
-  'sensor_binary',
-  'sensor_text',
-  'location',
-]);
 
 /**
  * The body of the command that brings a part to a value.
@@ -157,7 +150,7 @@ export function canSet(def: AliasPartDef, config: AliasPartConfig): boolean {
     return true;
   }
 
-  if (!hasCommand(def) || READINGS.has(def.capability)) {
+  if (!hasCommand(def) || ALIAS_READINGS.has(def.capability)) {
     return false;
   }
 
@@ -177,5 +170,5 @@ export function canSet(def: AliasPartDef, config: AliasPartConfig): boolean {
  * @returns True when it may.
  */
 export function takesCommand(def: AliasPartDef, config: AliasPartConfig): boolean {
-  return config.from === 'stored' || !READINGS.has(def.capability);
+  return config.from === 'stored' || !ALIAS_READINGS.has(def.capability);
 }

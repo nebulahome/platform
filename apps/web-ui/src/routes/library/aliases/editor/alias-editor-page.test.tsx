@@ -3,6 +3,7 @@
  * action added, kept from the devices, copied and pasted, saved, refused, discarded, left. The API
  * module is stood in for; the cache, the router, the store and React Flow are the real ones.
  */
+import { EditorView } from '@codemirror/view';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -14,7 +15,7 @@ import type {
   AliasView,
   AutomationTestReply,
 } from '@nebulahome/contracts';
-import { Toaster } from '@nebulahome/ui';
+import { clearToasts, Toaster } from '@nebulahome/ui';
 
 import { fetchAlias, LIBRARY_QUERY_KEYS, testAliasBlock, updateAlias } from '@/library/api';
 import { useLive, type LiveReading } from '@/live/live-store';
@@ -179,11 +180,14 @@ const press = (name: RegExp | string): void => {
 
 beforeAll(() => {
   vi.stubGlobal('ResizeObserver', OnceResize);
+  // What CodeMirror measures its lines with, which jsdom has not.
+  Range.prototype.getClientRects = () => document.createElement('i').getClientRects();
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1400);
 });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  clearToasts();
   useLive.getState().reset();
   signIn(['alias:read', 'alias:write', 'entity:control', 'history:read']);
   vi.mocked(updateAlias).mockImplementation(async (id, change) => {
@@ -450,6 +454,38 @@ describe('the alias editor', () => {
     });
   });
 
+  it('undoes a discard in the code, and saves nothing when nothing changed', async () => {
+    await openEditor(THERMOSTAT, '?tab=code');
+
+    const editor = await waitFor(() => {
+      const found = EditorView.findFromDOM(piece('.cm-editor'));
+
+      if (found === null) {
+        throw new Error('No editor');
+      }
+
+      return found;
+    });
+
+    fireEvent.keyDown(editor.contentDOM, { key: 's', ctrlKey: true });
+    expect(updateAlias).not.toHaveBeenCalled();
+
+    act(() => {
+      editor.dispatch({ changes: { from: 0, insert: '# mine\n' } });
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /^Discard/u }));
+    await waitFor(() => {
+      expect(editor.state.doc.toString()).not.toContain('# mine');
+    });
+    // The toast's: the island's own is on its way out.
+    const said = (await screen.findByText('Discarded')).parentElement;
+
+    fireEvent.click(within(said ?? document.body).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => {
+      expect(editor.state.doc.toString()).toContain('# mine');
+    });
+  });
+
   it('puts the code over an action’s tree', async () => {
     await openEditor(LIGHTS, '?part=brightness&action=level');
 
@@ -475,6 +511,11 @@ describe('the alias editor', () => {
       (await screen.findAllByRole('menuitem')).map((item) => item.textContent.slice(0, 4)),
     ).toEqual(['Open', 'Copy']);
     expect(screen.getByRole('button', { name: /Lounge light/u })).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    fireEvent.contextMenu(screen.getByRole('button', { name: /^Set by someone/u }));
+    expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual([
+      'Open↵',
+    ]);
   });
 
   it('offers no control to who may not command it', async () => {

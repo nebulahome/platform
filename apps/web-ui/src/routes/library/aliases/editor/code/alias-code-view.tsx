@@ -91,7 +91,10 @@ export function AliasCodeView(props: {
             label={t('aliasEditor.code.title', 'Code')}
             value={code}
             onChange={(next) => {
-              edit((draft) => ({ ...draft, code: next }), { coalesce: 'code' });
+              // The editor says back what it is given, by Undo or Discard: that is no edit.
+              edit((draft) => (draft.code === next ? draft : { ...draft, code: next }), {
+                coalesce: 'code',
+              });
               trial.clear();
             }}
             isReadOnly={!canCode}

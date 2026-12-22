@@ -89,7 +89,7 @@ import { useAliasCommands } from '@/routes/library/aliases/use-alias-commands';
 import { EditorHouseProvider } from '@/routes/library/automation/editor-house';
 import type { EditorEntry } from '@/routes/library/automation-row';
 import { CodeView } from '@/routes/library/editor/code/code-view';
-import { type EditorView } from '@/routes/library/editor/document-store';
+import { isDirty, type EditorView } from '@/routes/library/editor/document-store';
 import { HistoryPanelBody, HistoryPanelFoot } from '@/routes/library/editor/history/history-panel';
 import { RunDock } from '@/routes/library/editor/history/run-dock';
 import type { RunSource } from '@/routes/library/editor/history/run-source';
@@ -368,13 +368,14 @@ function Editor(props: { readonly detail: AliasDetail }) {
    * @param key - The value it is of.
    * @param id - Its id.
    * @param isNew - Whether it was just added: what starts it is then chosen.
+   * @returns False when it stays where it is: what is written in the JSON cannot be read.
    */
   const openAction = useCallback(
-    (key: string, id: string, isNew = false): void => {
+    (key: string, id: string, isNew = false): boolean => {
       const state = store.getState();
 
       if (state.view !== 'canvas' && !switchView('canvas')) {
-        return;
+        return false;
       }
 
       if (partOfId(state.selectedId) !== null || state.selectedId === null) {
@@ -389,6 +390,8 @@ function Editor(props: { readonly detail: AliasDetail }) {
 
         return current;
       });
+
+      return true;
     },
     [morph, setSearch, store, switchView],
   );
@@ -422,7 +425,9 @@ function Editor(props: { readonly detail: AliasDetail }) {
     if (actionOf(state.draft, tracedRun.part, tracedRun.actionId) === undefined) {
       state.showRun(null);
     } else {
-      openAction(tracedRun.part, tracedRun.actionId);
+      if (!openAction(tracedRun.part, tracedRun.actionId)) {
+        state.showRun(null);
+      }
     }
   }, [store, tracedRun, isOpen, openAction]);
 
@@ -510,8 +515,11 @@ function Editor(props: { readonly detail: AliasDetail }) {
   );
   const save = useOneAtATime(useCallback(async () => saveAs(false), [saveAs]));
   const onSave = useCallback((): void => {
-    void save();
-  }, [save]);
+    // The code's own Ctrl+S comes here with nothing changed as well.
+    if (isDirty(store.getState())) {
+      void save();
+    }
+  }, [save, store]);
 
   /** Puts the saved version back, with Undo in the toast. */
   const discard = (): void => {
