@@ -45,6 +45,9 @@ const MIGRATIONS = path.join(
 );
 
 let database: DatabaseHandle;
+
+/** What `api` works with, as the role it has in a house; `database`, the superuser, does the rest. */
+let asService: DatabaseHandle;
 let server: FastifyInstance;
 
 /** A setup body: the owner, and the house when given. */
@@ -97,12 +100,18 @@ beforeAll(async () => {
     connectionString: `postgres://nebula:nebula@localhost:5432/${NAME}`,
     applicationName: 'api-setup',
   });
-  server = await buildTestServer(true, database.db);
+  asService = createDatabase({
+    connectionString: `postgres://nebula:nebula@localhost:5432/${NAME}`,
+    applicationName: 'api-setup',
+    role: 'nebula_api',
+  });
+  server = await buildTestServer(true, asService.db);
 }, 120_000);
 
 afterAll(async () => {
   stopHub();
   await server.close();
+  await asService.close();
   await database.close();
 
   const admin = postgres(ADMIN_URL, { max: 1, onnotice: () => undefined });

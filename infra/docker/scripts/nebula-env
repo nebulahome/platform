@@ -46,7 +46,8 @@ NODE_COMPILE_CACHE=/var/cache/nebula-node/root
 export NODE_COMPILE_CACHE
 
 # The database roles each service connects as (DATABASE.md 12). `superuser` runs every service as
-# the cluster's superuser instead, as development does - for when a grant is missing.
+# the cluster's superuser instead - for when a grant is missing. The services read it too, and then
+# do not take their own role (packages/config, databaseEnvSchema).
 NEBULA_DB_ROLES="${NEBULA_DB_ROLES:-per-service}"
 
 # Prints the database URL a role connects with.

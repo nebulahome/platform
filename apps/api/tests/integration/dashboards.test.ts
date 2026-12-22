@@ -85,6 +85,7 @@ async function listedFor(userId: string): Promise<string[]> {
 beforeAll(async () => {
   database = createDatabase({
     connectionString: DATABASE_URL,
+    role: 'nebula_api',
     applicationName: 'api-dashboards-test',
   });
 

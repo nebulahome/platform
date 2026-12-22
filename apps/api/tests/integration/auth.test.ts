@@ -88,7 +88,11 @@ async function signIn(): Promise<string> {
 }
 
 beforeAll(async () => {
-  database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'api-auth-test' });
+  database = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_api',
+    applicationName: 'api-auth-test',
+  });
   server = await buildTestServer(true, database.db);
 
   const [guest] = await database.db

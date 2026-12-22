@@ -25,6 +25,9 @@ const BEFORE = new Date('2019-12-31T11:00:00Z');
 let db: Database;
 let close: () => Promise<void>;
 
+/** What `api` works with, as the role it has in a house; `db`, the superuser, does the rest. */
+let asService: ReturnType<typeof createDatabase>;
+
 /**
  * One row of traffic.
  *
@@ -49,6 +52,11 @@ beforeAll(async () => {
   const connection = createDatabase({
     connectionString: DATABASE_URL,
     applicationName: 'api-fw-summary-test',
+  });
+  asService = createDatabase({
+    connectionString: DATABASE_URL,
+    applicationName: 'api-fw-summary-test',
+    role: 'nebula_api',
   });
   db = connection.db;
   close = connection.close;
@@ -92,18 +100,19 @@ afterAll(async () => {
   await db
     .delete(schema.history.firewallTraffic)
     .where(inArray(schema.history.firewallTraffic.service, [WEB, MQTT]));
+  await asService.close();
   await close();
 });
 
 describe('the narrowed summary', () => {
   it('without filters counts every kind', async () => {
-    const { totals } = await readFirewallSummary(db, '24h', NOW, NO_FIREWALL_FILTERS);
+    const { totals } = await readFirewallSummary(asService.db, '24h', NOW, NO_FIREWALL_FILTERS);
 
     expect(totals).toMatchObject({ lan: 20, letIn: 10, stopped: 7, out: 2, previousLan: 5 });
   });
 
   it('keeps only the kinds asked for, in totals, bars, countries and services', async () => {
-    const summary = await readFirewallSummary(db, '24h', NOW, {
+    const summary = await readFirewallSummary(asService.db, '24h', NOW, {
       ...NO_FIREWALL_FILTERS,
       kind: ['stopped'],
     });
@@ -121,7 +130,7 @@ describe('the narrowed summary', () => {
   });
 
   it('narrows to countries, which leaves your network out', async () => {
-    const { totals, countries } = await readFirewallSummary(db, '24h', NOW, {
+    const { totals, countries } = await readFirewallSummary(asService.db, '24h', NOW, {
       ...NO_FIREWALL_FILTERS,
       country: ['IT'],
     });
@@ -131,20 +140,20 @@ describe('the narrowed summary', () => {
   });
 
   it('narrows to services and to addresses', async () => {
-    const byService = await readFirewallSummary(db, '24h', NOW, {
+    const byService = await readFirewallSummary(asService.db, '24h', NOW, {
       ...NO_FIREWALL_FILTERS,
       service: [MQTT],
     });
     expect(byService.totals).toMatchObject({ lan: 20, stopped: 3, letIn: 0 });
 
-    const byAddress = await readFirewallSummary(db, '24h', NOW, {
+    const byAddress = await readFirewallSummary(asService.db, '24h', NOW, {
       ...NO_FIREWALL_FILTERS,
       remotes: ['151.38.112.7'],
     });
     expect(byAddress.totals).toMatchObject({ letIn: 10, stopped: 0, previousStopped: 7 });
     expect(byAddress.whoAddresses).toEqual(['151.38.112.7']);
 
-    const nobody = await readFirewallSummary(db, '24h', NOW, {
+    const nobody = await readFirewallSummary(asService.db, '24h', NOW, {
       ...NO_FIREWALL_FILTERS,
       remotes: [],
     });

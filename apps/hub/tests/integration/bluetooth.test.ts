@@ -31,6 +31,9 @@ const INSTANCE_ID = 'bluetooth-test-plug';
 const ADDRESS = 'A4:C1:38:0B:5E:ED';
 
 let database: ReturnType<typeof createDatabase>;
+
+/** What `hub` works with, as the role it has in a house; `database`, the superuser, does the rest. */
+let asService: ReturnType<typeof createDatabase>;
 let store: BluetoothStore;
 
 /** Empties the broker's tables and the test's instance, the settings row back to its defaults. */
@@ -44,12 +47,18 @@ async function clear(): Promise<void> {
 
 beforeAll(async () => {
   database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'hub-test' });
-  store = databaseBluetoothStore(database.db);
+  asService = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_hub',
+    applicationName: 'hub-test',
+  });
+  store = databaseBluetoothStore(asService.db);
   await clear();
 });
 
 afterAll(async () => {
   await clear();
+  await asService.close();
   await database.close();
 });
 
@@ -113,7 +122,7 @@ describe('the Bluetooth store', () => {
     expect(await store.proxies()).toEqual([
       { integrationId: INSTANCE_ID, scanMode: 'active', scriptVersion: '1.1.0', installedAt },
     ]);
-    expect(await loadBluetoothInstances(database.db)).toContainEqual(
+    expect(await loadBluetoothInstances(asService.db)).toContainEqual(
       expect.objectContaining({
         id: INSTANCE_ID,
         kind: 'shelly/plug',

@@ -67,6 +67,7 @@ async function start(): Promise<void> {
   const database = createDatabase({
     connectionString: config.DATABASE_URL,
     applicationName: SERVICE_NAME,
+    role: config.NEBULA_DB_ROLES === 'superuser' ? undefined : 'nebula_packet_manager',
     maxConnections: 4,
   });
 

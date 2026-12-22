@@ -36,6 +36,9 @@ const refused = print('b');
 const traceId = `${run}-trace`;
 
 let database: ReturnType<typeof createDatabase>;
+
+/** What `api` works with, as the role it has in a house; `database`, the superuser, does the rest. */
+let asService: ReturnType<typeof createDatabase>;
 let server: FastifyInstance;
 let retentionBefore: unknown;
 
@@ -90,7 +93,12 @@ const saidIn = (text: string): string => (JSON.parse(text) as { msg: string }).m
 
 beforeAll(async () => {
   database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'logs-test' });
-  server = await buildTestServer(true, database.db);
+  asService = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_api',
+    applicationName: 'logs-test',
+  });
+  server = await buildTestServer(true, asService.db);
   await database.db.insert(schema.registry.devices).values(
     integrationDevice({
       slug: `${run}-lamp`,
@@ -145,6 +153,7 @@ afterAll(async () => {
   await database.db
     .delete(schema.system.auditLog)
     .where(eq(schema.system.auditLog.traceId, traceId));
+  await asService.close();
   await database.close();
   await server.close();
   stopHub();
@@ -377,7 +386,7 @@ describe('how long lines are kept', () => {
 
     retentionBefore = row?.value;
 
-    await writeSettings(database.db, new Map([['history.logs.retention_days', 21]]), null);
+    await writeSettings(asService.db, new Map([['history.logs.retention_days', 21]]), null);
     expect(await days()).toBe('21 days');
   });
 });
@@ -404,7 +413,7 @@ it('takes what went wrong in a browser from whoever is signed in, and ten a minu
 });
 
 it('knows a device by its public id, in the log and in the audit trail', async () => {
-  expect(await readAuditName(database.db, 'device', `${run}-lamp`)).toBe('Hall lamp');
+  expect(await readAuditName(asService.db, 'device', `${run}-lamp`)).toBe('Hall lamp');
 });
 
 it('is closed to who may not read it', async () => {

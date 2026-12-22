@@ -192,7 +192,11 @@ async function remove(entityId: EntityId): Promise<string> {
 
 beforeAll(async () => {
   const logger = silent();
-  database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'core-alias-test' });
+  database = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_core',
+    applicationName: 'core-alias-test',
+  });
   bus = await connectBus({
     url: NATS_URL,
     name: 'core-aliases',

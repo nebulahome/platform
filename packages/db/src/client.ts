@@ -2,14 +2,24 @@
  * The database connection every service opens.
  *
  * Each service connects with its own PostgreSQL role holding the minimum privileges it needs
- * (DATABASE.md 12), so a compromise of one service is not a compromise of the database. That
- * separation is configuration, not code: the connection string carries the role, and this module
- * only makes sure the connection is bounded and identifiable.
+ * (DATABASE.md 12), so a compromise of one service is not a compromise of the database. A house's
+ * connection string signs in as that role; the service names it as well, so that it holds the same
+ * privileges in development, where every connection signs in as the superuser.
  */
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 
 import * as schema from './schema/index.js';
+
+/** The role of each service that opens a connection: what it may read and write, and no more. */
+export type DatabaseRole =
+  | 'nebula_api'
+  | 'nebula_backup'
+  | 'nebula_core'
+  | 'nebula_hub'
+  | 'nebula_logger'
+  | 'nebula_netwatch'
+  | 'nebula_packet_manager';
 
 /** How a service opens its connection pool. */
 export type DatabaseOptions = {
@@ -22,6 +32,14 @@ export type DatabaseOptions = {
    * Without it, diagnosing a lock contention means guessing from the query text.
    */
   applicationName: string;
+
+  /**
+   * The role every connection works as, whoever it signed in as.
+   *
+   * A house signs in as this role already. Development and the tests sign in as the superuser, which
+   * may read everything: without this, a grant a migration forgot is missed only in a house.
+   */
+  role?: DatabaseRole | undefined;
 
   /** Maximum pooled connections. */
   maxConnections?: number;
@@ -74,6 +92,7 @@ export function createDatabase(options: DatabaseOptions): DatabaseHandle {
     connection: {
       application_name: options.applicationName,
       statement_timeout: options.statementTimeoutMs ?? DEFAULT_STATEMENT_TIMEOUT_MS,
+      ...(options.role === undefined ? {} : { role: options.role }),
     },
 
     // Timestamps are `timestamptz` everywhere and always UTC. Letting the driver apply the

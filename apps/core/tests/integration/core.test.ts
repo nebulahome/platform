@@ -118,6 +118,9 @@ async function untilRows<TRow>(query: () => Promise<TRow[]>, timeoutMs = 10_000)
 
 describe('core end to end', () => {
   let database: DatabaseHandle;
+
+  /** What `core` works with, as the role it has in a house; `database`, the superuser, does the rest. */
+  let asService: DatabaseHandle;
   let bus: BusConnection;
   let service: CoreService;
   let adapter: FakeAdapter;
@@ -130,6 +133,11 @@ describe('core end to end', () => {
     database = createDatabase({
       connectionString: DATABASE_URL,
       applicationName: 'core-integration',
+    });
+    asService = createDatabase({
+      connectionString: DATABASE_URL,
+      applicationName: 'core-integration',
+      role: 'nebula_core',
     });
 
     fixture = await insertFixture(database.db, packageId, [
@@ -172,6 +180,7 @@ describe('core end to end', () => {
       LOG_LEVEL: 'fatal',
       NEBULA_VERSION: '0.0.0-dev',
       DATABASE_URL,
+      NEBULA_DB_ROLES: 'per-service',
       NATS_URL,
       CORE_COMMAND_TIMEOUT_MS: 2000,
       CORE_UPDATE_WAIT_MS: 120_000,
@@ -185,7 +194,7 @@ describe('core end to end', () => {
       NEBULA_SECRETS_KEY: 'ab'.repeat(32),
     };
 
-    service = new CoreService({ config, db: database.db, bus, logger: silentLogger() });
+    service = new CoreService({ config, db: asService.db, bus, logger: silentLogger() });
 
     await service.start();
   });
@@ -195,6 +204,7 @@ describe('core end to end', () => {
     await service.stop();
     await bus.close();
     await removeFixture(database.db, fixture);
+    await asService.close();
     await database.close();
   });
 

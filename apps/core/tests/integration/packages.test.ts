@@ -56,6 +56,9 @@ const packageId = `test-rec-${suffix}`;
 const prefix = packageObjectPrefix(packageId);
 
 let database: { db: Database; close: () => Promise<void> };
+
+/** What `core` works with, as the role it has in a house; `database`, the superuser, does the rest. */
+let asService: { db: Database; close: () => Promise<void> };
 let bus: BusConnection;
 let caller: BusClient;
 let directory: EntityDirectory;
@@ -163,6 +166,11 @@ beforeAll(async () => {
   const logger = silent();
 
   database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'core-pkg-test' });
+  asService = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_core',
+    applicationName: 'core-pkg-test',
+  });
   bus = await connectBus({
     url: NATS_URL,
     name: 'core-packages',
@@ -193,7 +201,7 @@ beforeAll(async () => {
   directory = new EntityDirectory();
   registry = new EntityRegistry();
   packageTypes = new PackageTypes();
-  stateCache = createStateCacheWriter({ db: database.db, logger, batchSize: 1000 });
+  stateCache = createStateCacheWriter({ db: asService.db, logger, batchSize: 1000 });
   caller = new BusClient({
     transport: bus.transport,
     source: packageId,
@@ -202,11 +210,11 @@ beforeAll(async () => {
   });
   serving = startPackagesService({
     client: new BusClient({ transport: bus.transport, source: 'core', logger }),
-    db: database.db,
+    db: asService.db,
     directory,
     registry,
     stateCache,
-    history: createHistoryWriter({ db: database.db, logger, batchSize: 1000 }),
+    history: createHistoryWriter({ db: asService.db, logger, batchSize: 1000 }),
     packageTypes,
     logger,
   });
@@ -221,6 +229,7 @@ afterAll(async () => {
   }
 
   await bus.close();
+  await asService.close();
   await database.close();
 });
 
@@ -310,7 +319,7 @@ describe("taking in a package's devices", () => {
   });
 
   it('reads the device back in the house, owned by the package, with its capabilities', async () => {
-    const house = await readHouse(database.db);
+    const house = await readHouse(asService.db);
     // The house hands the row's uuid, not the public `package-…` id: find it by its own id.
     const door = house.devices.find(
       (device) => device.owner === packageId && device.externalId === 'door',
