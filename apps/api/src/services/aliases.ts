@@ -1661,6 +1661,34 @@ export async function updateAlias(
 }
 
 /**
+ * Makes an alias a person asked for. One that brings code is new code, which only developer mode
+ * lets anybody write; a copy or a file goes through {@link createAlias}, with checks of its own.
+ *
+ * @param context - The database, the bus and the log.
+ * @param body - What to make.
+ * @param identity - Who is making it.
+ * @returns The alias.
+ * @throws {PermissionError} When it brings code while developer mode is off.
+ */
+export async function createNewAlias(
+  context: AliasesContext,
+  body: AliasCreate,
+  identity: Identity,
+): Promise<AliasView> {
+  const hasCode =
+    (body.code ?? '') !== '' ||
+    Object.values(body.parts ?? {}).some((config) => config.from === 'code');
+
+  if (hasCode && !(await isDeveloperMode(context.db))) {
+    throw new PermissionError('Code can be written only in developer mode', {
+      details: { setting: 'system.developer_mode' },
+    });
+  }
+
+  return createAlias(context, body, identity);
+}
+
+/**
  * Makes a copy of an alias on the same device, under another name; its code's memory starts
  * empty.
  *
@@ -1690,7 +1718,8 @@ export async function duplicateAlias(
       device: { kind: 'device', deviceId: source.device.id },
       parts: source.parts,
       values: source.values,
-      isEnabled: source.isEnabled,
+      // Both would follow the same devices and run the same actions: the copy waits to be changed.
+      isEnabled: false,
       code: source.code,
       cases: source.cases,
       ifOneStops: source.ifOneStops,

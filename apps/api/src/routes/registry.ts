@@ -77,7 +77,7 @@ import { defineRoute, type RouteEnvironment } from '../http/route.js';
 import {
   aliasDetail,
   auditEntryOf,
-  createAlias,
+  createNewAlias,
   deleteAlias,
   duplicateAlias,
   exportAliases,
@@ -1088,7 +1088,7 @@ export function registerRegistryRoutes(environment: RouteEnvironment, context: A
     async (route): Promise<AliasView> => {
       requirePermission(route.identity, 'alias:write');
 
-      const alias = await createAlias(
+      const alias = await createNewAlias(
         aliasesContext(route.request.traceId),
         await sealSecrets(context.db, route.body, context.secretsKey),
         route.identity,

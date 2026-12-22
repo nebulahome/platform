@@ -245,6 +245,17 @@ describe('creating an alias', () => {
 });
 
 describe('changing an alias', () => {
+  it('makes no alias with code while developer mode is off', async () => {
+    const { status } = await call(AUTHOR, 'POST', '/aliases', {
+      name: `Coded ${slug}`,
+      behavesAs: 'sensor',
+      parts: { value: { from: 'code', function: 'value' } },
+      code: ['def value():', '    return 1', ''].join('\n'),
+    });
+
+    expect(status).toBe(403);
+  });
+
   it('starts its stored parts from the values given, and refuses one that does not fit', async () => {
     const create = (values: unknown) =>
       call(AUTHOR, 'POST', '/aliases', {

@@ -291,6 +291,10 @@ export const aliasCreateSchema = z.object({
 
   /** What its Stored parts start with; the type's starting values where it says nothing. */
   values: aliasStoredValuesSchema.optional(),
+
+  /** Its code, for a part that comes from it: written only in developer mode, as any other. */
+  code: z.string().max(100_000).optional(),
+  display: aliasDisplaySchema.optional(),
   isEnabled: z.boolean().default(true),
 });
 
