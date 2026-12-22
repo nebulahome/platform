@@ -3,12 +3,13 @@ import { Writable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-import { DeviceUnavailableError, NotFoundError } from '@nebulahome/contracts';
+import { ConflictError, DeviceUnavailableError, NotFoundError } from '@nebulahome/contracts';
 import { createLogger, type PlatformLogger } from '@nebulahome/logging';
 
 import { BusClient } from './client.js';
 import { createEnvelope, encodeEnvelope } from './codec.js';
 import { FakeTransport } from './fake-transport.js';
+import { NoResponderError } from './transport.js';
 
 /**
  * A logger whose output goes nowhere, so a test asserting on behaviour is not also a test of
@@ -17,17 +18,29 @@ import { FakeTransport } from './fake-transport.js';
  * @returns A logger writing into a discarding stream.
  */
 function silentLogger(): PlatformLogger {
+  return loggerInto([], 'fatal');
+}
+
+/**
+ * A logger that keeps what it is told.
+ *
+ * @param lines - Where each line goes, as the JSON it is written as.
+ * @param level - The lowest level to keep.
+ * @returns The logger.
+ */
+function loggerInto(lines: string[], level: 'debug' | 'fatal'): PlatformLogger {
   return createLogger(
-    { service: 'test', version: '0.0.0', level: 'fatal' },
+    { service: 'test', version: '0.0.0', level },
     new Writable({
       /**
-       * Discards a chunk.
+       * Keeps a line.
        *
-       * @param chunk - Ignored.
+       * @param chunk - The line.
        * @param encoding - Ignored.
        * @param callback - Signals completion.
        */
       write(chunk, encoding, callback): void {
+        lines.push(String(chunk));
         callback();
       },
     }),
@@ -226,12 +239,66 @@ describe('request and serve', () => {
     );
   });
 
-  it('reports an unanswered request as unavailability', async () => {
+  it('says at once that nobody is listening, and not that nobody answered in time', async () => {
     const { client } = createHarness();
 
     await expect(
       client.request('nebula.v1.cmd.light.kitchen.on_off', {}, z.object({})),
-    ).rejects.toBeInstanceOf(DeviceUnavailableError);
+    ).rejects.toMatchObject({
+      code: 'DEVICE_UNAVAILABLE',
+      message: 'Nobody is listening on nebula.v1.cmd.light.kitchen.on_off',
+      cause: expect.any(NoResponderError) as unknown,
+    });
+  });
+
+  it('waits for a service that is still starting, when the caller asks to', async () => {
+    const { client } = createHarness();
+    const asked = client.request('nebula.v1.svc.hub.catalogue', {}, z.object({ n: z.number() }), {
+      timeoutMs: 2000,
+      waitsForService: true,
+    });
+
+    client.serve('nebula.v1.svc.hub.catalogue', z.object({}), () => ({ n: 1 }));
+
+    await expect(asked).resolves.toEqual({ n: 1 });
+  });
+
+  it('stops waiting for a service that does not start in time', async () => {
+    const { client } = createHarness();
+    const startedAt = Date.now();
+
+    await expect(
+      client.request('nebula.v1.svc.hub.catalogue', {}, z.object({}), {
+        timeoutMs: 300,
+        waitsForService: true,
+      }),
+    ).rejects.toThrow('Nobody is listening on nebula.v1.svc.hub.catalogue');
+    expect(Date.now() - startedAt).toBeLessThan(1000);
+  });
+
+  it.each([
+    [new NotFoundError('No such container'), 'debug'],
+    [new ConflictError('The blaster did not send'), 'warn'],
+    [new Error('Docker is away'), 'warn'],
+    [new TypeError('fetch failed', { cause: new Error('ECONNREFUSED') }), 'warn'],
+    [new TypeError("Cannot read properties of undefined (reading 'id')"), 'error'],
+  ])('logs %s as what it is', async (error, level) => {
+    const lines: string[] = [];
+    const client = new BusClient({
+      transport: new FakeTransport(),
+      source: 'supervisor',
+      logger: loggerInto(lines, 'debug'),
+      requestTimeoutMs: 200,
+    });
+
+    client.serve('nebula.v1.svc.supervisor.inspect', z.object({}), () => {
+      throw error;
+    });
+
+    await expect(
+      client.request('nebula.v1.svc.supervisor.inspect', {}, z.object({})),
+    ).rejects.toThrow();
+    expect(lines.map((line) => (JSON.parse(line) as { level: string }).level)).toEqual([level]);
   });
 
   it('times out rather than waiting forever', async () => {

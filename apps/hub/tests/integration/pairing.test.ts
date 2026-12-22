@@ -78,6 +78,9 @@ const ADDED = {
 let isAnswering = true;
 
 let database: { db: Database; close: () => Promise<void> };
+
+/** What `hub` works with, as the role it has in a house; `database`, the superuser, does the rest. */
+let asService: { db: Database; close: () => Promise<void> };
 let bus: BusConnection;
 let logger: PlatformLogger;
 let server: Server;
@@ -124,6 +127,11 @@ function candidatesOf(step: PairingStep): DiscoveredDevice[] {
 beforeAll(async () => {
   logger = silent();
   database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'hub-test' });
+  asService = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_hub',
+    applicationName: 'hub-test',
+  });
   bus = await connectBus({
     url: NATS_URL,
     name: 'hub-pairing-integration',
@@ -178,6 +186,7 @@ afterAll(async () => {
     });
   });
   await bus.close();
+  await asService.close();
   await database.close();
 });
 
@@ -198,7 +207,7 @@ describe('adding a device through each kind of connection', () => {
         HUB_MQTT_PORT: '0',
         NEBULA_SECRETS_KEY: 'ab'.repeat(32),
       }),
-      db: database.db,
+      db: asService.db,
       bus: own,
       logger,
       transports: [httpTransport],
@@ -319,7 +328,7 @@ describe('binding a declarative driver’s device through its connection', () =>
         HUB_MQTT_PORT: '0',
         NEBULA_SECRETS_KEY: 'ab'.repeat(32),
       }),
-      db: database.db,
+      db: asService.db,
       bus: own,
       logger,
       transports: [httpTransport],

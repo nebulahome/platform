@@ -202,7 +202,11 @@ beforeAll(async () => {
   await mkdir(integrations, { recursive: true });
   await mkdir(path.join(root, 'development'), { recursive: true });
 
-  database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'hub-vendor-load' });
+  database = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_hub',
+    applicationName: 'hub-vendor-load',
+  });
   bus = await connectBus({
     url: NATS_URL,
     name: 'vendor-load-test',

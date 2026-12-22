@@ -9,11 +9,12 @@
  * an entity id has to end in `>`. A fake that matched loosely would let a test pass on a
  * subscription that receives nothing in production.
  */
-import type {
-  BusTransport,
-  TransportMessage,
-  TransportSubscribeOptions,
-  TransportSubscription,
+import {
+  NoResponderError,
+  type BusTransport,
+  type TransportMessage,
+  type TransportSubscribeOptions,
+  type TransportSubscription,
 } from './transport.js';
 
 /**
@@ -233,7 +234,7 @@ export class FakeTransport implements BusTransport {
 
       if (!this.#deliver(subject, data, respond)) {
         clearTimeout(timer);
-        reject(new Error(`No responder on ${subject}`));
+        reject(new NoResponderError(subject));
       }
     });
   }

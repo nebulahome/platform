@@ -7,7 +7,24 @@
  * means that the one place to look when a NATS API changes is here, rather than in every
  * service that publishes a message.
  */
-import type { Msg, NatsConnection, Subscription } from 'nats';
+import { ErrorCode, NatsError, type Msg, type NatsConnection, type Subscription } from 'nats';
+
+/**
+ * Nobody answers requests on a subject: the service is away, or has not started yet. The broker says
+ * so at once, which is not the same as a service that is there and does not answer in time.
+ */
+export class NoResponderError extends Error {
+  /**
+   * Builds the error.
+   *
+   * @param subject - What nobody answers on.
+   * @param options - The broker's own error, as the cause.
+   */
+  public constructor(subject: string, options?: ErrorOptions) {
+    super(`Nobody is listening on ${subject}`, options);
+    this.name = 'NoResponderError';
+  }
+}
 
 /** One message as it arrived from the broker. */
 export type TransportMessage = {
@@ -69,7 +86,8 @@ export type BusTransport = {
    * @param data - The encoded envelope.
    * @param timeoutMs - How long to wait before giving up.
    * @returns The reply message.
-   * @throws {Error} When no reply arrives within the timeout, or no subscriber exists.
+   * @throws {NoResponderError} When no subscriber exists.
+   * @throws {Error} When no reply arrives within the timeout.
    */
   request: (subject: string, data: Uint8Array, timeoutMs: number) => Promise<TransportMessage>;
 
@@ -191,13 +209,23 @@ export function fromNatsConnection(connection: NatsConnection): BusTransport {
      * @param data - The encoded envelope.
      * @param timeoutMs - How long to wait.
      * @returns The adapted reply.
+     * @throws {NoResponderError} When the broker says nobody is subscribed.
      */
     request: async (
       subject: string,
       data: Uint8Array,
       timeoutMs: number,
-    ): Promise<TransportMessage> =>
-      adaptMessage(await connection.request(subject, data, { timeout: timeoutMs })),
+    ): Promise<TransportMessage> => {
+      try {
+        return adaptMessage(await connection.request(subject, data, { timeout: timeoutMs }));
+      } catch (error: unknown) {
+        if (error instanceof NatsError && error.code === (ErrorCode.NoResponders as string)) {
+          throw new NoResponderError(subject, { cause: error });
+        }
+
+        throw error;
+      }
+    },
 
     /**
      * Drains and closes.

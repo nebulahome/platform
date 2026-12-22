@@ -2,10 +2,13 @@
  * The front door: the page's files with the cache headers their names allow, the page for the
  * single-page app's own routes, and `/api` passed to `api` as it came.
  */
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import http2 from 'node:http2';
 import https from 'node:https';
+import net, { type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
@@ -642,5 +645,174 @@ describe('buildProxyServer over TLS', () => {
     await get(`http://127.0.0.1:${String(port)}/`);
 
     expect((await get(`https://127.0.0.1:${String(port)}/healthz`)).status).toBe(200);
+  });
+});
+
+describe('closing the server', () => {
+  let webRoot = '';
+  const fixtures = path.join(import.meta.dirname, 'fixtures');
+
+  beforeAll(() => {
+    webRoot = mkdtempSync(path.join(tmpdir(), 'nebula-proxy-close-'));
+    writeFileSync(path.join(webRoot, 'index.html'), '<!doctype html><title>Nebula Home</title>');
+  });
+
+  afterAll(() => {
+    rmSync(webRoot, { recursive: true, force: true });
+  });
+
+  /**
+   * Builds the server before an `api` that streams without an end, answers late, and takes every
+   * WebSocket; has a client connect, and closes the server under it.
+   *
+   * @param isSecure - Whether it is the HTTPS server.
+   * @param open - Connects the client to a port, and settles once it is connected; given when `api`
+   *   was asked something, too.
+   */
+  async function closeUnder(
+    isSecure: boolean,
+    open: (port: number, asked: Promise<unknown>) => Promise<unknown>,
+  ): Promise<void> {
+    const upstream = http.createServer((request, response) => {
+      if (request.url === '/api/late') {
+        setTimeout(() => response.end('late'), 300);
+      } else {
+        response.write('a frame');
+      }
+    });
+
+    upstream.on('upgrade', (request, socket) => {
+      const accept = createHash('sha1')
+        .update(
+          `${String(request.headers['sec-websocket-key'])}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`,
+        )
+        .digest('base64');
+
+      socket.on('error', () => undefined);
+      socket.write(
+        `HTTP/1.1 101 Switching Protocols\r\nupgrade: websocket\r\nconnection: upgrade\r\nsec-websocket-accept: ${accept}\r\n\r\n`,
+      );
+    });
+    await new Promise<void>((resolve) => {
+      upstream.listen(0, '127.0.0.1', resolve);
+    });
+
+    const server = await buildProxyServer({
+      webRoot,
+      upstream: `http://127.0.0.1:${String((upstream.address() as AddressInfo).port)}`,
+      ...(isSecure
+        ? {
+            https: {
+              cert: readFileSync(path.join(fixtures, 'localhost.crt')),
+              key: readFileSync(path.join(fixtures, 'localhost.key')),
+            },
+          }
+        : {}),
+    });
+
+    await server.listen({ host: '127.0.0.1', port: 0 });
+    await open((server.server.address() as AddressInfo).port, once(upstream, 'request'));
+    await server.close();
+    upstream.closeAllConnections();
+    upstream.close();
+  }
+
+  /**
+   * Connects, sends something, and then says and answers nothing more.
+   *
+   * @param port - Where.
+   * @param text - What to send; nothing when empty.
+   * @returns A promise that settles once connected, and answered when something was sent.
+   */
+  function connectAndSleep(port: number, text = ''): Promise<void> {
+    return new Promise((resolve) => {
+      const socket = net.connect(port, '127.0.0.1', () => {
+        if (text === '') {
+          resolve();
+        } else {
+          socket.write(text);
+        }
+      });
+
+      socket.on('error', () => undefined);
+      socket.once('data', () => {
+        resolve();
+      });
+    });
+  }
+
+  it.concurrent('cuts a connection a browser opened ahead and never used', async () => {
+    await closeUnder(false, async (port) => connectAndSleep(port));
+  });
+
+  it.concurrent('cuts a WebSocket whose page went to sleep', async () => {
+    await closeUnder(false, async (port) =>
+      connectAndSleep(
+        port,
+        'GET /api/v1/ws HTTP/1.1\r\nhost: hub\r\nupgrade: websocket\r\nconnection: upgrade\r\nsec-websocket-version: 13\r\nsec-websocket-key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n',
+      ),
+    );
+  });
+
+  it.concurrent('cuts a stream that has no end', async () => {
+    await closeUnder(false, async (port) =>
+      connectAndSleep(port, 'GET /api/stream HTTP/1.1\r\nhost: hub\r\n\r\n'),
+    );
+  });
+
+  it.concurrent('cuts a stream that has no end over HTTP/2', async () => {
+    await closeUnder(
+      true,
+      (port) =>
+        new Promise((resolve) => {
+          const session = http2.connect(`https://127.0.0.1:${String(port)}`, {
+            rejectUnauthorized: false,
+          });
+          const request = session.request({ ':path': '/api/stream' });
+
+          session.on('error', () => undefined);
+          request.on('error', () => undefined);
+          request.once('data', resolve);
+        }),
+    );
+  });
+
+  it.concurrent('does not wait for a page open over HTTP/2 that asks nothing', async () => {
+    let closedAt = 0;
+    const startedAt = Date.now();
+
+    await closeUnder(true, async (port) => {
+      const session = http2.connect(`https://127.0.0.1:${String(port)}`, {
+        rejectUnauthorized: false,
+      });
+      const request = session.request({ ':path': '/' });
+
+      request.resume();
+      await once(request, 'end');
+      session.once('close', () => {
+        closedAt = Date.now();
+      });
+    });
+
+    // Told to end, not cut after the grace.
+    expect(closedAt - startedAt).toBeLessThan(1500);
+  });
+
+  it.concurrent('lets an answer under way finish', async () => {
+    let answer: Promise<string> = Promise.resolve('');
+
+    await closeUnder(false, async (port, asked) => {
+      const request = http.get({ host: '127.0.0.1', port, path: '/api/late' });
+
+      answer = new Promise((resolve, reject) => {
+        request.on('error', reject);
+        request.on('response', (response) => {
+          response.setEncoding('utf8').on('data', resolve);
+        });
+      });
+      await asked;
+    });
+
+    await expect(answer).resolves.toBe('late');
   });
 });

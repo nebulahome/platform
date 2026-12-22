@@ -16,6 +16,7 @@ import {
 import { isSealed, openSecrets, secretsKeyFrom } from '@nebulahome/db';
 
 import {
+  catalogueIfUp,
   checkModel,
   connectionOf,
   deviceSetupOf,
@@ -383,5 +384,26 @@ describe('withCatalogueOnce', () => {
     expect(await listCatalogue(context)).toEqual([]);
     expect(await listCatalogue(context)).toEqual([]);
     expect(asked).toBe(2);
+  });
+});
+
+describe('catalogueIfUp', () => {
+  it('does without the catalogue at once while the hub is away, instead of waiting for it', async () => {
+    const waits: unknown[] = [];
+    const context = {
+      timeoutMs: 5000,
+      logger: { info: () => undefined, warn: () => undefined },
+      bus: {
+        request: async (...[, , , options]: [string, unknown, unknown, unknown]) => {
+          waits.push((options as { waitsForService: boolean }).waitsForService);
+
+          return Promise.reject(new Error('Nobody is listening'));
+        },
+      },
+    } as unknown as IntegrationsContext;
+
+    expect(await catalogueIfUp(context)).toEqual([]);
+    await expect(listCatalogue(context, { waitsForHub: true })).rejects.toThrow();
+    expect(waits).toEqual([false, true]);
   });
 });

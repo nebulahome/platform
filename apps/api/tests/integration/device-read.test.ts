@@ -33,6 +33,9 @@ const run = `read-${randomUUID().slice(0, 8)}`;
 const slug = run.replaceAll('-', '_');
 
 let database: ReturnType<typeof createDatabase>;
+
+/** What `api` works with, as the role it has in a house; `database`, the superuser, does the rest. */
+let asService: ReturnType<typeof createDatabase>;
 let context: DevicesContext;
 
 /**
@@ -116,8 +119,13 @@ async function addPlatformDevice(
 
 beforeAll(async () => {
   database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'api-read-test' });
+  asService = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_api',
+    applicationName: 'api-read-test',
+  });
   context = {
-    db: database.db,
+    db: asService.db,
     bus: undefined,
     secretsKey: secretsKeyFrom('11'.repeat(32)),
     logger: createLogger(
@@ -229,6 +237,7 @@ afterAll(async () => {
     .delete(schema.system.packages)
     .where(eq(schema.system.packages.id, `${run}-pkg`));
   await database.db.delete(tags).where(inArray(tags.key, [`${slug}_a`, `${slug}_b`]));
+  await asService.close();
   await database.close();
 });
 

@@ -45,6 +45,9 @@ const writer = [
 ];
 
 let database: ReturnType<typeof createDatabase>;
+
+/** What `api` works with, as the role it has in a house; `database`, the superuser, does the rest. */
+let asService: ReturnType<typeof createDatabase>;
 let server: FastifyInstance;
 let automationId = '';
 
@@ -73,6 +76,11 @@ async function call(
 
 beforeAll(async () => {
   database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'api-automations' });
+  asService = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_api',
+    applicationName: 'api-automations',
+  });
   // `created_by` names a real user: the one pressing save, here a throwaway one.
   const [role] = await database.db
     .select({ id: schema.auth.roles.id })
@@ -86,7 +94,7 @@ beforeAll(async () => {
     passwordHash: 'x',
     roleId: role?.id ?? '',
   });
-  server = await buildTestServer(true, database.db);
+  server = await buildTestServer(true, asService.db);
 });
 
 afterAll(async () => {
@@ -99,6 +107,7 @@ afterAll(async () => {
     .delete(schema.registry.automations)
     .where(eq(schema.registry.automations.id, automationId));
   await database.db.delete(schema.auth.users).where(eq(schema.auth.users.id, userId));
+  await asService.close();
   await database.close();
 });
 

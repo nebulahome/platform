@@ -68,6 +68,9 @@ const FIXTURE_VENDOR_DIR = path.resolve(
 const EMPTY_DATA_DIR = path.join(tmpdir(), 'nebula-hub-test-data-that-is-not-there');
 
 let database: { db: Database; close: () => Promise<void> };
+
+/** What `hub` works with, as the role it has in a house; `database`, the superuser, does the rest. */
+let asService: { db: Database; close: () => Promise<void> };
 let bus: BusConnection;
 let logger: PlatformLogger;
 
@@ -165,6 +168,11 @@ async function unidentify(id: string): Promise<void> {
 beforeAll(async () => {
   logger = silent();
   database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'hub-test' });
+  asService = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_hub',
+    applicationName: 'hub-test',
+  });
   bus = await connectBus({
     url: NATS_URL,
     name: 'hub-integration',
@@ -228,12 +236,13 @@ afterAll(async () => {
   }
 
   await bus.close();
+  await asService.close();
   await database.close();
 });
 
 describe('reading what an owner configured', () => {
   it('reads an instance back as it was written, jsonb and all', async () => {
-    const instances = await loadInstances(database.db);
+    const instances = await loadInstances(asService.db);
     const found = instances.find((instance) => instance.id === enabled);
 
     expect(found).toMatchObject({
@@ -247,7 +256,7 @@ describe('reading what an owner configured', () => {
   it('reads a disabled instance too, so its status can still be reported', async () => {
     // Filtering these out in SQL would leave whatever they last said standing in the interface
     // forever, which is how a disabled integration comes to look like a running one.
-    const instances = await loadInstances(database.db);
+    const instances = await loadInstances(asService.db);
 
     expect(instances.some((instance) => instance.id === disabled)).toBe(true);
   });
@@ -255,7 +264,7 @@ describe('reading what an owner configured', () => {
 
 describe('recording what became of an instance', () => {
   it('writes the reason alongside a failure', async () => {
-    await recordStatus(database.db, enabled, 'failed', 'the broker refused the connection');
+    await recordStatus(asService.db, enabled, 'failed', 'the broker refused the connection');
 
     expect(await statusOf(enabled)).toEqual({
       state: 'failed',
@@ -266,8 +275,8 @@ describe('recording what became of an instance', () => {
   it('clears the reason when the instance recovers', async () => {
     // A message from an hour ago sitting next to a running instance reads as describing what is
     // happening now, which is the wrong thing to tell somebody debugging at eleven at night.
-    await recordStatus(database.db, enabled, 'failed', 'the broker refused the connection');
-    await recordStatus(database.db, enabled, 'running');
+    await recordStatus(asService.db, enabled, 'failed', 'the broker refused the connection');
+    await recordStatus(asService.db, enabled, 'running');
 
     expect(await statusOf(enabled)).toEqual({ state: 'running', lastError: null });
   });
@@ -293,7 +302,7 @@ describe('starting with nothing installed', () => {
       logger,
       signal: AbortSignal.timeout(20_000),
     });
-    const service = new HubService({ config, db: database.db, bus: own, logger });
+    const service = new HubService({ config, db: asService.db, bus: own, logger });
 
     await service.start();
     await service.stop();
@@ -334,7 +343,7 @@ async function startHub(): Promise<{ service: HubService; stop: () => Promise<vo
   });
   const service = new HubService({
     config,
-    db: database.db,
+    db: asService.db,
     bus: own,
     logger,
     transports: [mqttTransport],

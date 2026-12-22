@@ -14,6 +14,8 @@ import { z } from 'zod';
 import {
   busErrorSchema,
   DeviceUnavailableError,
+  ERROR_CODES,
+  isNebulaError,
   ValidationError,
   type BusEnvelope,
   type BusEnvelopeHeader,
@@ -27,7 +29,12 @@ import {
 
 import { createEnvelope, decodeEnvelope, encodeEnvelope, peekEnvelopeHeader } from './codec.js';
 import { fromBusError, toBusError } from './error-mapping.js';
-import type { BusTransport, TransportMessage, TransportSubscription } from './transport.js';
+import {
+  NoResponderError,
+  type BusTransport,
+  type TransportMessage,
+  type TransportSubscription,
+} from './transport.js';
 import { ulid } from './ulid.js';
 
 /**
@@ -38,6 +45,9 @@ import { ulid } from './ulid.js';
  * rather than left watching a spinner.
  */
 export const DEFAULT_REQUEST_TIMEOUT_MS = 5000;
+
+/** How often a service nobody has started yet is asked again, for a caller that waits for it. */
+const ABSENT_RETRY_MS = 100;
 
 /**
  * How long past its `expiresAt` a request is still handled.
@@ -118,6 +128,33 @@ export type RequestHandler<TRequest, TResponse> = (
   payload: TRequest,
   context: MessageContext,
 ) => TResponse | Promise<TResponse>;
+
+/**
+ * How grave it is that a handler threw.
+ *
+ * "There is no such container" is an answer, about something removed while a page was open. What
+ * JavaScript itself throws is a mistake in the code, and said here: it crosses the bus as an
+ * adapter's failure, which its caller takes for a device's. One with a cause or a code is not - a
+ * connection `fetch` could not make, an address that is not one. Everything else is for whoever
+ * reads the log to judge.
+ *
+ * @param error - What it threw.
+ * @returns The level to log it at.
+ */
+function levelOfFailure(error: unknown): 'debug' | 'warn' | 'error' {
+  if (isNebulaError(error)) {
+    return error.code === ERROR_CODES.NOT_FOUND ? 'debug' : 'warn';
+  }
+
+  const isMistake =
+    (error instanceof TypeError ||
+      error instanceof ReferenceError ||
+      error instanceof RangeError) &&
+    error.cause === undefined &&
+    !('code' in error);
+
+  return isMistake ? 'error' : 'warn';
+}
 
 /**
  * The two shapes a reply can take.
@@ -211,6 +248,8 @@ export class BusClient {
    * @param options - Trace propagation, a per-call timeout, and `expires`: true when running the
    * request after the timeout would do harm (a device command the user already saw fail), so a
    * responder that reaches it late drops it. Off by default: a best-effort request still runs late.
+   * `waitsForService`: true to spend the timeout waiting while nobody is listening, for a read a
+   * page needs while the house starts. Off by default: a device nobody drives is told at once.
    * @returns The reply value, already validated.
    * @throws {DeviceUnavailableError} When no reply arrives in time or nobody is listening. Both
    * are reported as unavailability rather than as a transport failure, because from the caller's
@@ -222,7 +261,11 @@ export class BusClient {
     subject: string,
     payload: unknown,
     replySchema: TSchema,
-    options: PublishOptions & { readonly timeoutMs?: number; readonly expires?: boolean } = {},
+    options: PublishOptions & {
+      readonly timeoutMs?: number;
+      readonly expires?: boolean;
+      readonly waitsForService?: boolean;
+    } = {},
   ): Promise<z.output<TSchema>> {
     const timeoutMs = options.timeoutMs ?? this.#requestTimeoutMs;
     const envelope: BusEnvelope<unknown> = {
@@ -235,12 +278,19 @@ export class BusClient {
     let reply: TransportMessage;
 
     try {
-      reply = await this.#transport.request(subject, encodeEnvelope(envelope), timeoutMs);
+      reply = await this.#ask(
+        subject,
+        encodeEnvelope(envelope),
+        timeoutMs,
+        options.waitsForService === true,
+      );
     } catch (cause: unknown) {
-      throw new DeviceUnavailableError(`No reply on ${subject} within ${String(timeoutMs)}ms`, {
-        cause,
-        details: { subject, timeoutMs, traceId: envelope.traceId },
-      });
+      throw new DeviceUnavailableError(
+        cause instanceof NoResponderError
+          ? cause.message
+          : `No reply on ${subject} within ${String(timeoutMs)}ms`,
+        { cause, details: { subject, timeoutMs, traceId: envelope.traceId } },
+      );
     }
 
     const decoded = decodeEnvelope(reply.data, subject, replyPayloadSchema);
@@ -265,6 +315,45 @@ export class BusClient {
     }
 
     return value.data;
+  }
+
+  /**
+   * Sends a request, again while nobody is listening when the caller waits for that.
+   *
+   * @param subject - Where to send it.
+   * @param data - The encoded envelope.
+   * @param timeoutMs - How long to wait, every try included.
+   * @param isPatient - Whether to wait for somebody to listen.
+   * @returns The reply.
+   * @throws {NoResponderError} When nobody is listening, or still nobody at the end of the wait.
+   * @throws {Error} When no reply arrives in time.
+   */
+  async #ask(
+    subject: string,
+    data: Uint8Array,
+    timeoutMs: number,
+    isPatient: boolean,
+  ): Promise<TransportMessage> {
+    const giveUpAt = Date.now() + timeoutMs;
+
+    for (let leftMs = timeoutMs; ; leftMs = giveUpAt - Date.now()) {
+      try {
+        // eslint-disable-next-line no-await-in-loop -- the same request, one try after another
+        return await this.#transport.request(subject, data, leftMs);
+      } catch (error: unknown) {
+        const isWorthWaiting =
+          isPatient && error instanceof NoResponderError && Date.now() + ABSENT_RETRY_MS < giveUpAt;
+
+        if (!isWorthWaiting) {
+          throw error;
+        }
+      }
+
+      // eslint-disable-next-line no-await-in-loop -- the wait is the point
+      await new Promise((resolve) => {
+        setTimeout(resolve, ABSENT_RETRY_MS);
+      });
+    }
   }
 
   /**
@@ -325,7 +414,7 @@ export class BusClient {
       } catch (error: unknown) {
         const known = header ?? peekEnvelopeHeader(message.data);
 
-        this.#loggerFor(known).warn(
+        this.#loggerFor(known)[levelOfFailure(error)](
           // The error itself too: what crosses may say less than what went wrong.
           { subject: message.subject, error: toBusError(error), err: error },
           'Request handler failed',

@@ -22,6 +22,9 @@ const DATABASE_URL = 'postgres://nebula:nebula@localhost:5432/nebula';
 const run = `run${randomUUID().slice(0, 8)}`;
 
 let database: ReturnType<typeof createDatabase>;
+
+/** What `api` works with, as the role it has in a house; `database`, the superuser, does the rest. */
+let asService: ReturnType<typeof createDatabase>;
 let server: FastifyInstance;
 let tagId = '';
 
@@ -50,6 +53,11 @@ async function read(query = ''): Promise<{ items: AuditEntryView[]; nextCursor?:
 
 beforeAll(async () => {
   database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'api-audit-test' });
+  asService = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_api',
+    applicationName: 'api-audit-test',
+  });
 
   const [tag] = await database.db
     .insert(schema.registry.tags)
@@ -99,7 +107,7 @@ beforeAll(async () => {
     },
   ]);
 
-  server = await buildTestServer(true, database.db);
+  server = await buildTestServer(true, asService.db);
 });
 
 afterAll(async () => {
@@ -107,6 +115,7 @@ afterAll(async () => {
   await server.close();
   await database.db.delete(schema.system.auditLog).where(eq(schema.system.auditLog.traceId, run));
   await database.db.delete(schema.registry.tags).where(inArray(schema.registry.tags.id, [tagId]));
+  await asService.close();
   await database.close();
 });
 

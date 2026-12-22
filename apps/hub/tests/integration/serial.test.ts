@@ -48,6 +48,9 @@ const UPS = {
 };
 
 let database: ReturnType<typeof createDatabase>;
+
+/** What `hub` works with, as the role it has in a house; `database`, the superuser, does the rest. */
+let asService: ReturnType<typeof createDatabase>;
 let store: SerialStore;
 
 /** Empties the broker's tables and the test's instance, the settings row back to its defaults. */
@@ -61,12 +64,18 @@ async function clear(): Promise<void> {
 
 beforeAll(async () => {
   database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'hub-test' });
-  store = databaseSerialStore(database.db);
+  asService = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_hub',
+    applicationName: 'hub-test',
+  });
+  store = databaseSerialStore(asService.db);
   await clear();
 });
 
 afterAll(async () => {
   await clear();
+  await asService.close();
   await database.close();
 });
 
@@ -142,7 +151,7 @@ describe('the Serial store', () => {
     });
     await store.savePort({ ...port, holderIntegrationId: INSTANCE_ID, line: LINE });
 
-    expect(await loadSerialInstances(database.db)).toContainEqual({
+    expect(await loadSerialInstances(asService.db)).toContainEqual({
       id: INSTANCE_ID,
       kind: 'acme-ups/ups',
       name: 'Rack UPS',
@@ -169,7 +178,7 @@ describe('the Serial broker over the store', () => {
       host,
       logger: createLogger({ service: 'hub', version: '0.0.0', level: 'fatal' }),
       vendors: () => [],
-      instances: async () => loadSerialInstances(database.db),
+      instances: async () => loadSerialInstances(asService.db),
       containerPorts: async () => Promise.resolve([]),
       rescanMs: 0,
     };

@@ -143,6 +143,7 @@ if (config.NODE_ENV === 'development') {
   const database = createDatabase({
     connectionString: config.DATABASE_URL,
     applicationName: SERVICE_NAME,
+    role: 'nebula_logger',
   });
   const midnight = new Date().setHours(0, 0, 0, 0);
   const lines = SAMPLES.flatMap((sample, place) => linesOf(sample, place, midnight));
