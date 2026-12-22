@@ -20,7 +20,15 @@ import {
   type EntityView,
   type Target,
 } from '@nebulahome/contracts';
-import { AppIcon, BlockAdd, Card, CanvasPanelSection, IconButton, Menu } from '@nebulahome/ui';
+import {
+  AppIcon,
+  BlockAdd,
+  Card,
+  CanvasPanelSection,
+  IconButton,
+  Menu,
+  Segmented,
+} from '@nebulahome/ui';
 
 import { colourName } from '@/components/lamp-color-card';
 import { isBlankTarget, partialEntityId } from '@/library/automation-draft';
@@ -41,6 +49,13 @@ import {
   type CardContext,
 } from '@/routes/library/set-entity/cards';
 import {
+  FormulaParams,
+  isWorkedOut,
+  numbersOf,
+  withFormulas,
+  type FormulaScope,
+} from '@/routes/library/set-entity/formula-params';
+import {
   domainCounts,
   DomainField,
   pickDefaultDomain,
@@ -51,6 +66,17 @@ import { OnFailureField } from '@/routes/library/targets/on-failure-field';
 import { TargetField } from '@/routes/library/targets/target-field';
 import type { BlockSectionsProps } from '@/routes/library/tree/panel/block-sections';
 import { useTreeDocument } from '@/routes/library/tree/tree-document';
+
+/** For a formula met where none is expected: the house, and no answer. */
+const NO_FORMULAS: FormulaScope = {
+  names: [],
+  /**
+   * There is nothing to work it out from.
+   *
+   * @returns None.
+   */
+  answer: () => null,
+};
 
 /** A Set entity block. */
 type CommandBlock = Extract<AutomationAction, { type: 'command' }>;
@@ -65,7 +91,7 @@ export function SetEntitySections(props: BlockSectionsProps<CommandBlock>) {
   const { t } = useTranslation();
   const { block, onChange } = props;
   const house = useEditorHouse();
-  const { targets } = useTreeDocument().kind;
+  const { targets, formulas } = useTreeDocument().kind;
   const isGroup = isGroupTarget(block.target);
   const resolved = resolveTargetView(block.target, house.membersOf, acceptsCards);
   const entity = resolved.entity;
@@ -277,7 +303,16 @@ export function SetEntitySections(props: BlockSectionsProps<CommandBlock>) {
                       </IconButton>
                     }
                   >
-                    {key === undefined ? null : (
+                    {key !== undefined && isWorkedOut(step.params) ? (
+                      <FormulaParams
+                        label={label}
+                        params={step.params}
+                        scope={formulas ?? NO_FORMULAS}
+                        onChange={(params, field) => {
+                          setStep(index, { ...step, params }, field);
+                        }}
+                      />
+                    ) : key === undefined ? null : (
                       <CardBody
                         cardKey={key}
                         capability={step.capability}
@@ -285,6 +320,31 @@ export function SetEntitySections(props: BlockSectionsProps<CommandBlock>) {
                         context={context}
                         onChange={(params, field) => {
                           setStep(index, { ...step, params }, field);
+                        }}
+                      />
+                    )}
+                    {key === undefined ||
+                    numbersOf(step.params).length === 0 ||
+                    (formulas === null && !isWorkedOut(step.params)) ? null : (
+                      <Segmented
+                        label={t('library.actionFields.valueOrFormula', 'Value or formula')}
+                        size="compact"
+                        className="self-start"
+                        options={[
+                          { value: 'value', label: t('library.actionFields.value', 'Value') },
+                          { value: 'formula', label: t('library.actionFields.formula', 'Formula') },
+                        ]}
+                        value={isWorkedOut(step.params) ? 'formula' : 'value'}
+                        onChange={(mode) => {
+                          setStep(
+                            index,
+                            mode === 'value'
+                              ? cardNew(key, context)
+                              : {
+                                  ...step,
+                                  params: withFormulas(step.params, formulas?.names ?? []),
+                                },
+                          );
                         }}
                       />
                     )}

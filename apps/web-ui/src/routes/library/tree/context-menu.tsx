@@ -48,7 +48,17 @@ export function BlockContextMenu(props: BlockContextMenuProps) {
   const place = target === null ? null : findBlock(tree.getTree(), target.id);
 
   if (target === null || place === null) {
-    return <ContextMenu label="" items={[]} at={null} onClose={onClose} />;
+    const start = target === null ? null : tree.kind.startMenu(target.id);
+
+    return (
+      <ContextMenu
+        label={t('automationTree.menu.label', 'Block actions')}
+        heading={start?.heading}
+        items={start?.items ?? []}
+        at={start === null || target === null ? null : target.at}
+        onClose={onClose}
+      />
+    );
   }
 
   const { id } = target;

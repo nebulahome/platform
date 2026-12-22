@@ -1,294 +1,131 @@
 /**
- * New alias: one dialog, as the platform draws a create flow - the alias mark before the title,
- * the name and icon with the room, the type (searched by name and words, every type of the
- * backend), the parts it brings in two lines, and the device it goes on: a virtual one (the shared
- * "Aliases", one of the owner's, or a new one) or an existing device, whose room it takes.
- *
- * Create makes the alias with every required part Stored and opens its page.
+ * New alias: what it is made of first - some devices, a value it keeps, or one worked out by a
+ * formula or by code - then what it becomes, what it is called and where it is. What the devices
+ * suggest is filled in and can be changed; the foot says what the alias would say now.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import {
+  ALIAS_RULES_BY_KIND,
+  ALIAS_SOURCES_BY_KIND,
   ALIAS_TYPE_GROUPS,
-  type AliasCustomField,
+  ALIAS_TYPES,
+  aliasCodeExpectation,
+  aliasExpressionNames,
+  aliasExpressionProblem,
+  aliasScalarFromState,
+  evaluateAliasExpression,
+  functionTemplate,
+  type AliasBinding,
   type AliasDeviceInput,
-  type AliasTypeDef,
-  type AliasTypeGroup,
+  type AliasPartConfig,
+  type AliasPartDef,
+  type AliasRule,
   type AliasTypeId,
+  type EntityView,
 } from '@nebulahome/contracts';
 import {
   AppIcon,
   Button,
-  ChoiceCards,
+  Card,
+  CheckRow,
+  FormMessage,
   Modal,
-  ModalMark,
   SearchField,
   Segmented,
   SelectField,
-  TextField,
   toast,
+  useIsPhone,
+  type SelectOption,
 } from '@nebulahome/ui';
 
 import { useInstalledPackages } from '@/extensions/use-packages';
+import { defineMessage, text, type Message } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
+import { matchesQuery } from '@/lib/search-text';
 import { signalled } from '@/lib/signalled';
 import {
   aliasDefs,
+  formatPartValue,
   groupLabel,
-  partGroupLabel,
-  searchTypes,
   typeLabel,
   typeOf,
   uiIcon,
 } from '@/library/alias-model';
+import {
+  canFollow,
+  mainPart,
+  partsFrom,
+  sharedRoom,
+  suggestedTypes,
+  typeFor,
+  type AliasWay,
+} from '@/library/alias-new';
+import { RULE_LABELS } from '@/library/alias-words';
 import { createAlias, fetchAliasDevices, fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
-import { AreaKeyField } from '@/routes/library/area-key-field';
+import { readingOf } from '@/library/entity-reading';
+import { useLive } from '@/live/live-store';
+import { AliasMark } from '@/routes/library/aliases/alias-mark';
 import { EntityField } from '@/routes/library/entity-field';
+import { EntityFormulaInput } from '@/routes/library/entity-formula-input';
+import { useEntityDirectory } from '@/routes/library/entity-picker/use-entity-directory';
 import { NameIconField } from '@/routes/library/name-icon-field';
+import { RoomPicker } from '@/routes/library/room-picker';
+import { countWords, domainIcon, domainLabel } from '@/routes/library/targets/target-words';
 
-/** The query key of the virtual devices an alias can go on. */
-export const ALIAS_DEVICES_KEY = [...LIBRARY_QUERY_KEYS.aliases, 'devices'] as const;
+/** The virtual devices an alias can go on. */
+const ALIAS_DEVICES_KEY = [...LIBRARY_QUERY_KEYS.aliases, 'devices'] as const;
 
-/** The choice that makes a new virtual device. */
+/** What stands for a device still to be made. */
 const NEW_DEVICE = 'new';
 
+/** How many devices the list shows before it asks for a search. */
+const SHOWN_DEVICES = 60;
+
+/** How tall the lists of types and devices get. */
+const LIST_HEIGHT = 340;
+
+/** A formula to show in an empty field: code, never translated. */
+const FORMULA_EXAMPLE = 'max(sensor.solar_power - sensor.house_power, 0)';
+
 /**
- * The alias mark: the tile before a dialog's title.
- *
- * @param props - The mark's tone.
- * @param props.tone - Danger for a deletion.
- * @returns The mark.
+ * The ways in, in words, and in one word where there is no room for more: a formula and code are
+ * one, told apart under it.
  */
-export function AliasMark(props: { readonly tone?: 'danger' }) {
-  return (
-    <ModalMark tone={props.tone ?? 'primary'}>
-      <AppIcon id={props.tone === 'danger' ? 'trash-2' : 'sigma'} size={20} />
-    </ModalMark>
-  );
-}
-
-/** What the type picker needs. */
-type TypePickerProps = {
-  readonly value: AliasTypeId;
-  readonly onChange: (type: AliasTypeId) => void;
-
-  /** Tiles per row: three in a dialog, two on a phone. */
-  readonly columns?: 2 | 3;
+const WAY_LABELS: Readonly<
+  Record<'devices' | 'stored' | 'worked', { readonly label: Message; readonly short: Message }>
+> = {
+  devices: {
+    label: defineMessage('aliasEditor.new.fromDevices', 'From devices'),
+    short: defineMessage('aliasEditor.new.devicesShort', 'Devices'),
+  },
+  stored: {
+    label: defineMessage('library.aliasSources.stored', 'Stored value'),
+    short: defineMessage('aliasEditor.new.storedShort', 'Stored'),
+  },
+  worked: {
+    label: defineMessage('aliasEditor.new.workedOut', 'Formula or code'),
+    short: defineMessage('library.aliasSources.formula', 'Formula'),
+  },
 };
 
 /**
- * The type picker: a search over names and words, the groups as a filter, compact tiles in a box
- * that scrolls; a search shows only what matches and lets the box grow.
+ * The device the alias is on: the one all aliases share, one of its own, or one of the house, which
+ * then lists it with its own entities.
  *
- * @param props - See {@link TypePickerProps}.
- * @returns The picker.
- */
-export function TypePicker(props: TypePickerProps) {
-  const { t } = useTranslation();
-  const { value, onChange, columns = 3 } = props;
-  const [query, setQuery] = useState('');
-  const [group, setGroup] = useState<AliasTypeGroup | 'all'>('all');
-  const isSearching = query.trim() !== '';
-  const found = searchTypes(query).filter(
-    (match) => isSearching || group === 'all' || match.type.group === group,
-  );
-  const wanted = query.trim().toLowerCase();
-
-  /**
-   * A type's name with what was typed in it marked.
-   *
-   * @param name - The name.
-   * @returns The name, marked.
-   */
-  const marked = (name: string): ReactNode => {
-    const at = wanted === '' ? -1 : name.toLowerCase().indexOf(wanted);
-
-    return at < 0 ? (
-      name
-    ) : (
-      <>
-        {name.slice(0, at)}
-        <span className="text-primary">{name.slice(at, at + wanted.length)}</span>
-        {name.slice(at + wanted.length)}
-      </>
-    );
-  };
-
-  return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-ui-sm text-foreground-muted">
-        {t('library.aliases.type', 'Type')}
-      </legend>
-      <SearchField
-        placeholder={t('library.aliases.searchTypes', 'Search {{count}} types', {
-          count: searchTypes('').length,
-        })}
-        value={query}
-        onChange={setQuery}
-        className="w-full lg:w-full"
-      />
-      {isSearching ? (
-        <span className="text-caption text-foreground-subtle">
-          {t('library.aliases.typeMatches', {
-            count: found.length,
-            defaultValue_one: '{{count}} match · names and words such as “heating”',
-            defaultValue_other: '{{count}} matches · names and words such as “heating”',
-          })}
-        </span>
-      ) : (
-        <span className="flex flex-wrap gap-1.5">
-          {(['all', ...ALIAS_TYPE_GROUPS] as const).map((each) => (
-            <button
-              key={each}
-              type="button"
-              aria-pressed={group === each}
-              className={`rounded-pill border px-2.5 py-0.5 text-caption transition-colors ${
-                group === each
-                  ? 'border-primary/60 bg-primary/10 text-foreground'
-                  : 'border-border text-foreground-muted hover:border-border-strong hover:text-foreground'
-              }`}
-              onClick={() => {
-                setGroup(each);
-              }}
-            >
-              {each === 'all' ? t('library.aliases.allTypes', 'All') : groupLabel(each)}
-            </button>
-          ))}
-        </span>
-      )}
-      <div
-        className={`relative overflow-y-auto rounded-inner border border-border bg-surface p-1.5 ${
-          isSearching ? 'max-h-80' : 'h-36.5'
-        }`}
-      >
-        <ChoiceCards
-          label={t('library.aliases.type', 'Type')}
-          className={`grid gap-1 ${columns === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}
-        >
-          {found.map(({ type, word }) => {
-            const isOn = type.id === value;
-
-            return (
-              <button
-                key={type.id}
-                type="button"
-                role="radio"
-                aria-checked={isOn}
-                className={`flex h-10 items-center gap-2.5 rounded-field px-2.5 text-left text-ui-sm transition-colors ${
-                  isOn
-                    ? 'bg-primary/10 font-medium text-foreground ring-1 ring-primary/50'
-                    : 'text-foreground-muted hover:bg-surface-raised hover:text-foreground'
-                }`}
-                onClick={() => {
-                  onChange(type.id);
-                }}
-              >
-                <AppIcon
-                  id={uiIcon(type.icon)}
-                  size={15}
-                  className={isOn ? 'shrink-0 text-primary' : 'shrink-0 text-foreground-subtle'}
-                />
-                <span className="truncate">{marked(typeLabel(type))}</span>
-                {word === null ? null : (
-                  <span className="ml-auto truncate text-caption text-foreground-subtle">
-                    {word}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </ChoiceCards>
-      </div>
-    </fieldset>
-  );
-}
-
-/**
- * The chosen type's parts in two lines: what it must have, what it may.
- *
- * @param props - The type and, for a custom one, its fields.
- * @param props.type - The type.
- * @param props.customFields - A custom type's fields, once its package type is picked.
- * @returns The two lines.
- */
-export function PartsPreview(props: {
-  readonly type: AliasTypeDef;
-  readonly customFields?: readonly AliasCustomField[] | undefined;
-}) {
-  const { t } = useTranslation();
-  const defs = aliasDefs(props.type.id, props.customFields);
-  // Parts added together (a target range) count once.
-  /**
-   * The names of the required or the optional parts.
-   *
-   * @param isRequired - Which.
-   * @returns The names.
-   */
-  const names = (isRequired: boolean): string[] => [
-    ...new Set(defs.filter((def) => def.isRequired === isRequired).map(partGroupLabel)),
-  ];
-
-  /**
-   * One line: its label and up to four names.
-   *
-   * @param label - Required or Optional.
-   * @param items - The names.
-   * @param isMuted - Whether it reads quieter.
-   * @returns The line.
-   */
-  const line = (label: string, items: readonly string[], isMuted: boolean): ReactNode => (
-    <div className="flex gap-3">
-      <span className="w-16 shrink-0 text-caption leading-5 text-foreground-subtle">{label}</span>
-      <span
-        className={`text-ui-sm leading-5 ${isMuted ? 'text-foreground-muted' : 'text-foreground'}`}
-      >
-        {items.length === 0 ? '—' : items.slice(0, 4).join(' · ')}
-        {items.length > 4 ? (
-          <span className="text-foreground-subtle"> · +{items.length - 4}</span>
-        ) : null}
-      </span>
-    </div>
-  );
-
-  return (
-    <div className="flex flex-col gap-1 rounded-inner bg-canvas px-3.5 py-2.5">
-      {line(t('library.aliases.required', 'Required'), names(true), false)}
-      {line(t('library.aliases.optional', 'Optional'), names(false), true)}
-    </div>
-  );
-}
-
-/** Where a new alias goes, as the dialog holds it. */
-export type DeviceChoice = {
-  readonly kind: 'virtual' | 'existing';
-
-  /** For a virtual device: its id, or `new`. */
-  readonly virtualId: string;
-
-  /** For a new virtual device: its name. */
-  readonly newName: string;
-
-  /** For an existing device: its id. */
-  readonly deviceId: string;
-};
-
-/**
- * The device field: virtual or existing, then which.
- *
- * @param props - The choice and how to change it.
- * @param props.value - The choice.
+ * @param props - The choice.
+ * @param props.value - The device's id, or `new`; blank for the shared one.
  * @param props.onChange - Called with the new choice.
  * @returns The field.
  */
-export function DeviceField(props: {
-  readonly value: DeviceChoice;
-  readonly onChange: (value: DeviceChoice) => void;
+function DeviceField(props: {
+  readonly value: string;
+  readonly onChange: (value: string) => void;
 }) {
   const { t } = useTranslation();
-  const { value, onChange } = props;
   const virtual = useQuery({
     queryKey: ALIAS_DEVICES_KEY,
     queryFn: signalled(fetchAliasDevices),
@@ -296,84 +133,51 @@ export function DeviceField(props: {
   const devices = useQuery({
     queryKey: LIBRARY_QUERY_KEYS.devices,
     queryFn: signalled(fetchDevices),
-    enabled: value.kind === 'existing',
   });
+  const own = t('aliasEditor.new.ofAliases', 'For aliases');
+  const options: SelectOption[] = [
+    {
+      value: '',
+      label: virtual.data?.find((device) => device.isShared)?.name ?? t('nav.aliases', 'Aliases'),
+      note: t('aliasEditor.new.shared', 'The one all aliases share'),
+      group: own,
+      leading: <AppIcon id="layers" size={15} />,
+    },
+    ...(virtual.data ?? [])
+      .filter((device) => !device.isShared)
+      .map((device) => ({
+        value: device.id,
+        label: device.name,
+        group: own,
+        leading: <AppIcon id="layers" size={15} />,
+      })),
+    {
+      value: NEW_DEVICE,
+      label: t('aliasEditor.new.itsOwn', 'A new one'),
+      note: t('aliasEditor.new.itsOwnNote', 'With the alias’s name'),
+      group: own,
+      leading: <AppIcon id="plus" size={15} />,
+    },
+    ...(devices.data ?? [])
+      // The virtual ones are the aliases' own.
+      .filter((device) => device.origin !== 'virtual')
+      .toSorted((left, right) => left.name.localeCompare(right.name))
+      .map((device) => ({
+        value: device.id,
+        label: device.name,
+        group: t('aliasEditor.new.ofTheHouse', 'In the house'),
+        leading: <AppIcon id="cpu" size={15} />,
+      })),
+  ];
 
   return (
-    <div className="flex flex-col gap-2.5">
-      <span className="text-ui-sm text-foreground-muted">
-        {t('library.aliases.device', 'Device')}
-      </span>
-      <Segmented
-        label={t('library.aliases.device', 'Device')}
-        size="compact"
-        className="self-start"
-        options={[
-          { value: 'virtual', label: t('library.aliases.virtualDevice', 'Virtual device') },
-          { value: 'existing', label: t('library.aliases.existingDevice', 'Existing device') },
-        ]}
-        value={value.kind}
-        onChange={(kind) => {
-          onChange({ ...value, kind });
-        }}
-      />
-      {value.kind === 'virtual' ? (
-        <>
-          <SelectField
-            label={t('library.aliases.virtualDevice', 'Virtual device')}
-            isLabelHidden
-            options={[
-              ...(virtual.data ?? []).map((device) => ({ value: device.id, label: device.name })),
-              {
-                value: NEW_DEVICE,
-                label: t('library.aliases.newVirtualDevice', 'New virtual device…'),
-              },
-            ]}
-            value={
-              value.virtualId === ''
-                ? (virtual.data?.find((device) => device.isShared)?.id ?? '')
-                : value.virtualId
-            }
-            onChange={(virtualId) => {
-              onChange({ ...value, virtualId });
-            }}
-            hint={t('library.aliases.virtualHint', 'Shared virtual device · or a new one')}
-          />
-          {value.virtualId === NEW_DEVICE ? (
-            <TextField
-              label={t('library.aliases.newDeviceName', 'Name of the new device')}
-              value={value.newName}
-              onChange={(event) => {
-                onChange({ ...value, newName: event.target.value });
-              }}
-            />
-          ) : null}
-        </>
-      ) : (
-        <SelectField
-          label={t('library.aliases.existingDevice', 'Existing device')}
-          isLabelHidden
-          options={[
-            { value: '', label: t('library.aliases.chooseDevice', 'Choose a device…') },
-            ...(devices.data ?? [])
-              // The virtual ones are the other choice.
-              .filter((device) => device.origin !== 'virtual')
-              .toSorted((left, right) => left.name.localeCompare(right.name))
-              .map((device) => ({
-                value: device.id,
-                label: [device.name, device.model ?? device.reportedModel]
-                  .filter(Boolean)
-                  .join(' · '),
-              })),
-          ]}
-          value={value.deviceId}
-          onChange={(deviceId) => {
-            onChange({ ...value, deviceId });
-          }}
-          hint={t('library.aliases.existingHint', 'Listed with the device’s own entities')}
-        />
-      )}
-    </div>
+    <SelectField
+      label={t('library.aliases.device', 'Device')}
+      listMaxHeight={LIST_HEIGHT}
+      options={options}
+      value={props.value}
+      onChange={props.onChange}
+    />
   );
 }
 
@@ -387,41 +191,97 @@ type NewAliasDialogProps = {
 };
 
 /**
- * The New alias dialog.
+ * Renders the dialog, with nothing of the last time in it.
  *
  * @param props - See {@link NewAliasDialogProps}.
  * @returns The dialog.
  */
 export function NewAliasDialog(props: NewAliasDialogProps) {
+  return props.isOpen ? <NewAlias {...props} /> : null;
+}
+
+/**
+ * What several devices say together now.
+ *
+ * @param def - The value.
+ * @param entities - The devices.
+ * @param rule - How they are taken together.
+ * @returns The words, or null when only the house can work it out.
+ */
+function together(
+  def: AliasPartDef,
+  entities: readonly EntityView[],
+  rule: AliasRule,
+): string | null {
+  const scalars = entities.map((entity) =>
+    entity.state === null ? undefined : aliasScalarFromState(entity.state),
+  );
+  const numbers = scalars.filter((value) => typeof value === 'number');
+  const flags = scalars.filter((value) => typeof value === 'boolean');
+  const [first] = entities;
+
+  if (def.kind === 'boolean' && flags.length > 0) {
+    return formatPartValue(
+      def,
+      rule === 'all' ? flags.every((flag) => flag) : flags.some((flag) => flag),
+    );
+  }
+
+  if (def.kind !== 'number' || numbers.length === 0) {
+    return null;
+  }
+
+  const sum = numbers.reduce((total, number) => total + number, 0);
+  const value =
+    rule === 'sum'
+      ? sum
+      : rule === 'min'
+        ? Math.min(...numbers)
+        : rule === 'max'
+          ? Math.max(...numbers)
+          : sum / numbers.length;
+
+  return formatPartValue(def, value, {
+    deviceClass: first?.deviceClass ?? null,
+    unitOfMeasurement: first?.unitOfMeasurement ?? null,
+  });
+}
+
+/**
+ * The dialog, while it is open.
+ *
+ * @param props - See {@link NewAliasDialogProps}.
+ * @returns The dialog.
+ */
+function NewAlias(props: NewAliasDialogProps) {
+  const { onClose, onImport } = props;
   const { t } = useTranslation();
-  const { isOpen, onClose, onImport } = props;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const isPhone = useIsPhone();
   const { packages } = useInstalledPackages();
-  const [name, setName] = useState('');
+  const { entities } = useEntityDirectory(false);
+  const readings = useLive((state) => state.readings);
+  const [way, setWay] = useState<AliasWay>('devices');
+  const [chosen, setChosen] = useState<readonly string[]>([]);
+  const [picked, setPicked] = useState<AliasTypeId | null>(null);
+  const [rule, setRule] = useState<AliasRule | null>(null);
+  const [formula, setFormula] = useState('');
+  const [named, setNamed] = useState<string | null>(null);
   const [icon, setIcon] = useState<string | null>(null);
-  const [area, setArea] = useState('');
-  const [typeId, setTypeId] = useState<AliasTypeId>('sensor');
+  const [placed, setPlaced] = useState<{ readonly area: string | null } | null>(null);
   const [custom, setCustom] = useState('');
   const [picture, setPicture] = useState('');
-  const [device, setDevice] = useState<DeviceChoice>({
-    kind: 'virtual',
-    virtualId: '',
-    newName: '',
-    deviceId: '',
-  });
-  const [problem, setProblem] = useState<string | undefined>(undefined);
-  const virtual = useQuery({
-    queryKey: ALIAS_DEVICES_KEY,
-    queryFn: signalled(fetchAliasDevices),
-    enabled: isOpen,
-  });
+  const [deviceId, setDeviceId] = useState('');
   const devices = useQuery({
     queryKey: LIBRARY_QUERY_KEYS.devices,
     queryFn: signalled(fetchDevices),
-    enabled: isOpen && device.kind === 'existing',
   });
-  const type = typeOf(typeId);
+  const members = chosen.flatMap((id) => entities.find((entity) => entity.entityId === id) ?? []);
+  const isWorked = way === 'formula' || way === 'code';
+  const suggested = suggestedTypes(way, members);
+  const typeId = typeFor(picked, suggested);
+  const type = typeId === null ? null : typeOf(typeId);
   const customTypes = packages.flatMap((each) =>
     each.entityTypes.map((entityType) => ({
       value: `${each.id}/${entityType.id}`,
@@ -432,10 +292,108 @@ export function NewAliasDialog(props: NewAliasDialogProps) {
     })),
   );
   const chosenCustom = customTypes.find((each) => each.value === custom);
-  const shared = virtual.data?.find((each) => each.isShared);
-  const virtualId = device.virtualId === '' ? (shared?.id ?? '') : device.virtualId;
-  const existing = devices.data?.find((each) => each.id === device.deviceId);
-  const onName = device.kind === 'existing' ? existing?.name : undefined;
+  const defs = typeId === null ? [] : aliasDefs(typeId, chosenCustom?.fields);
+  const main = mainPart(defs);
+  const rules =
+    main === undefined || members.length < 2 || way !== 'devices'
+      ? []
+      : ALIAS_RULES_BY_KIND[main.kind];
+  const shownRule = rules.find((each) => each === rule) ?? rules[0];
+  const [first] = members;
+  const name =
+    named ??
+    (way !== 'devices' || first === undefined
+      ? ''
+      : members.length === 1
+        ? first.name
+        : countWords(members.length, first.domain));
+  const area = placed === null ? sharedRoom(members) : placed.area;
+  // One on a device of the house is in its room.
+  const owner = devices.data?.find((each) => each.id === deviceId && each.origin !== 'virtual');
+  const canWorkOut =
+    main !== undefined &&
+    ALIAS_SOURCES_BY_KIND[main.kind].includes(way === 'code' ? 'code' : 'formula');
+
+  /**
+   * The setup the alias starts with.
+   *
+   * @returns Its parts, and its code when it has some.
+   */
+  const setupOf = (): {
+    readonly parts: Record<string, AliasPartConfig>;
+    readonly code: string;
+  } => {
+    const parts = { ...partsFrom(defs, way === 'devices' ? members : [], shownRule) };
+
+    if (typeId === 'image' && picture !== '') {
+      const entity = entities.find((each) => each.entityId === picture);
+
+      if (entity !== undefined) {
+        parts['picture'] = { from: 'entity', entity: entity.entityId };
+      }
+    }
+
+    if (main === undefined || !isWorked || !canWorkOut) {
+      return { parts, code: '' };
+    }
+
+    if (way === 'formula') {
+      return { parts: { ...parts, [main.key]: { from: 'formula', formula } }, code: '' };
+    }
+
+    const config: AliasPartConfig = { from: 'code', function: main.key };
+
+    return {
+      parts: { ...parts, [main.key]: config },
+      code: functionTemplate(main.key, aliasCodeExpectation(main, config)),
+    };
+  };
+
+  /**
+   * What the alias would say now.
+   *
+   * @returns The words, or null while nothing can be said.
+   */
+  const nowWords = (): string | null => {
+    if (main === undefined) {
+      return null;
+    }
+
+    if (way === 'devices') {
+      return first === undefined
+        ? null
+        : members.length === 1
+          ? readingOf(first, readings[first.entityId]).text
+          : shownRule === undefined
+            ? null
+            : together(
+                main,
+                members.map((entity) => ({
+                  ...entity,
+                  state: readings[entity.entityId]?.state ?? entity.state,
+                })),
+                shownRule,
+              );
+    }
+
+    if (way !== 'formula' || aliasExpressionProblem(formula) !== null) {
+      return null;
+    }
+
+    const answer = evaluateAliasExpression(
+      formula,
+      new Map(
+        aliasExpressionNames(formula).map((read): [string, AliasBinding] => {
+          const entity = entities.find((each) => each.entityId === read);
+          const state = readings[read]?.state ?? entity?.state ?? null;
+
+          return [read, state === null ? null : (aliasScalarFromState(state) ?? null)];
+        }),
+      ),
+    );
+
+    return answer.ok ? formatPartValue(main, answer.value) : null;
+  };
 
   const create = useMutation({
     /**
@@ -444,31 +402,40 @@ export function NewAliasDialog(props: NewAliasDialogProps) {
      * @returns The alias.
      */
     mutationFn: async () => {
-      const target: AliasDeviceInput =
-        device.kind === 'existing'
-          ? { kind: 'device', deviceId: device.deviceId }
-          : virtualId === NEW_DEVICE
-            ? { kind: 'new', name: device.newName.trim() }
-            : virtualId === '' || virtualId === shared?.id
-              ? { kind: 'shared' }
-              : { kind: 'device', deviceId: virtualId };
+      const setup = setupOf();
+      const device: AliasDeviceInput =
+        deviceId === ''
+          ? { kind: 'shared' }
+          : deviceId === NEW_DEVICE
+            ? { kind: 'new', name: name.trim() }
+            : { kind: 'device', deviceId };
 
       return createAlias({
         name: name.trim(),
         icon,
-        area: device.kind === 'existing' || area === '' ? null : area,
-        behavesAs: typeId,
+        area: owner === undefined ? area : null,
+        behavesAs: typeId ?? 'sensor',
         customType:
           chosenCustom === undefined
             ? null
             : { packageId: chosenCustom.packageId, type: chosenCustom.type },
-        device: target,
-        ...(typeId === 'image' ? { parts: { picture: { from: 'entity', entity: picture } } } : {}),
+        device,
+        parts: setup.parts,
+        code: setup.code,
+        ...(type?.display === undefined || way !== 'devices' || first === undefined
+          ? {}
+          : {
+              display: {
+                deviceClass: first.deviceClass,
+                unit: type.display === 'numeric' ? first.unitOfMeasurement : null,
+                precision: null,
+              },
+            }),
       });
     },
 
     /**
-     * Opens the new alias.
+     * Opens the new alias, on its code when that is what is left to write.
      *
      * @param view - The alias.
      */
@@ -478,76 +445,76 @@ export function NewAliasDialog(props: NewAliasDialogProps) {
         title: t('library.aliases.created', '{{name}} created', { name: view.name }),
       });
       onClose();
-      await navigate(`/aliases/${view.id}`);
-    },
-
-    /**
-     * Says why it was not created.
-     *
-     * @param error - What the server answered.
-     */
-    onError: (error) => {
-      setProblem(toMessage(error));
+      await navigate(`/aliases/${view.id}${way === 'code' ? '?tab=code' : ''}`);
     },
   });
 
-  /**
-   * Checks the form and creates the alias.
-   */
-  const onCreate = (): void => {
-    const missing =
-      name.trim() === ''
-        ? t('library.aliases.nameNeeded', 'Give it a name')
-        : typeId === 'custom' && chosenCustom === undefined
-          ? t('library.aliases.customNeeded', 'Pick the package type it behaves as')
-          : typeId === 'image' && picture === ''
-            ? t('library.aliases.pictureNeeded', 'Pick the entity its picture comes from')
-            : device.kind === 'existing' && device.deviceId === ''
-              ? t('library.aliases.deviceNeeded', 'Pick the device it goes on')
-              : device.kind === 'virtual' &&
-                  virtualId === NEW_DEVICE &&
-                  device.newName.trim() === ''
-                ? t('library.aliases.deviceNameNeeded', 'Name the new device')
-                : undefined;
-
-    setProblem(missing);
-
-    if (missing === undefined) {
-      create.mutate();
-    }
-  };
-
-  const where =
-    device.kind === 'existing'
-      ? t('library.aliases.onDevice', 'on {{name}}', { name: onName ?? '…' })
-      : virtualId === NEW_DEVICE
-        ? t('library.aliases.onNewDevice', 'on a new virtual device')
-        : virtualId === '' || virtualId === shared?.id
-          ? t('library.aliases.onShared', 'on the Aliases virtual device')
-          : t('library.aliases.onDevice', 'on {{name}}', {
-              name: virtual.data?.find((each) => each.id === virtualId)?.name ?? '…',
-            });
+  const missing =
+    way === 'devices' && members.length === 0
+      ? t('aliasEditor.new.chooseDevices', 'Choose what it is made of')
+      : typeId === null
+        ? t('aliasEditor.new.chooseType', 'Choose what it becomes')
+        : isWorked && !canWorkOut
+          ? t('aliasEditor.new.cannotWorkOut', 'This cannot be worked out: choose another')
+          : way === 'formula' && aliasExpressionProblem(formula) !== null
+            ? t('aliasEditor.new.writeFormula', 'Write the formula')
+            : typeId === 'custom' && chosenCustom === undefined
+              ? t('library.aliases.customNeeded', 'Pick the package type it behaves as')
+              : typeId === 'image' && picture === '' && way !== 'devices'
+                ? t('library.aliases.pictureNeeded', 'Pick the entity its picture comes from')
+                : name.trim() === ''
+                  ? t('library.aliases.nameNeeded', 'Give it a name')
+                  : null;
+  const now = missing === null ? nowWords() : null;
+  const typeOptions: SelectOption[] = [
+    ...suggested.map((id) => ({ id, group: t('aliasEditor.new.suggested', 'Suggested') })),
+    ...ALIAS_TYPE_GROUPS.flatMap((family) =>
+      ALIAS_TYPES.filter((each) => each.group === family && !suggested.includes(each.id)).map(
+        (each) => ({ id: each.id, group: groupLabel(family) }),
+      ),
+    ),
+  ].map(({ id, group }) => ({
+    value: id,
+    label: typeLabel(typeOf(id)),
+    group,
+    leading: <AppIcon id={uiIcon(typeOf(id).icon)} size={15} />,
+  }));
 
   return (
     <Modal
-      isOpen={isOpen}
+      isOpen
       size="large"
       layout="card"
       lead={<AliasMark />}
       title={t('library.aliases.newAlias', 'New alias')}
-      description={`${typeLabel(type)} · ${where}`}
+      description={t('aliasEditor.new.note', 'One entity of your own, made from what you have.')}
       onClose={onClose}
       footer={
         <>
-          <Button variant="bare" onClick={onImport}>
-            <AppIcon id="download" size={15} />
-            {t('library.aliases.importFile', 'Import a file')}
-          </Button>
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
+          <span className="flex min-w-0 items-center gap-2 text-ui text-foreground-muted">
+            {create.isError ? (
+              <FormMessage tone="danger">{toMessage(create.error)}</FormMessage>
+            ) : now === null ? (
+              missing
+            ) : (
+              <span className="truncate">
+                {t('aliasEditor.new.now', 'Now it would be')}{' '}
+                <b className="font-medium text-foreground">{now}</b>
+              </span>
+            )}
+          </span>
+          <span className="flex shrink-0 items-center gap-2">
+            <Button variant="bare" onClick={onImport}>
+              <AppIcon id="upload" size={15} />
+              {t('library.aliases.importFile', 'Import a file')}
             </Button>
-            <Button isBusy={create.isPending} onClick={onCreate}>
+            <Button
+              isBusy={create.isPending}
+              disabled={missing !== null}
+              onClick={() => {
+                create.mutate();
+              }}
+            >
               <AppIcon id="check" size={15} />
               {t('library.aliases.create', 'Create')}
             </Button>
@@ -556,65 +523,221 @@ export function NewAliasDialog(props: NewAliasDialogProps) {
       }
     >
       <div className="flex flex-col gap-5">
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
+        <Segmented
+          label={t('aliasEditor.new.madeOf', 'What it is made of')}
+          isFilled
+          options={(['devices', 'stored', 'worked'] as const).map((value) => ({
+            value,
+            label: text(isPhone ? WAY_LABELS[value].short : WAY_LABELS[value].label),
+          }))}
+          value={isWorked ? 'worked' : way}
+          onChange={(next) => {
+            setWay(next === 'worked' ? 'formula' : next);
+            setPicked(null);
+          }}
+        />
+        {way === 'devices' ? (
+          <DeviceList entities={entities} chosen={chosen} onChange={setChosen} />
+        ) : way === 'stored' ? (
+          <p className="text-ui text-foreground-muted">
+            {t(
+              'aliasEditor.new.storedNote',
+              'It stays as you leave it. You, scenes and automations can change it, and it can start actions when they do.',
+            )}
+          </p>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <Segmented
+              label={t('aliasEditor.new.workedOutBy', 'Worked out by')}
+              size="compact"
+              className="self-start"
+              options={[
+                { value: 'formula', label: t('library.aliasSources.formula', 'Formula') },
+                { value: 'code', label: t('library.aliasSources.code', 'Code') },
+              ]}
+              value={way}
+              onChange={setWay}
+            />
+            {way === 'formula' ? (
+              <EntityFormulaInput
+                label={t('library.aliasSources.formula', 'Formula')}
+                value={formula}
+                placeholder={FORMULA_EXAMPLE}
+                onChange={setFormula}
+              />
+            ) : (
+              <p className="text-ui text-foreground-muted">
+                {t(
+                  'aliasEditor.new.codeNote',
+                  'You get a function that returns a value. The code opens as soon as you create it.',
+                )}
+              </p>
+            )}
+          </div>
+        )}
+        {shownRule === undefined || rules.length < 2 ? null : (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-ui-sm text-foreground-muted">
+              {t('aliasEditor.input.together', 'Together they show')}
+            </span>
+            <Segmented
+              label={t('aliasEditor.input.together', 'Together they show')}
+              size="compact"
+              isFilled
+              options={rules.map((each) => ({ value: each, label: text(RULE_LABELS[each]) }))}
+              value={shownRule}
+              onChange={setRule}
+            />
+          </div>
+        )}
+        <div className="flex flex-col gap-4 border-t border-border pt-5">
           <NameIconField
             value={name}
-            onChange={setName}
+            maxLength={120}
+            onChange={setNamed}
             icon={icon}
-            fallback={uiIcon(type.icon)}
-            onIconChange={(picked) => {
-              setIcon(picked.id);
+            fallback={uiIcon(type?.icon, 'sigma')}
+            onIconChange={(next) => {
+              setIcon(next.id);
             }}
             required
-            error={problem}
           />
-          {device.kind === 'existing' ? (
+          <div className="grid items-start gap-3 sm:grid-cols-3">
             <SelectField
-              label={t('library.aliases.room', 'Room')}
-              options={[{ value: '', label: existing?.areaName ?? '—' }]}
-              value=""
-              onChange={() => undefined}
-              disabled
-              hint={t('library.aliases.fromTheDevice', 'From the device')}
+              label={t('aliasEditor.new.becomes', 'Becomes')}
+              placeholder={t('aliasEditor.new.choose', 'Choose')}
+              listMaxHeight={LIST_HEIGHT}
+              options={typeOptions}
+              value={typeId ?? ''}
+              onChange={(value) => {
+                setPicked(ALIAS_TYPES.find((each) => each.id === value)?.id ?? null);
+              }}
             />
-          ) : (
-            <AreaKeyField
+            <RoomPicker
+              by="key"
+              size="medium"
               label={t('library.aliases.room', 'Room')}
-              value={area}
-              onChange={setArea}
+              none={t('sceneEditor.details.noArea', 'None')}
+              canPickHouse
+              canPickFloors
+              disabled={owner !== undefined}
+              value={owner === undefined ? area : owner.areaKey}
+              onChange={(next) => {
+                setPlaced({ area: next });
+              }}
             />
-          )}
-        </div>
-        <div className="flex flex-col gap-2">
-          <TypePicker value={typeId} onChange={setTypeId} />
+            <DeviceField value={deviceId} onChange={setDeviceId} />
+          </div>
           {typeId === 'custom' ? (
             <SelectField
               label={t('library.aliases.packageType', 'Package type')}
-              options={[
-                {
-                  value: '',
-                  label: t('library.aliases.choosePackageType', 'Choose a package type…'),
-                },
-                ...customTypes,
-              ]}
+              placeholder={t('library.aliases.choosePackageType', 'Choose a package type…')}
+              options={customTypes.map(({ value, label }) => ({ value, label }))}
               value={custom}
               onChange={setCustom}
             />
           ) : null}
-          {typeId === 'image' ? (
+          {typeId === 'image' && way !== 'devices' ? (
             <EntityField
               label={t('library.aliases.pictureFrom', 'Picture from')}
               value={picture}
               onChange={setPicture}
-              accept={(entity) => entity.domain === 'image' || entity.domain === 'camera'}
+              accept={(entity) => main !== undefined && canFollow(main, entity)}
             />
           ) : null}
-          <PartsPreview type={type} customFields={chosenCustom?.fields} />
-        </div>
-        <div className="border-t border-border pt-5">
-          <DeviceField value={device} onChange={setDevice} />
         </div>
       </div>
     </Modal>
+  );
+}
+
+/**
+ * The devices of the house to make the alias from, picked in place: a dialog of its own would
+ * stand over this one.
+ *
+ * @param props - The devices.
+ * @param props.entities - Every one.
+ * @param props.chosen - The ones picked, in the order they were.
+ * @param props.onChange - Called with them.
+ * @returns The list.
+ */
+function DeviceList(props: {
+  readonly entities: readonly EntityView[];
+  readonly chosen: readonly string[];
+  readonly onChange: (chosen: readonly string[]) => void;
+}) {
+  const { entities, chosen, onChange } = props;
+  const { t } = useTranslation();
+  const readings = useLive((state) => state.readings);
+  const [query, setQuery] = useState('');
+  const picked = new Set(chosen);
+  const found = entities.filter((entity) =>
+    matchesQuery(
+      [entity.name, entity.entityId, entity.areaName, domainLabel(entity.domain)],
+      query,
+    ),
+  );
+  // What is picked stays in sight, whatever is searched for.
+  const shown = [
+    ...entities.filter((entity) => picked.has(entity.entityId)),
+    ...found.filter((entity) => !picked.has(entity.entityId)).slice(0, SHOWN_DEVICES),
+  ];
+
+  return (
+    <Card radius="inner" className="overflow-hidden">
+      <div className="border-b border-border p-2">
+        <SearchField
+          placeholder={t('aliasEditor.new.search', 'Search your devices')}
+          look="box"
+          size="medium"
+          isAutoFocused
+          value={query}
+          onChange={setQuery}
+        />
+      </div>
+      <div className="max-h-64 overflow-y-auto">
+        {shown.length === 0 ? (
+          <p className="px-4 py-6 text-center text-ui text-foreground-subtle">
+            {t('aliasEditor.new.nothing', 'Nothing matches. Try fewer words.')}
+          </p>
+        ) : (
+          shown.map((entity) => (
+            <CheckRow
+              key={entity.entityId}
+              state={picked.has(entity.entityId)}
+              label={entity.name}
+              lead={
+                <AppIcon
+                  id={domainIcon(entity.domain)}
+                  size={16}
+                  className="text-foreground-subtle"
+                />
+              }
+              title={entity.name}
+              subtitle={entity.areaName ?? entity.entityId}
+              trailing={
+                <span className="max-w-40 truncate pr-2.5 text-ui-sm text-foreground-muted">
+                  {readingOf(entity, readings[entity.entityId]).text}
+                </span>
+              }
+              onToggle={() => {
+                onChange(
+                  picked.has(entity.entityId)
+                    ? chosen.filter((id) => id !== entity.entityId)
+                    : [...chosen, entity.entityId],
+                );
+              }}
+            />
+          ))
+        )}
+        {found.length > shown.length ? (
+          <p className="border-t border-border px-4 py-2.5 text-caption text-foreground-subtle">
+            {t('aliasEditor.new.more', '{{count}} more: search to find them.', {
+              count: found.length - shown.length,
+            })}
+          </p>
+        ) : null}
+      </div>
+    </Card>
   );
 }

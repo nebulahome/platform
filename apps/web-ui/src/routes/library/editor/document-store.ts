@@ -23,8 +23,8 @@ export const UNDO_STEPS = 100;
 /** What the panel at the right shows when no block is selected. */
 export type EditorOverlay = 'details' | 'history';
 
-/** The document drawn, or as code. */
-export type EditorView = 'canvas' | 'code';
+/** The document drawn, or as code; or a program it holds, where it holds one. */
+export type EditorView = 'canvas' | 'code' | 'script';
 
 /** The periods History looks back over, in days. */
 export type HistoryDays = 1 | 7 | 30;

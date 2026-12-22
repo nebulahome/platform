@@ -16,6 +16,8 @@ import {
   aliasListItemSchema,
   aliasActionRunSchema,
   aliasSetupChangeSchema,
+  type aliasTestRequestSchema,
+  aliasValueSetSchema,
   aliasViewSchema,
   aliasVirtualDeviceSchema,
   areaViewSchema,
@@ -50,6 +52,7 @@ import {
   type AliasActionRun,
   type AliasSetupChange,
   type AliasUpdate,
+  type AliasValueSet,
   type AliasView,
   type AliasVirtualDevice,
   type AreaCreate,
@@ -1172,6 +1175,53 @@ export async function createAlias(request: z.input<typeof aliasCreateSchema>): P
  */
 export async function updateAlias(aliasId: string, request: AliasUpdate): Promise<AliasView> {
   return apiRequest(`/aliases/${aliasId}`, aliasViewSchema, { method: 'PATCH', body: request });
+}
+
+/**
+ * Puts a value in one stored part of an alias, at once: what no command sets.
+ *
+ * @param aliasId - Which alias.
+ * @param part - The part's key.
+ * @param value - Its new value.
+ * @returns The value it holds now.
+ */
+export async function setAliasValue(
+  aliasId: string,
+  part: string,
+  value: AliasValueSet['value'],
+): Promise<AliasValueSet> {
+  return apiRequest(`/aliases/${aliasId}/values/${part}`, aliasValueSetSchema, {
+    method: 'PUT',
+    body: { value },
+  });
+}
+
+/**
+ * Tests a block of an alias's action as it is being written, saved or not.
+ *
+ * @param request - The block, and the test's id.
+ * @returns What the test found.
+ */
+export async function testAliasBlock(
+  request: z.input<typeof aliasTestRequestSchema>,
+): Promise<AutomationTestReply> {
+  return apiRequest('/aliases/test', automationTestReplySchema, { method: 'POST', body: request });
+}
+
+/**
+ * Stops a test of an alias's action still going.
+ *
+ * @param testId - Which.
+ * @returns Whether there was one to stop.
+ */
+export async function cancelAliasTest(testId: string): Promise<boolean> {
+  const reply = await apiRequest(
+    `/aliases/test/${testId}/cancel`,
+    z.object({ wasRunning: z.boolean() }),
+    { method: 'POST' },
+  );
+
+  return reply.wasRunning;
 }
 
 /**

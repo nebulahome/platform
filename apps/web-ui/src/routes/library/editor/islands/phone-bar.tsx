@@ -116,7 +116,7 @@ export function PhoneBar(props: PhoneBarProps) {
             {t('common.save', 'Save')}
           </Button>
         </>
-      ) : (
+      ) : primary === undefined ? null : (
         <Button
           variant="ghost"
           className="h-12 shrink-0 rounded-[14px]"

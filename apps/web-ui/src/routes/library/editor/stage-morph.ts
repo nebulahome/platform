@@ -13,7 +13,7 @@
  * in 520 ms, fading in over its first fifth, while the list under it sinks back - a little smaller,
  * half as bright. Only once it covers the list does the list hide.
  *
- * Closing: the list shows again under the stage, which closes onto the automation's row in 440 ms,
+ * Closing: the list shows again under the stage, which closes onto the document's row in 440 ms,
  * fading out over its last quarter, while the list comes back up; with no row to close onto it
  * fades. The stage holds its last frame until the editor is gone, so the list never blinks.
  *
@@ -75,14 +75,14 @@ export function useMorphHost(list: HTMLElement | null): MorphHost {
 }
 
 /**
- * The row of an automation in a list, while the list shows it (`data-automation-row`).
+ * The row of a document in a list, while the list shows it (`data-editor-row`).
  *
  * @param list - The list's element.
- * @param automationId - The automation.
+ * @param id - The document.
  * @returns The row, or undefined.
  */
-function rowIn(list: HTMLElement | null, automationId: string): Element | undefined {
-  return list?.querySelector(`[data-automation-row="${CSS.escape(automationId)}"]`) ?? undefined;
+function rowIn(list: HTMLElement | null, id: string): Element | undefined {
+  return list?.querySelector(`[data-editor-row="${CSS.escape(id)}"]`) ?? undefined;
 }
 
 /**
@@ -134,12 +134,12 @@ async function finished(animation: Animation | null, ms: number): Promise<void> 
 /** What the editor's stage does for the editor in it. */
 export type StageMorph = {
   /**
-   * Closes the stage onto the automation's row, or fades it with no row to close onto.
+   * Closes the stage onto the document's row, or fades it with no row to close onto.
    *
-   * @param automationId - The automation, whose row it closes onto.
+   * @param id - The document, whose row it closes onto.
    * @returns When it is closed: the editor may go.
    */
-  readonly close: (automationId: string | undefined) => Promise<void>;
+  readonly close: (id: string | undefined) => Promise<void>;
 };
 
 /** Nothing to close onto: an editor outside a list (a test). */
@@ -241,12 +241,12 @@ export function useStageMorph(
   }, []);
 
   /**
-   * Closes the stage onto the automation's row, or fades it.
+   * Closes the stage onto the document's row, or fades it.
    *
-   * @param automationId - The automation, whose row it closes onto.
+   * @param id - The document, whose row it closes onto.
    * @returns When it is closed.
    */
-  const close = async (automationId: string | undefined): Promise<void> => {
+  const close = async (id: string | undefined): Promise<void> => {
     const element = stage.current;
     const list = current.current;
 
@@ -256,7 +256,7 @@ export function useStageMorph(
 
     list.setPhase('closing');
 
-    const row = automationId === undefined ? undefined : rowIn(list.list, automationId);
+    const row = id === undefined ? undefined : rowIn(list.list, id);
     const box = row?.getBoundingClientRect();
     const shut =
       box === undefined || box.height === 0

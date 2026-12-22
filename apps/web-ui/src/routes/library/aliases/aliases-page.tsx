@@ -1,21 +1,26 @@
 /**
- * The aliases: grouped by the type each behaves as, with the device it sits on, its value now and
- * whether it is enabled, sorted by any column within each type. A filter by health, type, area and
- * device; a search carrying New alias; Import and Export of a whole file.
+ * The aliases: what needs a look first, then family by family - or by room, or all together - a
+ * page at a time, each with what it says now, its device and its switch. A filter by status, type,
+ * area and device; a search carrying New alias; Import and Export of a whole file.
  *
- * A row's menu opens, duplicates, renames, exports, disables or deletes it. On a phone the rows
- * are cards, with no switch and no menu: the alias's own page has both.
+ * The editor is a child route of this page, which stays mounted under it: it grows out of a row
+ * and closes back onto it.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { Outlet, useLocation, useNavigate, useOutlet } from 'react-router';
 
-import { ALIAS_HEALTHS, type AliasHealth, type AliasListItem } from '@nebulahome/contracts';
+import {
+  ALIAS_HEALTHS,
+  ALIAS_TYPES,
+  type AliasHealth,
+  type AliasListItem,
+} from '@nebulahome/contracts';
 import {
   AppIcon,
   Button,
-  Card,
+  cn,
   EmptyState,
   Facet,
   NoMatches,
@@ -24,68 +29,66 @@ import {
   Segmented,
   SelectField,
   SortHeader,
-  StatusDot,
   StatusFacet,
-  Switch,
   TableFooter,
-  toast,
-  type UiIconId,
+  type MenuItem,
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
-import { defineMessage, type Message, text } from '@/i18n/messages';
+import { defineMessage, text, type Message } from '@/i18n/messages';
 import { NO_AREA } from '@/lib/area-tree';
 import { DOCS_LINKS } from '@/lib/docs-links';
-import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import { useListState } from '@/lib/use-list-state';
 import { usePaging } from '@/lib/use-paging';
 import {
+  ALIAS_GROUPINGS,
   ALIAS_LIST_CODEC,
   ALIAS_SORTS,
   aliasFacetCount,
-  type AliasLine,
-  type AliasSort,
   groupAliases,
   hasProblem,
   HEALTH_LABELS,
-  HEALTH_TONE,
   matchesAliasList,
+  NEED_A_LOOK,
   OPEN_ALIAS_LIST_FILTER,
+  pageOfGroups,
+  pageOfRow,
   sortAliasLines,
-  type AliasDeviceKind,
   typeLabel,
-  typePlural,
-  uiIcon,
+  unfoldedCount,
+  type AliasDeviceKind,
+  type AliasGrouping,
+  type AliasLine,
 } from '@/library/alias-model';
-import {
-  duplicateAlias,
-  exportAliases,
-  fetchAliases,
-  fetchEntities,
-  LIBRARY_QUERY_KEYS,
-  updateAlias,
-} from '@/library/api';
+import { fetchAliases, fetchEntities, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { NO_READING, readingOf } from '@/library/entity-reading';
-import { saveJsonFile } from '@/library/library-file';
 import { useLive } from '@/live/live-store';
 import {
   DeleteAliasDialog,
   ImportAliasesDialog,
   RenameAliasDialog,
-  type AliasRef,
 } from '@/routes/library/aliases/alias-dialogs';
 import { NewAliasDialog } from '@/routes/library/aliases/alias-new-dialog';
-import { devicePath } from '@/routes/library/device/device-path';
-import { facetChoices, FilterSheet, type FacetOption } from '@/routes/library/filter-sheet';
+import { ALIAS_COLUMNS, AliasRow } from '@/routes/library/aliases/alias-row';
+import { sayCopied } from '@/routes/library/aliases/editor/flow/flow-view';
+import { useAliasCommands } from '@/routes/library/aliases/use-alias-commands';
+import type { EditorEntry, MorphRect } from '@/routes/library/automation-row';
+import { useCatalogueIcons } from '@/routes/library/device-icon';
+import { isMorphBox, useMorphHost } from '@/routes/library/editor/stage-morph';
+import { facetChoices, FilterSheet } from '@/routes/library/filter-sheet';
 import { LibraryPage } from '@/routes/library/library-page';
 import { RoomFilter } from '@/routes/library/room-filter';
+import { TablePanel } from '@/routes/library/table-panel';
+import { useFlip } from '@/routes/library/use-flip';
 
-/** The columns, shared by the header and every row. */
-const COLUMNS =
-  'grid grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1fr)_76px_40px] items-center gap-4';
+/** How long the row the editor closed onto pulses. */
+const FLASH_MS = 1100;
 
-/** The dot of each health in the Status facet, in the tone the list draws it in. */
+/** How long rows take to slide to their new places. */
+const MOVE_MS = 420;
+
+/** The dot of each status in its facet. */
 const HEALTH_DOTS: Readonly<Record<AliasHealth, string>> = {
   ok: 'bg-success',
   failing: 'bg-danger',
@@ -93,250 +96,47 @@ const HEALTH_DOTS: Readonly<Record<AliasHealth, string>> = {
   off: 'bg-foreground-subtle',
 };
 
-/** What each choice of Device is called, in the sheet. */
+/** The device facet's words. */
 const DEVICE_LABELS: Readonly<Record<AliasDeviceKind, Message>> = {
   any: defineMessage('library.aliases.anyDevice', 'Any'),
   virtual: defineMessage('library.aliases.virtualDevices', 'Virtual'),
   existing: defineMessage('library.aliases.existingDevices', 'Existing'),
 };
 
-/** The choices the loaded aliases give the dropdowns. */
-type AliasChoices = {
-  /** The types they behave as, in the types' order. */
-  readonly types: readonly FacetOption[];
-
-  /** How many are in each area, by key; `NO_AREA`: how many are in none. */
-  readonly areaCounts: ReadonlyMap<string, number>;
+/** What the rows are gathered under, in words. */
+const GROUPING_LABELS: Readonly<Record<AliasGrouping, Message>> = {
+  family: defineMessage('aliasEditor.list.byKind', 'Kind'),
+  room: defineMessage('aliasEditor.list.byRoom', 'Room'),
+  none: defineMessage('aliasEditor.list.byNothing', 'Nothing'),
 };
 
-/**
- * What can be done to an alias from a row or its page.
- *
- * @returns The actions.
- */
-export function useAliasActions() {
-  const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-
-  const enable = useMutation({
-    /**
-     * Turns an alias on or off.
-     *
-     * @param variables - Which, and how.
-     * @param variables.id - The alias.
-     * @param variables.isEnabled - On or off.
-     * @returns The alias.
-     */
-    mutationFn: async (variables: { readonly id: string; readonly isEnabled: boolean }) =>
-      updateAlias(variables.id, { isEnabled: variables.isEnabled }),
-
-    /** Reads the aliases again. */
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEYS.aliases });
-    },
-
-    /**
-     * Says why it did not change.
-     *
-     * @param error - What the server answered.
-     */
-    onError: (error) => {
-      toast.error({
-        title: t('library.aliases.notChanged', 'Not changed'),
-        message: toMessage(error),
-      });
-    },
-  });
-
-  const duplicate = useMutation({
-    /**
-     * Copies an alias.
-     *
-     * @param alias - Which.
-     * @returns The copy.
-     */
-    mutationFn: async (alias: AliasRef) =>
-      duplicateAlias(
-        alias.id,
-        t('library.aliases.copyName', '{{name}} (copy)', { name: alias.name }),
-      ),
-
-    /**
-     * Opens the copy.
-     *
-     * @param view - The copy.
-     */
-    onSuccess: async (view) => {
-      await queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEYS.aliases });
-      await navigate(`/aliases/${view.id}`);
-    },
-
-    /**
-     * Says why it was not copied.
-     *
-     * @param error - What the server answered.
-     */
-    onError: (error) => {
-      toast.error({
-        title: t('library.aliases.notCopied', 'Not copied'),
-        message: toMessage(error),
-      });
-    },
-  });
-
-  return {
-    /**
-     * Turns an alias on or off.
-     *
-     * @param id - The alias.
-     * @param isEnabled - On or off.
-     */
-    setEnabled: (id: string, isEnabled: boolean): void => {
-      enable.mutate({ id, isEnabled });
-    },
-
-    /**
-     * Copies an alias and opens the copy.
-     *
-     * @param alias - Which.
-     */
-    duplicate: (alias: AliasRef): void => {
-      duplicate.mutate(alias);
-    },
-
-    /**
-     * Saves aliases as one file.
-     *
-     * @param ids - Which; every alias when empty.
-     * @param fileName - The file's name.
-     */
-    exportFile: (ids: readonly string[], fileName: string): void => {
-      exportAliases(ids).then(
-        (file) => {
-          saveJsonFile(file, fileName);
-        },
-        (error: unknown) => {
-          toast.error({
-            title: t('library.aliases.notExported', 'Not exported'),
-            message: toMessage(error),
-          });
-        },
-      );
-    },
-  };
-}
+/** Which dialog is open, and about which alias. */
+type OpenDialog =
+  | { readonly at: 'none' | 'new' | 'import' }
+  | { readonly at: 'rename' | 'delete'; readonly alias: AliasListItem };
 
 /**
- * The value cell: the health's dot and the value now.
- *
- * @param props - The alias and its value.
- * @param props.line - The row.
- * @returns The cell.
- */
-function ValueCell(props: { readonly line: AliasLine }) {
-  const { item, value } = props.line;
-
-  return (
-    <span className="flex min-w-0 items-center gap-2">
-      <StatusDot isBare tone={HEALTH_TONE[item.health]} title={value} />
-      <span
-        className={`truncate text-ui-sm tabular ${
-          item.health === 'failing'
-            ? 'text-danger'
-            : item.health === 'unavailable'
-              ? 'text-warning'
-              : 'text-foreground-muted'
-        }`}
-      >
-        {value}
-      </span>
-    </span>
-  );
-}
-
-/**
- * The line under a name: what is wrong, or where it is.
- *
- * @param props - The alias.
- * @param props.item - The alias.
- * @param props.fallback - What to say when there is nothing wrong and no area.
- * @returns The line.
- */
-function SubLine(props: { readonly item: AliasListItem; readonly fallback?: string }) {
-  const { item, fallback = '' } = props;
-
-  if (hasProblem(item)) {
-    return (
-      <span
-        className={`flex min-w-0 items-center gap-1 text-caption ${
-          item.health === 'failing' ? 'text-danger' : 'text-warning'
-        }`}
-      >
-        <AppIcon id="triangle-alert" size={12} className="shrink-0" />
-        <span className="truncate">{item.problem ?? item.health}</span>
-      </span>
-    );
-  }
-
-  return (
-    <span className="truncate text-caption text-foreground-subtle">
-      {item.area?.name ?? fallback}
-    </span>
-  );
-}
-
-/**
- * The device cell: a real device by name, linked; a virtual one as Aliases or its name.
- *
- * @param props - The alias.
- * @param props.item - The alias.
- * @returns The cell.
- */
-function DeviceCell(props: { readonly item: AliasListItem }) {
-  const { t } = useTranslation();
-  const { device } = props.item;
-
-  if (!device.isVirtual) {
-    return (
-      <Link
-        to={devicePath(device.id)}
-        className="flex min-w-0 items-center gap-2 text-ui-sm text-foreground hover:text-primary"
-      >
-        <AppIcon id="cpu" size={14} className="shrink-0 text-foreground-subtle" />
-        <span className="truncate">{device.name}</span>
-      </Link>
-    );
-  }
-
-  return (
-    <span className="flex min-w-0 items-center gap-2 text-ui-sm text-foreground-muted">
-      <AppIcon id="layers" size={14} className="shrink-0 text-foreground-subtle" />
-      <span className="truncate">
-        {device.isShared ? t('library.aliases.aliasesDevice', 'Aliases') : device.name}
-      </span>
-    </span>
-  );
-}
-
-/**
- * The aliases page.
+ * Renders the page.
  *
  * @param props - Whether it opens with New alias.
  * @param props.isCreating - Opened at `/aliases/new`.
  * @returns The page.
  */
 export function AliasesPage(props: { readonly isCreating?: boolean }) {
+  const { isCreating = false } = props;
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
+  const isEditing = useOutlet() !== null;
   const readings = useLive((state) => state.readings);
   const canWrite = useSession((state) => state.can('alias:write'));
   const [filter, setFilter] = useListState(ALIAS_LIST_CODEC);
-  const actions = useAliasActions();
-  const [dialog, setDialog] = useState<
-    | { readonly at: 'none' | 'new' | 'import' }
-    | { readonly at: 'rename' | 'delete'; readonly alias: AliasRef }
-  >({ at: props.isCreating === true ? 'new' : 'none' });
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const [dialog, setDialog] = useState<OpenDialog>({ at: isCreating ? 'new' : 'none' });
+  const [flashId, setFlashId] = useState<string | null>(null);
+  const [handledReturn, setHandledReturn] = useState<string | undefined>(undefined);
+  const commands = useAliasCommands();
+  const list = useRef<HTMLUListElement>(null);
 
   const aliases = useQuery({
     queryKey: LIBRARY_QUERY_KEYS.aliases,
@@ -346,46 +146,206 @@ export function AliasesPage(props: { readonly isCreating?: boolean }) {
     queryKey: LIBRARY_QUERY_KEYS.entities,
     queryFn: signalled(fetchEntities),
   });
-
   const items = aliases.data ?? [];
+  const icons = useCatalogueIcons(items.map((item) => item.icon));
   const entityById = new Map(
     (entities.data ?? []).map((entity) => [entity.entityId as string, entity]),
   );
-  const lines: AliasLine[] = items.map((item) => {
+  const lines = items.map((item): AliasLine => {
     const entity = entityById.get(item.entityId);
     const reading =
       entity === undefined ? NO_READING : readingOf(entity, readings[item.entityId]).text;
-    const value = item.health === 'ok' ? reading : text(HEALTH_LABELS[item.health]);
 
-    return { item, value };
+    return { item, value: item.health === 'ok' ? reading : text(HEALTH_LABELS[item.health]) };
   });
   const shown = lines.filter((line) => matchesAliasList(line.item, filter));
-  const paging = usePaging('aliases', ALIAS_SORTS, shown.length);
-  const ordered = groupAliases(
-    sortAliasLines(shown, paging.sort, paging.direction).map((line) => ({
-      ...line,
-      behavesAs: line.item.behavesAs,
-    })),
-  ).flatMap((group) => group.items);
-  const groups = groupAliases(paging.rows(ordered));
-  const choices: AliasChoices = {
-    types: groupAliases(items).map(({ type }) => ({ value: type.id, label: typeLabel(type) })),
-    areaCounts: items.reduce((counts, item) => {
-      const key = item.area?.key ?? NO_AREA;
+  const sorting = usePaging('aliases', ALIAS_SORTS, shown.length);
+  const groups = groupAliases(
+    sortAliasLines(shown, sorting.sort, sorting.direction),
+    filter.grouping,
+  );
+  // The pages are cut from what is unfolded: a folded group takes no room on them.
+  const paging = usePaging('aliases', ALIAS_SORTS, unfoldedCount(groups, folded));
+  const paged = pageOfGroups(groups, folded, paging.page, paging.size);
+  const needing = items.filter(hasProblem);
+  const types = ALIAS_TYPES.filter((type) => items.some((item) => item.behavesAs === type.id));
+  const areaCounts = items.reduce((counts, item) => {
+    const key = item.area?.key ?? NO_AREA;
 
-      return counts.set(key, (counts.get(key) ?? 0) + 1);
-    }, new Map<string, number>()),
+    return counts.set(key, (counts.get(key) ?? 0) + 1);
+  }, new Map<string, number>());
+
+  useFlip(list, MOVE_MS);
+
+  // The editor grows out of a row of the list and closes back onto it: the list owns that, and
+  // hands it to the editor through its outlet.
+  const [listElement, setListElement] = useState<HTMLDivElement | null>(null);
+  const morph = useMorphHost(listElement);
+
+  // Back from the editor: the page that holds its row, its group unfolded, and a flash.
+  const returnedFrom = (location.state as { readonly returnedFrom?: string } | null)?.returnedFrom;
+
+  // Adjusted while rendering, so the row is there and flashes from its first frame on the list.
+  if (returnedFrom !== undefined && aliases.data !== undefined && handledReturn !== returnedFrom) {
+    setHandledReturn(returnedFrom);
+    setFlashId(returnedFrom);
+  }
+
+  useEffect(() => {
+    if (handledReturn === undefined) {
+      return;
+    }
+
+    // Once per return: the state is cleared, so a reload does not flash it again.
+    void navigate(location.pathname + location.search, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per return
+  }, [handledReturn]);
+
+  useEffect(() => {
+    if (flashId === null) {
+      return undefined;
+    }
+
+    listElement
+      ?.querySelector(`[data-editor-row="${CSS.escape(flashId)}"]`)
+      ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+
+    const timer = setTimeout(() => {
+      setFlashId(null);
+    }, FLASH_MS);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [flashId, listElement]);
+
+  /**
+   * Opens an alias, its editor growing out of its row.
+   *
+   * @param item - The alias.
+   * @param morphFrom - The row's box.
+   */
+  const open = (item: AliasListItem, morphFrom: MorphRect): void => {
+    // Its row is on its page and unfolded before the way back looks for it.
+    const place = pageOfRow(groups, folded, paging.size, (line) => line.item.id === item.id);
+
+    if (place !== null && folded.has(place.group)) {
+      setFolded(new Set([...folded].filter((key) => key !== place.group)));
+    }
+
+    // Shown under the editor from this frame on: nothing blinks while it loads.
+    if (isMorphBox(morphFrom)) {
+      morph.setPhase('opening');
+    }
+
+    void navigate(
+      { pathname: `/aliases/${item.id}`, search: location.search },
+      { state: { morphFrom } satisfies EditorEntry },
+    );
   };
 
-  /** Unsets every facet, keeping what was typed. */
-  const clearFacets = (): void => {
-    setFilter({ ...OPEN_ALIAS_LIST_FILTER, search: filter.search });
+  /** Puts any dialog away, leaving `/aliases/new` for the list. */
+  const close = (): void => {
+    setDialog({ at: 'none' });
+
+    if (isCreating) {
+      void navigate('/aliases', { replace: true });
+    }
+  };
+
+  /** Opens New alias. */
+  const openNew = (): void => {
+    setDialog({ at: 'new' });
   };
 
   /**
-   * Ticks or unticks one health.
+   * A row's menu, and what its right button opens.
    *
-   * @param health - The health.
+   * @param item - The alias.
+   * @returns The choices.
+   */
+  const menuOf = (item: AliasListItem): MenuItem[] => [
+    {
+      label: t('automationTree.menu.open', 'Open'),
+      icon: 'panel-right',
+      shortcut: '↵',
+      /** Opens it. */
+      onSelect: () => {
+        const row = listElement?.querySelector(`[data-editor-row="${CSS.escape(item.id)}"]`);
+        const box = row?.getBoundingClientRect();
+
+        open(item, box ?? { left: 0, top: 0, width: 0, height: 0 });
+      },
+    },
+    ...(canWrite
+      ? [
+          {
+            label: t('library.aliases.rename', 'Rename'),
+            icon: 'pencil' as const,
+            /** Asks for its new name. */
+            onSelect: () => {
+              setDialog({ at: 'rename', alias: item });
+            },
+          },
+          {
+            label: item.isEnabled
+              ? t('automationTree.panel.disable', 'Disable')
+              : t('automationTree.panel.enable', 'Enable'),
+            icon: item.isEnabled ? ('circle-slash' as const) : ('circle-check' as const),
+            /** Disables it, or enables it again. */
+            onSelect: () => {
+              commands.setEnabled(item.id, !item.isEnabled);
+            },
+          },
+        ]
+      : []),
+    {
+      label: t('aliasEditor.menu.copyId', 'Copy ID'),
+      icon: 'copy',
+      /** Copies its address. */
+      onSelect: () => {
+        sayCopied(item.entityId, t);
+      },
+    },
+    ...(canWrite
+      ? [
+          {
+            label: t('automationTree.menu.duplicate', 'Duplicate'),
+            icon: 'copy-plus' as const,
+            /** Copies it. */
+            onSelect: () => {
+              commands.duplicate(item);
+            },
+          },
+        ]
+      : []),
+    {
+      label: t('automationTree.menu.export', 'Export'),
+      icon: 'download',
+      /** Saves it in a file. */
+      onSelect: () => {
+        commands.exportFile([item]);
+      },
+    },
+    ...(canWrite
+      ? [
+          {
+            label: t('common.delete', 'Delete'),
+            icon: 'trash-2' as const,
+            tone: 'danger' as const,
+            /** Asks before deleting it. */
+            onSelect: () => {
+              setDialog({ at: 'delete', alias: item });
+            },
+          },
+        ]
+      : []),
+  ];
+
+  /**
+   * Ticks or unticks one status.
+   *
+   * @param health - The status.
    * @param isChecked - Whether it is now ticked.
    */
   const toggleHealth = (health: AliasHealth, isChecked: boolean): void => {
@@ -396,23 +356,6 @@ export function AliasesPage(props: { readonly isCreating?: boolean }) {
         : filter.statuses.filter((each) => each !== health),
     });
   };
-
-  /**
-   * A heading that sorts the table, in its header cell.
-   *
-   * @param column - The column it sorts by.
-   * @param label - The heading.
-   * @returns The cell.
-   */
-  const sortCell = (column: AliasSort, label: string): ReactNode => {
-    return <SortHeader paging={paging} column={column} label={label} />;
-  };
-
-  /** Opens New alias. */
-  const openNew = (): void => {
-    setDialog({ at: 'new' });
-  };
-
   const newButton = canWrite ? (
     <Button size="compact" className="shrink-0" onClick={openNew}>
       <AppIcon id="plus" size={14} />
@@ -420,386 +363,327 @@ export function AliasesPage(props: { readonly isCreating?: boolean }) {
       <span className="max-sm:sr-only">{t('library.aliases.newAlias', 'New alias')}</span>
     </Button>
   ) : undefined;
-
-  /** Puts any dialog away, leaving `/aliases/new` for the list. */
-  const close = (): void => {
-    setDialog({ at: 'none' });
-
-    if (props.isCreating === true) {
-      void navigate('/aliases', { replace: true });
-    }
+  const importing: MenuItem = {
+    label: t('library.aliases.importFileMenu', 'Import a file…'),
+    icon: 'upload',
+    /** Opens Import. */
+    onSelect: () => {
+      setDialog({ at: 'import' });
+    },
   };
-
-  /**
-   * A row's menu.
-   *
-   * @param item - The alias.
-   * @returns The menu.
-   */
-  const menuOf = (item: AliasListItem) => (
-    <OverflowMenu
-      label={t('library.aliases.moreFor', 'More for {{name}}', { name: item.name })}
-      items={[
-        {
-          label: t('library.aliases.open', 'Open'),
-          icon: 'external-link',
-          /** Open. */
-          onSelect: () => {
-            void navigate(`/aliases/${item.id}`);
-          },
-        },
-        ...(canWrite
-          ? [
-              {
-                label: t('library.aliases.duplicate', 'Duplicate'),
-                icon: 'copy' as UiIconId,
-                /** Duplicate. */
-                onSelect: () => {
-                  actions.duplicate(item);
-                },
-              },
-              {
-                label: t('library.aliases.rename', 'Rename'),
-                icon: 'pencil' as UiIconId,
-                /** Rename. */
-                onSelect: () => {
-                  setDialog({ at: 'rename', alias: item });
-                },
-              },
-            ]
-          : []),
-        {
-          label: t('library.aliases.exportFile', 'Export as a file'),
-          icon: 'upload',
-          /** Export as a file. */
-          onSelect: () => {
-            actions.exportFile([item.id], `${item.entityId.split('.')[1] ?? 'alias'}.aliases.json`);
-          },
-        },
-        ...(canWrite
-          ? [
-              {
-                label: item.isEnabled
-                  ? t('library.aliases.disable', 'Disable')
-                  : t('library.aliases.enable', 'Enable'),
-                icon: 'power-off' as UiIconId,
-                /** Turns it on or off. */
-                onSelect: () => {
-                  actions.setEnabled(item.id, !item.isEnabled);
-                },
-              },
-              {
-                label: t('common.delete', 'Delete'),
-                icon: 'trash-2' as UiIconId,
-                tone: 'danger' as const,
-                /** Delete. */
-                onSelect: () => {
-                  setDialog({ at: 'delete', alias: item });
-                },
-              },
-            ]
-          : []),
-      ]}
-    />
-  );
 
   return (
     <>
-      <LibraryPage
-        title={t('library.aliases.aliases', 'Aliases')}
-        counted={(count) =>
-          t('library.aliases.count', {
-            count,
-            defaultValue_one: '{{count}} alias',
-            defaultValue_other: '{{count}} aliases',
-          })
-        }
-        count={aliases.isPending ? undefined : items.length}
-        shownCount={shown.length}
-        summary={[]}
-        tools={
-          items.length === 0 ? undefined : (
-            <>
-              <FilterSheet
-                label={t('library.aliases.narrow', 'Narrow the aliases')}
-                count={aliasFacetCount(filter)}
-                onClear={clearFacets}
-              >
-                <StatusFacet
-                  choices={ALIAS_HEALTHS.map((health) => ({
-                    value: health,
-                    label: text(HEALTH_LABELS[health]),
-                    dot: HEALTH_DOTS[health],
-                    count: items.filter((item) => item.health === health).length,
-                  }))}
-                  chosen={filter.statuses}
-                  onToggle={toggleHealth}
-                />
-
-                {choices.types.length < 2 ? null : (
-                  <Facet title={t('library.aliases.type', 'Type')}>
-                    <SelectField
-                      label={t('library.aliases.type', 'Type')}
-                      isLabelHidden
+      {/* Hidden, so out of the focus order, while the editor is open over it and still. */}
+      <div
+        ref={setListElement}
+        className={cn(
+          'flex min-w-0 grow',
+          isEditing && morph.phase === 'idle' ? 'invisible' : undefined,
+        )}
+      >
+        <LibraryPage
+          title={t('library.aliases.aliases', 'Aliases')}
+          counted={(count) =>
+            t('library.aliases.count', {
+              count,
+              defaultValue_one: '{{count}} alias',
+              defaultValue_other: '{{count}} aliases',
+            })
+          }
+          count={aliases.isPending ? undefined : items.length}
+          shownCount={shown.length}
+          summary={
+            needing.length === 0
+              ? []
+              : [
+                  t('aliasEditor.list.needCount', {
+                    count: needing.length,
+                    defaultValue_one: '{{count}} needs a look',
+                    defaultValue_other: '{{count}} need a look',
+                  }),
+                ]
+          }
+          tools={
+            items.length === 0 ? undefined : (
+              <>
+                <FilterSheet
+                  label={t('library.aliases.narrow', 'Narrow the aliases')}
+                  count={aliasFacetCount(filter)}
+                  onClear={() => {
+                    setFilter({
+                      ...OPEN_ALIAS_LIST_FILTER,
+                      search: filter.search,
+                      grouping: filter.grouping,
+                    });
+                  }}
+                >
+                  <Facet title={t('aliasEditor.list.groupBy', 'Group by')}>
+                    <Segmented
+                      label={t('aliasEditor.list.groupBy', 'Group by')}
                       size="compact"
-                      options={facetChoices(
-                        choices.types,
-                        filter.type,
-                        t('library.aliases.anyType', 'Any type'),
-                        true,
-                      )}
-                      value={filter.type}
-                      onChange={(type) => {
-                        setFilter({ ...filter, type });
+                      isFilled
+                      options={ALIAS_GROUPINGS.map((value) => ({
+                        value,
+                        label: text(GROUPING_LABELS[value]),
+                      }))}
+                      value={filter.grouping}
+                      onChange={(grouping) => {
+                        setFolded(new Set());
+                        setFilter({ ...filter, grouping });
                       }}
                     />
                   </Facet>
-                )}
-
-                {/* Two areas in use, none counting as one, make it a choice. */}
-                {choices.areaCounts.size < 2 && filter.areas.length === 0 ? null : (
-                  <Facet title={t('library.aliases.area', 'Area')}>
-                    <RoomFilter
-                      label={t('library.aliases.area', 'Area')}
-                      values={filter.areas}
-                      onChange={(next) => {
-                        setFilter({ ...filter, areas: next });
-                      }}
-                      counts={choices.areaCounts}
-                      countWord={(count) =>
-                        t('library.aliases.aliasCount', {
-                          count,
-                          defaultValue_one: '{{count}} alias',
-                          defaultValue_other: '{{count}} aliases',
-                        })
-                      }
-                      canPickHouse
-                      canPickFloors
-                    />
-                  </Facet>
-                )}
-
-                <Facet title={t('library.aliases.device', 'Device')}>
-                  <Segmented
-                    label={t('library.aliases.device', 'Device')}
-                    size="compact"
-                    isFilled
-                    options={(['any', 'virtual', 'existing'] as const).map((value) => ({
-                      value,
-                      label: text(DEVICE_LABELS[value]),
+                  <StatusFacet
+                    choices={ALIAS_HEALTHS.map((health) => ({
+                      value: health,
+                      label: text(HEALTH_LABELS[health]),
+                      dot: HEALTH_DOTS[health],
+                      count: items.filter((item) => item.health === health).length,
                     }))}
-                    value={filter.device}
-                    onChange={(device) => {
-                      setFilter({ ...filter, device });
-                    }}
+                    chosen={filter.statuses}
+                    onToggle={toggleHealth}
                   />
-                </Facet>
-              </FilterSheet>
-              <SearchField
-                placeholder={t('library.aliases.search', 'Search')}
-                value={filter.search}
-                // On a phone the pill takes what the page's margins, the Filter and the menu leave.
-                className={
-                  newButton === undefined ? '' : 'w-[min(24rem,calc(100vw-12rem))] lg:w-96'
-                }
-                action={newButton}
-                onChange={(search) => {
-                  setFilter({ ...filter, search });
-                }}
-              />
-            </>
-          )
-        }
-        action={
-          <span className="flex items-center gap-2">
-            {/* With no list there is no search to carry New alias: it stands alone. */}
-            {items.length === 0 ? newButton : null}
-            <OverflowMenu
-              label={t('library.aliases.importExport', 'Import and export')}
-              items={[
-                ...(canWrite
-                  ? [
-                      {
-                        label: t('library.aliases.importFileMenu', 'Import a file…'),
-                        icon: 'download' as UiIconId,
-                        /** Import a file. */
-                        onSelect: () => {
-                          setDialog({ at: 'import' });
-                        },
-                      },
-                    ]
-                  : []),
-                {
-                  label: t('library.aliases.exportAll', 'Export all as one file'),
-                  icon: 'upload',
-                  disabled: items.length === 0,
-                  /** Export all as one file. */
-                  onSelect: () => {
-                    actions.exportFile([], 'aliases.json');
+                  {types.length < 2 ? null : (
+                    <Facet title={t('library.aliases.type', 'Type')}>
+                      <SelectField
+                        label={t('library.aliases.type', 'Type')}
+                        isLabelHidden
+                        size="compact"
+                        options={facetChoices(
+                          types.map((type) => ({ value: type.id, label: typeLabel(type) })),
+                          filter.type,
+                          t('library.aliases.anyType', 'Any type'),
+                          true,
+                        )}
+                        value={filter.type}
+                        onChange={(type) => {
+                          setFilter({ ...filter, type });
+                        }}
+                      />
+                    </Facet>
+                  )}
+                  {/* Two areas in use, none counting as one, make it a choice. */}
+                  {areaCounts.size < 2 && filter.areas.length === 0 ? null : (
+                    <Facet title={t('library.aliases.area', 'Area')}>
+                      <RoomFilter
+                        label={t('library.aliases.area', 'Area')}
+                        values={filter.areas}
+                        onChange={(areas) => {
+                          setFilter({ ...filter, areas });
+                        }}
+                        counts={areaCounts}
+                        countWord={(count) =>
+                          t('library.aliases.aliasCount', {
+                            count,
+                            defaultValue_one: '{{count}} alias',
+                            defaultValue_other: '{{count}} aliases',
+                          })
+                        }
+                        canPickHouse
+                        canPickFloors
+                      />
+                    </Facet>
+                  )}
+                  <Facet title={t('library.aliases.device', 'Device')}>
+                    <Segmented
+                      label={t('library.aliases.device', 'Device')}
+                      size="compact"
+                      isFilled
+                      options={(['any', 'virtual', 'existing'] as const).map((value) => ({
+                        value,
+                        label: text(DEVICE_LABELS[value]),
+                      }))}
+                      value={filter.device}
+                      onChange={(device) => {
+                        setFilter({ ...filter, device });
+                      }}
+                    />
+                  </Facet>
+                </FilterSheet>
+                <SearchField
+                  placeholder={t('library.aliases.search', 'Search')}
+                  value={filter.search}
+                  // On a phone the pill takes what the page's margins, the Filter and the menu leave.
+                  className={
+                    newButton === undefined ? '' : 'w-[min(24rem,calc(100vw-14rem))] lg:w-96'
+                  }
+                  action={newButton}
+                  onChange={(search) => {
+                    setFilter({ ...filter, search });
+                  }}
+                />
+              </>
+            )
+          }
+          action={
+            <span className="flex items-center gap-2">
+              {/* With no list there is no search to carry New alias: it stands alone. */}
+              {items.length === 0 ? newButton : null}
+              <OverflowMenu
+                label={t('library.aliases.importExport', 'Import and export')}
+                items={[
+                  ...(canWrite ? [importing] : []),
+                  {
+                    label: t('library.aliases.exportAll', 'Export all as one file'),
+                    icon: 'download',
+                    disabled: items.length === 0,
+                    /** Saves them all. */
+                    onSelect: () => {
+                      commands.exportFile([]);
+                    },
                   },
-                },
-              ]}
+                ]}
+              />
+            </span>
+          }
+          isPending={aliases.isPending}
+          error={aliases.error}
+          isEmpty={items.length === 0}
+          empty={
+            <EmptyState
+              icon={<AppIcon id="sigma" size={32} />}
+              title={t('aliasEditor.list.empty', 'No aliases yet')}
+              description={t(
+                'aliasEditor.list.emptyNote',
+                'An alias is an entity you make yourself: five lamps as one light, the average of some sensors, a value you want to remember.',
+              )}
+              action={
+                canWrite ? (
+                  <span className="flex items-center gap-2">
+                    <Button onClick={openNew}>
+                      <AppIcon id="plus" size={15} />
+                      {t('library.aliases.newAlias', 'New alias')}
+                    </Button>
+                    <Button variant="ghost" onClick={importing.onSelect}>
+                      <AppIcon id="upload" size={15} />
+                      {t('library.aliases.importFile', 'Import a file')}
+                    </Button>
+                  </span>
+                ) : undefined
+              }
+              learnMoreHref={DOCS_LINKS.aliases}
             />
-          </span>
-        }
-        isPending={aliases.isPending}
-        error={aliases.error}
-        isEmpty={items.length === 0}
-        empty={
-          <EmptyState
-            icon={<AppIcon id="sigma" size={32} />}
-            title={t('library.aliases.noAliases', 'No aliases')}
-            description={t(
-              'library.aliases.emptyNote',
-              'Entities the house makes: a sensor worked out from others, one light for many, a thermostat of its own.',
-            )}
-            action={
-              canWrite ? (
-                <span className="flex items-center gap-2">
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      setDialog({ at: 'import' });
-                    }}
-                  >
-                    <AppIcon id="download" size={15} />
-                    {t('library.aliases.importFile', 'Import a file')}
-                  </Button>
-                  <Button onClick={openNew}>
-                    <AppIcon id="plus" size={15} />
-                    {t('library.aliases.newAlias', 'New alias')}
-                  </Button>
-                </span>
+          }
+        >
+          <TablePanel
+            columns={ALIAS_COLUMNS}
+            head={
+              <>
+                <SortHeader
+                  paging={paging}
+                  column="name"
+                  label={t('library.aliases.name', 'Name')}
+                />
+                <SortHeader
+                  paging={paging}
+                  column="now"
+                  label={t('library.aliases.now', 'Now')}
+                  className="hidden md:flex"
+                />
+                <SortHeader
+                  paging={paging}
+                  column="device"
+                  label={t('library.aliases.device', 'Device')}
+                  className="hidden md:flex"
+                />
+                <SortHeader
+                  paging={paging}
+                  column="enabled"
+                  label={t('library.aliases.enabled', 'Enabled')}
+                />
+                <span />
+              </>
+            }
+            noMatches={
+              shown.length === 0 ? (
+                <NoMatches
+                  query={filter.search}
+                  onClear={() => {
+                    setFilter({ ...OPEN_ALIAS_LIST_FILTER, grouping: filter.grouping });
+                  }}
+                />
               ) : undefined
             }
-            learnMoreHref={DOCS_LINKS.aliases}
-          />
-        }
-      >
-        {shown.length === 0 ? (
-          <NoMatches
-            query={filter.search}
-            onClear={() => {
-              setFilter(OPEN_ALIAS_LIST_FILTER);
-            }}
-          />
-        ) : (
-          <>
-            <Card radius="panel" className="hidden md:block">
-              <div
-                className={`${COLUMNS} border-b border-border px-5 py-3 font-mono text-label text-foreground-subtle uppercase`}
-              >
-                {sortCell('name', t('library.aliases.name', 'Name'))}
-                {sortCell('device', t('library.aliases.device', 'Device'))}
-                {sortCell('now', t('library.aliases.now', 'Now'))}
-                {sortCell('enabled', t('library.aliases.enabled', 'Enabled'))}
-                <span />
-              </div>
-              <ul>
-                {groups.map(({ type, items: rows }, index) => (
-                  <li key={type.id}>
-                    <div
-                      className={`flex items-center gap-2 bg-canvas/40 px-5 py-2 ${index === 0 ? '' : 'border-t border-border'}`}
-                    >
-                      <AppIcon
-                        id={uiIcon(type.icon)}
-                        size={14}
-                        className="text-foreground-subtle"
-                      />
-                      <span className="text-ui-sm font-medium text-foreground-muted">
-                        {typePlural(type)}
-                      </span>
-                      <span className="text-caption text-foreground-subtle">{rows.length}</span>
-                    </div>
-                    <ul>
-                      {rows.map((line) => (
-                        <li
-                          key={line.item.id}
-                          className={`${COLUMNS} border-t border-border px-5 py-3`}
-                        >
-                          <span className="flex min-w-0 flex-col gap-0.5">
-                            <Link
-                              to={`/aliases/${line.item.id}`}
-                              className="truncate text-ui font-medium text-foreground transition-colors hover:text-primary"
-                            >
-                              {line.item.name}
-                            </Link>
-                            <SubLine item={line.item} />
-                          </span>
-                          <DeviceCell item={line.item} />
-                          <ValueCell line={line} />
-                          <span>
-                            <Switch
-                              label={t('library.aliases.nameEnabled', '{{name}} enabled', {
-                                name: line.item.name,
-                              })}
-                              isOn={line.item.isEnabled}
-                              disabled={!canWrite}
-                              onChange={(isEnabled) => {
-                                actions.setEnabled(line.item.id, isEnabled);
-                              }}
-                            />
-                          </span>
-                          <span className="justify-self-end">{menuOf(line.item)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                ))}
-              </ul>
+            footer={
               <TableFooter
                 page={paging.page}
                 size={paging.size}
-                total={shown.length}
+                total={paging.total}
                 onPage={paging.setPage}
                 onSize={paging.setSize}
               />
-            </Card>
+            }
+          >
+            <ul ref={list}>
+              {paged.map((group) => (
+                <li key={group.key}>
+                  {group.key === '' ? null : (
+                    <button
+                      type="button"
+                      aria-expanded={!folded.has(group.key)}
+                      data-flip={`group:${group.key}`}
+                      className="flex h-10 w-full items-center gap-2.5 border-t border-border bg-canvas/40 px-5 text-left transition-colors hover:bg-surface-raised/55 focus-visible:shadow-focus focus-visible:outline-none"
+                      onClick={() => {
+                        const next = new Set(folded);
 
-            <div className="flex flex-col gap-3 md:hidden">
-              {groups.map(({ type, items: rows }) => (
-                <div key={type.id} className="flex flex-col">
-                  <span className="flex items-center gap-2 px-1 pt-2 pb-1.5">
-                    <AppIcon id={uiIcon(type.icon)} size={13} className="text-foreground-subtle" />
-                    <span className="text-caption font-medium text-foreground-muted">
-                      {typePlural(type)}
-                    </span>
-                    <span className="text-caption text-foreground-subtle">{rows.length}</span>
-                  </span>
-                  <Card radius="panel" className="overflow-hidden">
-                    {rows.map((line) => (
-                      <Link
+                        if (!next.delete(group.key)) {
+                          next.add(group.key);
+                        }
+
+                        setFolded(next);
+                      }}
+                    >
+                      <AppIcon
+                        id={group.icon}
+                        size={15}
+                        className={
+                          group.key === NEED_A_LOOK ? 'text-warning' : 'text-foreground-subtle'
+                        }
+                      />
+                      <span className="text-ui-sm font-medium text-foreground">{group.label}</span>
+                      <span className="text-caption text-foreground-subtle">
+                        {group.isContinued
+                          ? t('aliasEditor.list.continued', '{{count}} · continued', {
+                              count: group.lines.length,
+                            })
+                          : group.lines.length}
+                      </span>
+                      <AppIcon
+                        id="chevron-down"
+                        size={15}
+                        className={cn(
+                          'ml-auto text-foreground-subtle transition-transform duration-200',
+                          folded.has(group.key) && '-rotate-90',
+                        )}
+                      />
+                    </button>
+                  )}
+                  <ul>
+                    {group.shown.map((line) => (
+                      <AliasRow
                         key={line.item.id}
-                        to={`/aliases/${line.item.id}`}
-                        className="flex items-center gap-3 border-b border-border px-3.5 py-3 last:border-b-0"
-                      >
-                        <span className="flex min-w-0 grow flex-col gap-0.5">
-                          <span className="truncate text-ui-sm font-medium">{line.item.name}</span>
-                          <SubLine
-                            item={line.item}
-                            fallback={
-                              line.item.device.isShared
-                                ? t('library.aliases.aliasesDevice', 'Aliases')
-                                : line.item.device.name
-                            }
-                          />
-                        </span>
-                        <ValueCell line={line} />
-                        <AppIcon
-                          id="chevron-right"
-                          size={14}
-                          className="shrink-0 text-foreground-subtle"
-                        />
-                      </Link>
+                        line={line}
+                        icon={line.item.icon === null ? undefined : icons.get(line.item.icon)}
+                        canWrite={canWrite}
+                        isBusy={commands.busyId === line.item.id}
+                        isFlashing={flashId === line.item.id}
+                        menu={menuOf(line.item)}
+                        onOpen={(from) => {
+                          open(line.item, from);
+                        }}
+                        onToggle={(isEnabled) => {
+                          commands.setEnabled(line.item.id, isEnabled);
+                        }}
+                      />
                     ))}
-                  </Card>
-                </div>
+                  </ul>
+                </li>
               ))}
-            </div>
-          </>
-        )}
-      </LibraryPage>
-
+            </ul>
+          </TablePanel>
+        </LibraryPage>
+      </div>
       <NewAliasDialog
         isOpen={dialog.at === 'new'}
         onClose={close}
@@ -814,6 +698,9 @@ export function AliasesPage(props: { readonly isCreating?: boolean }) {
         onClose={close}
       />
       <DeleteAliasDialog alias={dialog.at === 'delete' ? dialog.alias : null} onClose={close} />
+      <Suspense fallback={null}>
+        <Outlet context={morph} />
+      </Suspense>
     </>
   );
 }

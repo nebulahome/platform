@@ -51,6 +51,9 @@ export type RunSource<TRun extends EditorRun> = {
   /** The filters after All. */
   readonly filters: readonly RunFilter<TRun>[];
 
+  /** What All leaves to its own filter, too much to read among the rest; nothing when not given. */
+  readonly isOnlyFiltered?: (run: TRun) => boolean;
+
   /** How it went, in a word and a colour. */
   readonly outcomeOf: (run: TRun) => RunOutcome;
 
@@ -61,8 +64,11 @@ export type RunSource<TRun extends EditorRun> = {
   readonly lineOf: (run: TRun) => string;
   readonly errorOf?: (run: TRun) => string | null;
 
-  /** What its row opens into. */
+  /** What its row opens into; null for one whose row says it all. */
   readonly detailOf: (run: TRun) => ReactNode;
+
+  /** "3 entries", for a source of more than runs. */
+  readonly countWords?: (count: number) => string;
 
   /** What History says instead of runs: the document was never saved, or they may not be read. */
   readonly notSaved?: string | undefined;

@@ -36,36 +36,6 @@ export const TYPE_LABELS: Readonly<Record<AliasTypeId, Message>> = {
   custom: defineMessage('library.aliasTypes.custom', 'Custom'),
 };
 
-/** Each type's name for a group of its aliases. */
-export const TYPE_PLURALS: Readonly<Record<AliasTypeId, Message>> = {
-  sensor: defineMessage('library.aliasTypePlurals.sensor', 'Sensors'),
-  text: defineMessage('library.aliasTypePlurals.text', 'Texts'),
-  binary_sensor: defineMessage('library.aliasTypePlurals.binary_sensor', 'Binary sensors'),
-  device_tracker: defineMessage('library.aliasTypePlurals.device_tracker', 'Device trackers'),
-  geo_location: defineMessage('library.aliasTypePlurals.geo_location', 'Geo locations'),
-  switch: defineMessage('library.aliasTypePlurals.switch', 'Switches'),
-  light: defineMessage('library.aliasTypePlurals.light', 'Lights'),
-  fan: defineMessage('library.aliasTypePlurals.fan', 'Fans'),
-  cover: defineMessage('library.aliasTypePlurals.cover', 'Covers'),
-  lock: defineMessage('library.aliasTypePlurals.lock', 'Locks'),
-  button: defineMessage('library.aliasTypePlurals.button', 'Buttons'),
-  event: defineMessage('library.aliasTypePlurals.event', 'Events'),
-  select: defineMessage('library.aliasTypePlurals.select', 'Selects'),
-  number: defineMessage('library.aliasTypePlurals.number', 'Numbers'),
-  time_of_day: defineMessage('library.aliasTypePlurals.time_of_day', 'Times'),
-  date: defineMessage('library.aliasTypePlurals.date', 'Dates'),
-  datetime: defineMessage('library.aliasTypePlurals.datetime', 'Dates and times'),
-  thermostat: defineMessage('library.aliasTypePlurals.thermostat', 'Thermostats'),
-  media_player: defineMessage('library.aliasTypePlurals.media_player', 'Media players'),
-  camera: defineMessage('library.aliasTypePlurals.camera', 'Cameras'),
-  image: defineMessage('library.aliasTypePlurals.image', 'Images'),
-  vacuum: defineMessage('library.aliasTypePlurals.vacuum', 'Vacuums'),
-  lawn_mower: defineMessage('library.aliasTypePlurals.lawn_mower', 'Lawn mowers'),
-  update: defineMessage('library.aliasTypePlurals.update', 'Updates'),
-  calendar: defineMessage('library.aliasTypePlurals.calendar', 'Calendars'),
-  custom: defineMessage('library.aliasTypePlurals.custom', 'Custom'),
-};
-
 /** Each part's name, by key. */
 export const PART_LABELS: Readonly<Record<string, Message>> = {
   value: defineMessage('library.aliasParts.value', 'Value'),
@@ -97,7 +67,7 @@ export const PART_LABELS: Readonly<Record<string, Message>> = {
   option: defineMessage('library.aliasParts.option', 'Option'),
   target_temperature: defineMessage('library.aliasParts.target_temperature', 'Target temperature'),
   mode: defineMessage('library.aliasParts.mode', 'Mode'),
-  action: defineMessage('library.aliasParts.action', 'Action'),
+  action: defineMessage('library.aliasParts.action', 'Heating now'),
   current_temperature: defineMessage(
     'library.aliasParts.current_temperature',
     'Current temperature',
@@ -152,12 +122,14 @@ export const PART_LABELS: Readonly<Record<string, Message>> = {
   release_url: defineMessage('library.aliasParts.release_url', 'Release notes'),
 };
 
-/** The type picker's groups. */
+/** The families of types. */
 export const GROUP_LABELS: Readonly<Record<AliasTypeGroup, Message>> = {
   readings: defineMessage('library.aliasTypeGroups.readings', 'Readings'),
   controls: defineMessage('library.aliasTypeGroups.controls', 'Controls'),
   climate: defineMessage('library.aliasTypeGroups.climate', 'Climate'),
-  media: defineMessage('library.aliasTypeGroups.media', 'Media and more'),
+  dates: defineMessage('library.aliasTypeGroups.dates', 'Dates and times'),
+  media: defineMessage('library.aliasTypeGroups.media', 'Media and cameras'),
+  robots: defineMessage('library.aliasTypeGroups.robots', 'Robots and more'),
 };
 
 /** Parts added and removed together, by the name they share. */
@@ -167,11 +139,26 @@ export const PART_GROUP_LABELS: Readonly<Record<string, Message>> = {
 
 /** Each source's name. */
 export const SOURCE_LABELS: Readonly<Record<AliasSource, Message>> = {
-  stored: defineMessage('library.aliasSources.stored', 'Stored'),
-  entity: defineMessage('library.aliasSources.entity', 'Entity'),
-  entities: defineMessage('library.aliasSources.entities', 'Entities'),
+  stored: defineMessage('library.aliasSources.stored', 'Stored value'),
+  entity: defineMessage('library.aliasSources.entity', 'Device'),
+  entities: defineMessage('library.aliasSources.entities', 'Several devices'),
   formula: defineMessage('library.aliasSources.formula', 'Formula'),
   code: defineMessage('library.aliasSources.code', 'Code'),
+};
+
+/** What each source means, under its name in the list. */
+export const SOURCE_NOTES: Readonly<Record<AliasSource, Message>> = {
+  stored: defineMessage(
+    'library.aliasSourceNotes.stored',
+    'The alias keeps it. Commands change it.',
+  ),
+  entity: defineMessage(
+    'library.aliasSourceNotes.entity',
+    'Follows one device. Commands go to it.',
+  ),
+  entities: defineMessage('library.aliasSourceNotes.entities', 'Many devices as one value.'),
+  formula: defineMessage('library.aliasSourceNotes.formula', 'Worked out from other values.'),
+  code: defineMessage('library.aliasSourceNotes.code', 'A Python function decides.'),
 };
 
 /** How several entities make one value. */
@@ -182,5 +169,5 @@ export const RULE_LABELS: Readonly<Record<AliasRule, Message>> = {
   min: defineMessage('library.aliasRules.min', 'Lowest'),
   max: defineMessage('library.aliasRules.max', 'Highest'),
   sum: defineMessage('library.aliasRules.sum', 'Sum'),
-  first: defineMessage('library.aliasRules.first', 'First available'),
+  first: defineMessage('library.aliasRules.first', 'First that answers'),
 };

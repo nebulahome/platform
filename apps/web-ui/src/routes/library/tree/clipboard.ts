@@ -1,6 +1,7 @@
 /**
- * The tree editor's clipboard: the one block that was copied, with its family, ready to be pasted
- * where its family goes - in this automation or another one opened in the same tab (AT16).
+ * The editors' clipboard: the one block that was copied, with its family, ready to be pasted where
+ * its family goes - in this document or another one opened in the same tab (AT16). A whole action
+ * of an alias is a family of its own: it goes on a value, never in a tree.
  *
  * Kept in `sessionStorage`, as the dashboard editor keeps its card, and also written to the
  * system clipboard as JSON, so a block can be read or kept elsewhere. One block at a time: a new
@@ -14,10 +15,13 @@ import type { BlockFamily } from '@/library/block-path';
 const STORAGE_KEY = 'nebula.automation-clipboard';
 
 /** The families a block can be of. */
-const FAMILIES: ReadonlySet<string> = new Set(['trigger', 'condition', 'action']);
+const FAMILIES: ReadonlySet<string> = new Set(['trigger', 'condition', 'action', 'alias_action']);
 
 /** What was copied. */
-export type CopiedBlock = { readonly family: BlockFamily; readonly block: object };
+export type CopiedBlock = {
+  readonly family: BlockFamily | 'alias_action';
+  readonly block: object;
+};
 
 /** The clipboard. */
 type ClipboardState = {
@@ -48,7 +52,7 @@ function readKept(): CopiedBlock | null {
       typeof parsed.block === 'object' &&
       parsed.block !== null
     ) {
-      return { family: parsed.family as BlockFamily, block: parsed.block };
+      return { family: parsed.family as CopiedBlock['family'], block: parsed.block };
     }
 
     return null;

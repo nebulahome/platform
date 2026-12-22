@@ -125,7 +125,7 @@ export function useBlockActions(): BlockActions {
         return;
       }
 
-      const refusal = tree.kind.refusal(copied.block);
+      const refusal = tree.kind.refusal(copied.block, place.family);
 
       if (refusal !== null) {
         toast.warning({
@@ -139,7 +139,7 @@ export function useBlockActions(): BlockActions {
       const block = copyOf(copied.block);
       const pasted = blockIdOf(block);
 
-      tree.edit((current) => pasteAfter(current, id, block, copied.family), {
+      tree.edit((current) => pasteAfter(current, id, block, place.family), {
         born: [pasted],
         select: pasted,
       });

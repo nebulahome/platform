@@ -1,16 +1,17 @@
 /**
- * The alias pages on sample data, for the gallery: the list (and its empty state), New alias,
- * and an alias's page on each of its tabs - a thermostat of parts from every source, a light of
- * five lamps, a sensor with its Display, and a binary sensor whose code is failing.
+ * The alias pages on sample data, for the gallery: the list, what needs a look, an empty house, and
+ * an alias open - a thermostat with values from every source, a light made of five lamps, a stored
+ * value, one whose code fails and one that lost its input - with a value picked, an action's own
+ * page, and at a phone's width. Each frame is the list with the editor over it, as the app has it.
  */
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 
-import { AliasPage } from '@/routes/library/aliases/alias-page';
 import { AliasesPage } from '@/routes/library/aliases/aliases-page';
+import { AliasEditorPage } from '@/routes/library/aliases/editor/alias-editor-page';
 import {
-  HOUSE_TEMPERATURE,
+  GARAGE_POWER,
+  GUEST_MODE,
   LIGHTS,
   sampleAliasCache,
   THERMOSTAT,
@@ -22,93 +23,94 @@ const EMPTY = sampleAliasCache(true);
 const READ_ONLY = sampleAliasCache(false, false);
 
 /**
- * A page of the application, framed the way the shell frames it.
+ * The aliases' own routes, on a cache.
  *
- * @param props - The page and where it is.
- * @param props.path - The route the page answers.
- * @param props.at - Where the router starts.
- * @param props.cache - The cache it reads.
- * @param props.children - The page.
- * @returns The framed page.
+ * @param props - Where they start, and what they read.
+ * @param props.at - The address.
+ * @param props.cache - The cache; the full house without one.
+ * @returns The pages.
  */
-function Frame(props: {
-  readonly path: string;
-  readonly at: string;
-  readonly cache?: QueryClient;
-  readonly children: ReactNode;
-}) {
+export function AliasPages(props: { readonly at: string; readonly cache?: QueryClient }) {
   return (
     <QueryClientProvider client={props.cache ?? FULL}>
       <MemoryRouter initialEntries={[props.at]}>
-        <div
-          data-sample={props.at}
-          className="relative left-1/2 flex h-[60rem] w-[min(94vw,90rem)] shrink-0 -translate-x-1/2 overflow-hidden rounded-panel border border-border bg-canvas"
-        >
-          <Routes>
-            <Route path={props.path} element={props.children} />
-          </Routes>
-        </div>
+        <Routes>
+          <Route path="/aliases/new" element={<AliasesPage isCreating />} />
+          <Route path="/aliases" element={<AliasesPage />}>
+            <Route path=":aliasId" element={<AliasEditorPage />} />
+          </Route>
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>
   );
 }
 
 /**
- * The list, full, with its problems, and empty. New alias is a modal over the whole page, so the
- * list's own button opens it here.
+ * A page of the application, framed the way the shell frames it.
+ *
+ * @param props - The page.
+ * @param props.at - The address.
+ * @param props.cache - The cache it reads.
+ * @param props.isPhone - Whether it is as narrow as a phone.
+ * @returns The framed page.
+ */
+function Frame(props: {
+  readonly at: string;
+  readonly cache?: QueryClient;
+  readonly isPhone?: boolean;
+}) {
+  const { at, isPhone = false } = props;
+
+  return (
+    <div
+      data-sample={at}
+      className={`relative flex shrink-0 overflow-hidden rounded-panel border border-border bg-canvas ${
+        isPhone ? 'h-[48rem] w-[24rem]' : 'left-1/2 h-[54rem] w-[min(94vw,90rem)] -translate-x-1/2'
+      }`}
+    >
+      <AliasPages at={at} {...(props.cache === undefined ? {} : { cache: props.cache })} />
+    </div>
+  );
+}
+
+/**
+ * The list, full, with what needs a look, and empty. New alias is a dialog over the whole page, so
+ * the list's own button opens it here.
  *
  * @returns The pages.
  */
 export function AliasListSamples() {
   return (
     <div className="flex w-full flex-col gap-6">
-      <Frame path="/aliases" at="/aliases">
-        <AliasesPage />
-      </Frame>
-      <Frame path="/aliases" at="/aliases?show=problems">
-        <AliasesPage />
-      </Frame>
-      <Frame path="/aliases" at="/aliases" cache={EMPTY}>
-        <AliasesPage />
-      </Frame>
+      <Frame at="/aliases" />
+      <Frame at="/aliases?show=problems" />
+      <Frame at="/aliases" cache={EMPTY} />
+      <Frame at="/aliases" isPhone />
     </div>
   );
 }
 
 /**
- * An alias's page on each tab.
+ * An alias open, in each of its states.
  *
  * @returns The pages.
  */
 export function AliasPageSamples() {
-  /**
-   * One alias's page on one tab.
-   *
-   * @param aliasId - The alias.
-   * @param tab - The tab; Parts when blank.
-   * @param cache - The cache, when not the full one.
-   * @returns The framed page.
-   */
-  const page = (aliasId: string, tab = '', cache?: QueryClient) => (
-    <Frame
-      path="/aliases/:aliasId"
-      at={`/aliases/${aliasId}${tab === '' ? '' : `?tab=${tab}`}`}
-      {...(cache === undefined ? {} : { cache })}
-    >
-      <AliasPage />
-    </Frame>
-  );
+  const thermostat = `/aliases/${THERMOSTAT.id}`;
 
   return (
     <div className="flex w-full flex-col gap-6">
-      {page(THERMOSTAT.id)}
-      {page(THERMOSTAT.id, 'code')}
-      {page(THERMOSTAT.id, 'file')}
-      {page(THERMOSTAT.id, 'history')}
-      {page(LIGHTS.id)}
-      {page(HOUSE_TEMPERATURE.id)}
-      {page(WASHER.id, 'code')}
-      {page(THERMOSTAT.id, 'code', READ_ONLY)}
+      <Frame at={thermostat} />
+      <Frame at={`${thermostat}?tab=code`} />
+      <Frame at={`${thermostat}?tab=file`} />
+      <Frame at={`${thermostat}?tab=history`} />
+      <Frame at={`/aliases/${LIGHTS.id}`} />
+      <Frame at={`/aliases/${LIGHTS.id}?part=brightness&action=level`} />
+      <Frame at={`/aliases/${GUEST_MODE.id}`} />
+      <Frame at={`/aliases/${WASHER.id}`} />
+      <Frame at={`/aliases/${GARAGE_POWER.id}`} />
+      <Frame at={`${thermostat}?tab=code`} cache={READ_ONLY} />
+      <Frame at={thermostat} isPhone />
     </div>
   );
 }

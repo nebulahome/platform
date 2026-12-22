@@ -21,7 +21,7 @@ import type { BlockFamily } from '@/library/block-path';
  * @param error - What the schema found.
  * @returns The sentence.
  */
-function problemOf(error: z.ZodError): string {
+export function problemOf(error: z.ZodError): string {
   const [issue] = error.issues;
   const where = issue === undefined ? '' : describePath(['', ...issue.path]);
 

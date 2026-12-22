@@ -29,7 +29,9 @@ const SHOWN_MEMBER_ISSUES = 5;
  * @param props.run - The run.
  * @returns The content.
  */
-export function RunDetail(props: { readonly run: AutomationRun }) {
+export function RunDetail(props: {
+  readonly run: Pick<AutomationRun, 'id' | 'trace' | 'result' | 'error'>;
+}) {
   const { run } = props;
   const { t } = useTranslation();
   const house = useEditorHouse();

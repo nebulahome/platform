@@ -85,7 +85,14 @@ export type ActionsIslandProps = {
   /** Shows the drawn view, or the code. */
   readonly onView: (view: EditorView) => void;
 
-  readonly primary: PrimaryAction;
+  /** What the document as text is called, and its icon: "Code" unless said otherwise. */
+  readonly text?: { readonly label: string; readonly icon: UiIconId };
+
+  /** A program the document holds, shown to anybody who may see it: an alias's code. */
+  readonly script?: { readonly label: string; readonly icon: UiIconId } | undefined;
+
+  /** What it is for; none for a document that only is. */
+  readonly primary?: PrimaryAction | undefined;
 
   /** Saves it. */
   readonly onSave: () => void;
@@ -116,6 +123,8 @@ export function ActionsIsland(props: ActionsIslandProps) {
   const {
     menu,
     canvas,
+    text,
+    script,
     onView,
     primary,
     onSave,
@@ -125,7 +134,7 @@ export function ActionsIsland(props: ActionsIslandProps) {
     identity,
     isHidden = false,
   } = props;
-  const isRunning = primary.isBusy;
+  const isRunning = primary?.isBusy === true;
   const { t } = useTranslation();
   const overlay = useEditorShell((state) => (state.selectedId === null ? state.overlay : null));
   const openOverlay = useEditorShell((state) => state.openOverlay);
@@ -184,7 +193,7 @@ export function ActionsIsland(props: ActionsIslandProps) {
     !isPhone && isPanelOpen ? `${String(panelWidth + PANEL_GAP)}px` : '0px',
   );
 
-  const nextShape = `${String(hasChanges)}|${String(isSavedShown)}|${String(isDeveloper)}`;
+  const nextShape = `${String(hasChanges)}|${String(isSavedShown)}|${String(isDeveloper)}|${String(script !== undefined)}`;
 
   if (shape !== nextShape) {
     setShape(nextShape);
@@ -263,6 +272,18 @@ export function ActionsIsland(props: ActionsIslandProps) {
     openOverlay(overlay === which ? null : which);
   };
 
+  const views = [
+    { value: 'canvas' as const, ...canvas },
+    ...(script === undefined ? [] : [{ value: 'script' as const, ...script }]),
+    ...(isDeveloper
+      ? [
+          {
+            value: 'code' as const,
+            ...(text ?? { label: t('editor.view.code', 'Code'), icon: 'code-xml' as const }),
+          },
+        ]
+      : []),
+  ];
   const historyWord = t('editor.view.history', 'History');
   const detailsWord = t('editor.view.details', 'Details');
 
@@ -270,26 +291,16 @@ export function ActionsIsland(props: ActionsIslandProps) {
     return isHidden ? null : (
       <PhoneBar
         menu={[
-          ...(isDeveloper
-            ? [
-                view === 'code'
-                  ? {
-                      ...canvas,
-                      /** Shows the drawn view. */
-                      onSelect: () => {
-                        onView('canvas');
-                      },
-                    }
-                  : {
-                      label: t('editor.view.code', 'Code'),
-                      icon: 'code-xml' as const,
-                      /** Shows the code. */
-                      onSelect: () => {
-                        onView('code');
-                      },
-                    },
-              ]
-            : []),
+          ...views
+            .filter((each) => each.value !== view)
+            .map((each) => ({
+              label: each.label,
+              icon: each.icon,
+              /** Shows it. */
+              onSelect: () => {
+                onView(each.value);
+              },
+            })),
           ...(hasChanges
             ? [
                 {
@@ -301,7 +312,7 @@ export function ActionsIsland(props: ActionsIslandProps) {
             : []),
           ...menu,
         ]}
-        primary={primary}
+        {...(primary === undefined ? {} : { primary })}
         onSave={onSave}
         isSaving={isSaving}
         isJustSaved={isSavedShown}
@@ -315,16 +326,13 @@ export function ActionsIsland(props: ActionsIslandProps) {
       label={t('editor.view.label', 'Views and actions')}
       className="absolute top-4 right-4 z-10 justify-end"
     >
-      {isDeveloper ? (
+      {views.length > 1 ? (
         <>
           <Segmented
             label={t('editor.view.view', 'View')}
             size="toolbar"
             isIconOnly={fold >= 2}
-            options={[
-              { value: 'canvas', label: canvas.label, icon: canvas.icon },
-              { value: 'code', label: t('editor.view.code', 'Code'), icon: 'code-xml' },
-            ]}
+            options={views}
             value={view}
             onChange={onView}
           />
@@ -401,7 +409,7 @@ export function ActionsIsland(props: ActionsIslandProps) {
         </span>
       ) : (
         <span key="run" data-island-group="" className="flex items-center gap-1">
-          <IslandDivider />
+          {primary === undefined && !isSavedShown ? null : <IslandDivider />}
           {isSavedShown ? (
             <span
               role="status"
@@ -411,20 +419,22 @@ export function ActionsIsland(props: ActionsIslandProps) {
               {t('editor.view.saved', 'Saved')}
             </span>
           ) : null}
-          <Button
-            variant="ghost"
-            size="compact"
-            disabled={isRunning || primary.isDisabled}
-            title={primary.title}
-            onClick={primary.onPress}
-          >
-            {isRunning ? (
-              <AppIcon id="loader-circle" size={14} className="animate-spin text-cyan" />
-            ) : (
-              <AppIcon id="play" size={14} />
-            )}
-            {isRunning ? primary.busyLabel : primary.label}
-          </Button>
+          {primary === undefined ? null : (
+            <Button
+              variant="ghost"
+              size="compact"
+              disabled={isRunning || primary.isDisabled}
+              title={primary.title}
+              onClick={primary.onPress}
+            >
+              {isRunning ? (
+                <AppIcon id="loader-circle" size={14} className="animate-spin text-cyan" />
+              ) : (
+                <AppIcon id="play" size={14} />
+              )}
+              {isRunning ? primary.busyLabel : primary.label}
+            </Button>
+          )}
         </span>
       )}
     </Island>

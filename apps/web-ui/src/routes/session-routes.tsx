@@ -84,8 +84,10 @@ const DashboardsManagePage = lazy(async () =>
     default: module.DashboardsManagePage,
   })),
 );
-const AliasPage = lazy(async () =>
-  import('@/routes/library/aliases/alias-page').then((module) => ({ default: module.AliasPage })),
+const AliasEditorPage = lazy(async () =>
+  import('@/routes/library/aliases/editor/alias-editor-page').then((module) => ({
+    default: module.AliasEditorPage,
+  })),
 );
 const AliasesPage = lazy(async () =>
   import('@/routes/library/aliases/aliases-page').then((module) => ({
@@ -607,9 +609,11 @@ export function SessionRoutes() {
         <Route path="/scenes/:sceneId" element={<SceneEditorPage />} />
         <Route path="/devices" element={<DevicesPage />} />
         <Route path="/devices/:deviceId" element={<DevicePage />} />
-        <Route path="/aliases" element={<AliasesPage />} />
         <Route path="/aliases/new" element={<AliasesPage isCreating />} />
-        <Route path="/aliases/:aliasId" element={<AliasPage />} />
+        {/* The list stays mounted under its editor, which grows out of a row of it. */}
+        <Route path="/aliases" element={<AliasesPage />}>
+          <Route path=":aliasId" element={<AliasEditorPage />} />
+        </Route>
         <Route
           path="/tags"
           element={

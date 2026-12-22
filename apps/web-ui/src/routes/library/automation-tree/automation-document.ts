@@ -66,6 +66,13 @@ export function automationDocument(
     kind: {
       id: 'automation',
       Start: AutomationStart,
+
+      /**
+       * Everything in its start card is a block.
+       *
+       * @returns Nothing.
+       */
+      startMenu: () => null,
       targets: PICK.anything,
 
       /**
@@ -74,7 +81,7 @@ export function automationDocument(
        * @returns Nothing against it.
        */
       refusal: () => null,
-      formulaNames: null,
+      formulas: null,
 
       /**
        * The automation itself.

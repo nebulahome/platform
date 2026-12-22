@@ -25,7 +25,7 @@ import { getBlock } from '@/library/block-path';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import { findBlock } from '@/routes/library/tree/document-ops';
 import { useTests, type TestTag } from '@/routes/library/tree/test/test-store';
-import { useTreeDocument } from '@/routes/library/tree/tree-document';
+import { useTreeDocument, type PreparedTest } from '@/routes/library/tree/tree-document';
 
 /** How far apart the steps are played back. */
 export const STEP_MS = 140;
@@ -160,6 +160,9 @@ export function absolutePath(testedPath: string, stepPath: string): string {
 /** What tests a block, and stops the test under way. */
 export type BlockTest = {
   readonly run: (id: string) => void;
+
+  /** Tests everything the tree does, in order; `id` is what its light and its tag stand on. */
+  readonly runAll: (id: string) => void;
   readonly stop: () => void;
 };
 
@@ -238,12 +241,12 @@ export function useBlockTest(): BlockTest {
    * Plays an action's steps back on the tree.
    *
    * @param id - The block tested.
-   * @param testedPath - Where it is.
+   * @param pathOf - Where a step of the test is in the tree.
    * @param reply - What the engine answered.
    */
   const replay = (
     id: string,
-    testedPath: string,
+    pathOf: (stepPath: string) => string,
     reply: Extract<AutomationTestReply, { kind: 'action' }>,
   ): void => {
     const tests = useTests.getState();
@@ -254,7 +257,7 @@ export function useBlockTest(): BlockTest {
     const gap = isReduced ? 0 : STEP_MS;
 
     steps.forEach((step, index) => {
-      const block = getBlock(tree, absolutePath(testedPath, step.path));
+      const block = getBlock(tree, pathOf(step.path));
 
       if (block === undefined) {
         return;
@@ -306,6 +309,74 @@ export function useBlockTest(): BlockTest {
     tests.end(reply);
   };
 
+  /**
+   * Starts a test, and says what it finds on the tree.
+   *
+   * @param id - What its light and its tag stand on.
+   * @param pathOf - Where a step of the test is in the tree.
+   * @param prepared - What starts it, or what is wrong with what is tested.
+   */
+  const begin = (
+    id: string,
+    pathOf: (stepPath: string) => string,
+    prepared: PreparedTest,
+  ): void => {
+    if ('problem' in prepared) {
+      toast.warning({
+        title: translate('automationTree.test.notWhole', 'Cannot be tested yet'),
+        message: prepared.problem,
+      });
+
+      return;
+    }
+
+    const testId = crypto.randomUUID();
+    const tests = useTests.getState();
+
+    tests.start({ id, testId, isRunning: true, reply: null });
+    tests.tag(id, {
+      tone: 'running',
+      label: translate('automationTree.test.testing', 'Testing…'),
+      outcome: 'testing',
+    });
+
+    if (!isReduced) {
+      tests.light(id, true);
+    }
+
+    prepared.start(testId).then(
+      (reply) => {
+        if (useTests.getState().run?.testId !== testId) {
+          return;
+        }
+
+        if (reply.kind === 'action') {
+          replay(id, pathOf, reply);
+
+          return;
+        }
+
+        const state = useTests.getState();
+
+        state.light(id, false);
+        state.tag(id, checkTag(reply, house.timeZone));
+        state.end(reply);
+      },
+      (error: unknown) => {
+        if (useTests.getState().run?.testId !== testId) {
+          return;
+        }
+
+        const state = useTests.getState();
+
+        state.light(id, false);
+        state.tag(id, stepTag('failed', toMessage(error), true));
+        state.flash(id, 'danger');
+        state.end(null);
+      },
+    );
+  };
+
   return {
     /**
      * Tests a block.
@@ -319,64 +390,27 @@ export function useBlockTest(): BlockTest {
         return;
       }
 
-      const prepared = document.kind.prepareTest(
-        place.family,
-        withoutKey(place.block as { readonly isEnabled?: boolean }, 'isEnabled'),
+      begin(
+        id,
+        (stepPath) => absolutePath(place.path, stepPath),
+        document.kind.prepareTest(
+          place.family,
+          withoutKey(place.block as { readonly isEnabled?: boolean }, 'isEnabled'),
+        ),
       );
+    },
 
-      if ('problem' in prepared) {
-        toast.warning({
-          title: translate('automationTree.test.notWhole', 'Cannot be tested yet'),
-          message: prepared.problem,
-        });
-
-        return;
-      }
-
-      const testId = crypto.randomUUID();
-      const tests = useTests.getState();
-
-      tests.start({ id, testId, isRunning: true, reply: null });
-      tests.tag(id, {
-        tone: 'running',
-        label: translate('automationTree.test.testing', 'Testing…'),
-        outcome: 'testing',
-      });
-
-      if (!isReduced) {
-        tests.light(id, true);
-      }
-
-      prepared.start(testId).then(
-        (reply) => {
-          if (useTests.getState().run?.testId !== testId) {
-            return;
-          }
-
-          if (reply.kind === 'action') {
-            replay(id, place.path, reply);
-
-            return;
-          }
-
-          const state = useTests.getState();
-
-          state.light(id, false);
-          state.tag(id, checkTag(reply, house.timeZone));
-          state.end(reply);
-        },
-        (error: unknown) => {
-          if (useTests.getState().run?.testId !== testId) {
-            return;
-          }
-
-          const state = useTests.getState();
-
-          state.light(id, false);
-          state.tag(id, stepTag('failed', toMessage(error), true));
-          state.flash(id, 'danger');
-          state.end(null);
-        },
+    /**
+     * Tests everything the tree does, as one sequence of its actions.
+     *
+     * @param id - What its light and its tag stand on.
+     */
+    runAll: (id) => {
+      begin(
+        id,
+        // The engine names the sequence `0`, and its actions `0.actions.N`.
+        (stepPath) => stepPath.replace(/^0\.actions\./u, 'then.'),
+        document.kind.prepareTest('action', { type: 'sequence', actions: getTree().then }),
       );
     },
 

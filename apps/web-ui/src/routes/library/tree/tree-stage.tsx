@@ -66,6 +66,9 @@ export type TreeStageProps = {
   /** What Escape does before it closes the panel; true when it did something. */
   readonly onEscape?: () => boolean;
 
+  /** Called once the tree stands where it opens: measured, laid out and in view. */
+  readonly onReady?: () => void;
+
   /** The zoom's island, which a run's dock keeps clear of. */
   readonly zoomIsland: RefObject<HTMLDivElement | null>;
 
@@ -80,7 +83,7 @@ export type TreeStageProps = {
  * @returns The tree and what is around it.
  */
 export function TreeStage(props: TreeStageProps) {
-  const { trace, toCanvas, onSave, onEscape, zoomIsland, children } = props;
+  const { trace, toCanvas, onSave, onEscape, onReady, zoomIsland, children } = props;
   const { t } = useTranslation();
   const store = useEditorShellStore();
   const document = useTreeDocument();
@@ -110,11 +113,11 @@ export function TreeStage(props: TreeStageProps) {
   const view = useTreeView(layout.bounds, isPanelOpen && !isPhone, panelWidth);
 
   // What the actions read when they run, not when they were made.
-  const latest = useRef({ layout, view, test, toCanvas });
+  const latest = useRef({ layout, view, test, toCanvas, onReady });
 
   useEffect(() => {
-    latest.current = { layout, view, test, toCanvas };
-  }, [layout, view, test, toCanvas]);
+    latest.current = { layout, view, test, toCanvas, onReady };
+  }, [layout, view, test, toCanvas, onReady]);
 
   // The view starts once the start card is measured, and the tree under it laid out.
   const isHome = useRef(false);
@@ -141,6 +144,7 @@ export function TreeStage(props: TreeStageProps) {
     if (startHeight !== null && !isHome.current) {
       view.home();
       isHome.current = true;
+      latest.current.onReady?.();
     }
   }, [startHeight, view]);
 
@@ -237,6 +241,14 @@ export function TreeStage(props: TreeStageProps) {
         run: (id) => {
           latest.current.test.run(id);
         },
+        /**
+         * Tests everything the tree does.
+         *
+         * @param id - What its light and its tag stand on.
+         */
+        runAll: (id) => {
+          latest.current.test.runAll(id);
+        },
         /** Stops the test under way. */
         stop: () => {
           latest.current.test.stop();
@@ -266,7 +278,7 @@ export function TreeStage(props: TreeStageProps) {
 
     const family = familyOfList(picking.list);
     const pasted = type === PASTE ? copied : null;
-    const refusal = pasted === null ? null : document.kind.refusal(pasted.block);
+    const refusal = pasted === null ? null : document.kind.refusal(pasted.block, family);
 
     if (refusal !== null) {
       toast.warning({

@@ -9,9 +9,11 @@
 import { createContext, useContext, useSyncExternalStore, type ComponentType } from 'react';
 
 import type { AutomationTestReply, TraceStep } from '@nebulahome/contracts';
+import type { MenuItem } from '@nebulahome/ui';
 
 import type { BlockFamily, TreeDraft } from '@/library/block-path';
 import type { EditOptions } from '@/routes/library/editor/document-store';
+import type { FormulaScope } from '@/routes/library/set-entity/formula-params';
 import type { PickKind } from '@/routes/library/targets/pick';
 
 /** A block's test: what is wrong with the block, or what starts it. */
@@ -26,14 +28,19 @@ export type TreeKind = {
   /** The lanes of the start card. */
   readonly Start: ComponentType;
 
+  /** The menu of something in the start card that is no block of the tree; null for none. */
+  readonly startMenu: (
+    id: string,
+  ) => { readonly heading: string; readonly items: readonly MenuItem[] } | null;
+
   /** What a block may aim at. */
   readonly targets: readonly PickKind[];
 
   /** Why a block copied elsewhere cannot go here, or null when it can. */
-  readonly refusal: (block: object) => string | null;
+  readonly refusal: (block: object, family: BlockFamily) => string | null;
 
-  /** The names a formula may read besides the house, or null where a step takes no formula. */
-  readonly formulaNames: readonly string[] | null;
+  /** What a number of a step may be worked out from, or null where steps take no formula. */
+  readonly formulas: FormulaScope | null;
 
   /** The automation being written, which does not offer to run itself. */
   readonly ownKey: () => string | null;
