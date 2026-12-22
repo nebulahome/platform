@@ -10,6 +10,7 @@ import { useMemo } from 'react';
 
 import type { AreaView, DeviceView, EntityView, IconView } from '@nebulahome/contracts';
 
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { fetchDevices, fetchEntities, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { useLive, type LiveReading } from '@/live/live-store';
@@ -34,6 +35,12 @@ export type EntityDirectory = {
 
   /** Whether the entities are still being read. */
   readonly isPending: boolean;
+
+  /**
+   * Whether the entities or the devices have a first answer to come. What says something of the
+   * house from them waits for both; a role that may not read the devices is not kept waiting.
+   */
+  readonly isWaiting: boolean;
 
   /** Why the entities could not be read, when they could not. */
   readonly error: unknown;
@@ -79,6 +86,7 @@ export function useEntityDirectory(isIconsWanted = true): EntityDirectory {
     icons,
     readings,
     isPending: entities.isPending,
+    isWaiting: isWaiting(entities, devices),
     error: entities.error,
   };
 }

@@ -21,10 +21,9 @@
  * follow; the rail and the interface's own layers do not.
  */
 import { useMemo, useState, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { AppIcon, cn, DetailPlaceholder, PageHeader, Refusal } from '@nebulahome/ui';
+import { AppIcon, cn, Loading, PageHeader, Refusal } from '@nebulahome/ui';
 
 import {
   layoutOf,
@@ -66,8 +65,6 @@ export type PackagePageFrameProps = {
  * @returns The frame.
  */
 export function PackagePageFrame(props: PackagePageFrameProps) {
-  const { t } = useTranslation();
-
   const { title, parent, action, isPending, error, children } = props;
   const { declared, declare } = usePageDeclarations();
   const [column, setColumn] = useState<HTMLDivElement | null>(null);
@@ -93,7 +90,7 @@ export function PackagePageFrame(props: PackagePageFrameProps) {
   let body: ReactNode;
 
   if (isPending) {
-    body = <DetailPlaceholder>{t('library.library.reading', 'Loading…')}</DetailPlaceholder>;
+    body = <Loading size="page" />;
   } else if (hasError) {
     body = <Refusal>{toMessage(error)}</Refusal>;
   } else {
@@ -129,7 +126,12 @@ export function PackagePageFrame(props: PackagePageFrameProps) {
           <div ref={setFixedPlace} className="absolute inset-x-0 top-0" />
         </div>
 
-        <div className={cn('flex flex-col gap-5', isFilling ? 'min-h-0 flex-1' : undefined)}>
+        <div
+          className={cn(
+            'flex flex-col gap-5',
+            isFilling ? 'min-h-0 flex-1' : isPending ? 'min-h-full' : undefined,
+          )}
+        >
           <PageHeader
             title={title}
             crumb={

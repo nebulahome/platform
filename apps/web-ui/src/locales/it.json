@@ -2394,7 +2394,8 @@
         "pronto": "Pronto",
         "editTitle": "Telecomando",
         "save": "Salva",
-        "renameTitle": "Rinomina {{name}}"
+        "renameTitle": "Rinomina {{name}}",
+        "remote": "Telecomando"
       }
     },
     "matter": {
@@ -5248,7 +5249,8 @@
       "disabled": "{{name}} disattivato",
       "enabled": "{{name}} attivato",
       "notChanged": "Impossibile modificare il dispositivo",
-      "notRemoved": "Impossibile rimuovere il dispositivo"
+      "notRemoved": "Impossibile rimuovere il dispositivo",
+      "device": "Dispositivo"
     },
     "deviceProblem": {
       "deviceIsNotWorking": "Il dispositivo non funziona. L'ultima cosa che ha detto l'hub:",
@@ -8729,7 +8731,6 @@
     "packageApp": {
       "details": "Dettagli",
       "itsPageIsDrawn": "La sua pagina viene disegnata mentre è in esecuzione.",
-      "loadingName": "Caricamento di {{name}}…",
       "nameCouldNotDraw": "{{name}} non è riuscito a disegnare la sua pagina: {{message}}",
       "nameHasNoPage": "{{name}} non ha una pagina sua.",
       "packageidPackageIsNot": "Il pacchetto {{packageId}} non è installato.",

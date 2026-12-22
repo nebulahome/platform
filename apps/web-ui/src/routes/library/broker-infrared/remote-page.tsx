@@ -302,7 +302,7 @@ export function InfraredRemotePage() {
               </span>
             )
           }
-          title={current?.name ?? ''}
+          title={current?.name ?? t('brokers.infrared.remote.remote', 'Remote')}
           titleAside={
             current === undefined || !canWrite ? undefined : (
               <IconButton

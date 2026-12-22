@@ -36,7 +36,7 @@ import {
   saveModbusTemplate,
   testModbusTemplate,
 } from '@/library/modbus-api';
-import { DetailFrame } from '@/routes/library/detail-page';
+import { BackLink, DetailFrame } from '@/routes/library/detail-page';
 
 import { AddEntityDialog } from './add-entity-dialog';
 import { EntityBlock, type LiveValue } from './entity-block';
@@ -138,7 +138,20 @@ export function ModbusTemplatePage() {
 
   if (!isNew && record === undefined) {
     return (
-      <DetailFrame isPending error={templates.error} hero={null}>
+      <DetailFrame
+        isPending={templates.isPending}
+        error={templates.error}
+        hero={
+          <DetailHero
+            back={
+              <BackLink to="/brokers/modbus?tab=templates">
+                {t('brokers.modbus.templates', 'Templates')}
+              </BackLink>
+            }
+            title={t('brokers.modbus.template', 'Template')}
+          />
+        }
+      >
         {null}
       </DetailFrame>
     );

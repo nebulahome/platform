@@ -96,7 +96,7 @@ export function CalendarSettingsPage() {
                 {
                   id: 'calendars',
                   label: t('calendar.settings.calendars', 'Calendars'),
-                  count: list.length,
+                  count: calendars.data?.length,
                 },
                 { id: 'holidays', label: t('calendar.settings.holidays', 'Holidays') },
                 // Share links are the owner's and the admins': nobody else sees the tab.

@@ -187,7 +187,7 @@ export function useRoomSummaries(): RoomSummaries {
     rooms,
     loose,
     icons,
-    isPending: isPending || directory.isPending,
+    isPending: isPending || directory.isWaiting,
     isError,
   };
 }

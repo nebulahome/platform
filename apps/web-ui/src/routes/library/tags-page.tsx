@@ -84,8 +84,10 @@ export function TagsPage() {
 
   const can = useSession((state) => state.can);
   const canWrite = can('tag:write');
-  const { tags, isPending } = useTags();
-  const { house, icons, roles } = useTagCarriers(tags);
+  const { tags, isPending: areTagsPending, error } = useTags();
+  const { house, icons, roles, isWaiting } = useTagCarriers(tags);
+  // A tile says what carries its tag: the devices and the entities are waited for too.
+  const isPending = areTagsPending || isWaiting;
   // The tags' icons, and the glyphs the New tag tile and the suggestions draw.
   const tagIcons = useCatalogueIcons([
     ...tags.map((tag) => tag.icon),
@@ -176,6 +178,7 @@ export function TagsPage() {
           )
         }
         isPending={isPending}
+        error={error}
         isEmpty={tags.length === 0}
         empty={
           <EmptyState

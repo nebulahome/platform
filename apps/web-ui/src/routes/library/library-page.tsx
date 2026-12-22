@@ -18,7 +18,15 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { AppIcon, cn, DetailPlaceholder, PAGE_CRUMB, PageHeader, Refusal } from '@nebulahome/ui';
+import {
+  AppIcon,
+  cn,
+  DetailPlaceholder,
+  Loading,
+  PAGE_CRUMB,
+  PageHeader,
+  Refusal,
+} from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 
@@ -83,8 +91,7 @@ export type LibraryPageProps = {
 
   /**
    * What to show when there is nothing yet, in place of the one-line message: an empty state
-   * centred in the page, with the first step and where to read more. While the page is reading,
-   * it then says so quietly rather than in an outline the empty state will not fill.
+   * centred in the page, with the first step and where to read more.
    */
   readonly empty?: ReactNode;
 
@@ -130,7 +137,12 @@ export function LibraryPage(props: LibraryPageProps) {
 
   return (
     <PageScroll>
-      <div className={cn('flex flex-col gap-5', empty === undefined ? undefined : 'min-h-full')}>
+      <div
+        className={cn(
+          'flex flex-col gap-5',
+          empty === undefined && !isPending ? undefined : 'min-h-full',
+        )}
+      >
         <PageHeader
           title={title}
           crumb={
@@ -164,15 +176,7 @@ export function LibraryPage(props: LibraryPageProps) {
           }
         />
 
-        {isPending ? (
-          empty === undefined ? (
-            <DetailPlaceholder>{t('library.library.reading', 'Loading…')}</DetailPlaceholder>
-          ) : (
-            <p role="status" className="py-16 text-center text-ui text-foreground-subtle">
-              {t('library.library.reading', 'Loading…')}
-            </p>
-          )
-        ) : null}
+        {isPending ? <Loading size="page" /> : null}
 
         {error === undefined || error === null ? null : <Refusal>{toMessage(error)}</Refusal>}
 

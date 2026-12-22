@@ -455,11 +455,13 @@ export function DevicesPage() {
       count={devices.isPending ? undefined : entries.length}
       shownCount={shown.length}
       summary={[
-        t('library.devices.entityCount', {
-          count: shownEntityCount,
-          defaultValue_one: '{{count}} entity',
-          defaultValue_other: '{{count}} entities',
-        }),
+        entities.isPending
+          ? null
+          : t('library.devices.entityCount', {
+              count: shownEntityCount,
+              defaultValue_one: '{{count}} entity',
+              defaultValue_other: '{{count}} entities',
+            }),
       ]}
       tools={
         // With nothing to search, Add device stands alone.
