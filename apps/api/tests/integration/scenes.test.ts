@@ -443,7 +443,10 @@ describe('the times a scene was applied', () => {
       })),
     );
 
-    const read = [{ key: 'scene:read', scope: '*' }];
+    const read = [
+      { key: 'scene:read', scope: '*' },
+      { key: 'history:read', scope: '*' },
+    ];
     const page = pageSchema(sceneRunSchema);
     const first = page.parse((await call(read, 'GET', `/scenes/${sceneId}/runs?limit=2`)).body);
     const next = page.parse(
