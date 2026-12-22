@@ -12,6 +12,7 @@
  */
 import { z } from 'zod';
 
+import { aliasPartKeySchema, aliasPartValueSchema } from './alias-parts.js';
 import { CAPABILITY_DEFINITIONS, capabilityNameSchema } from './capabilities.js';
 import { entityIdSchema, entityIndexSchema, entityKeySchema } from './entity-id.js';
 import { entityStateSchema, sourceRefSchema } from './entity-state.js';
@@ -41,6 +42,9 @@ export const CORE_DEVICE_INFO_METHOD = 'device_info';
 
 /** Takes in an alias the API has just written or changed. */
 export const CORE_SYNC_ALIAS_METHOD = 'sync_alias';
+
+/** Puts a value in a Stored part of an alias. */
+export const CORE_SET_ALIAS_VALUE_METHOD = 'set_alias_value';
 
 /** Deletes an alias and forgets it, in one step. */
 export const CORE_REMOVE_ALIAS_METHOD = 'remove_alias';
@@ -670,6 +674,29 @@ export type LinkSourcesReply = z.output<typeof linkSourcesReplySchema>;
 
 /** Whether `core` found the alias to take in. */
 export type SyncAliasReply = z.output<typeof syncAliasReplySchema>;
+
+/**
+ * Asks `core` to put a value in a Stored part of an alias, on behalf of a person.
+ *
+ * `core` alone writes what these parts hold: a command and a person setting one pass through the
+ * same place, so neither can undo the other. For a part no command sets (a title, a thermostat's
+ * action) this is the only way in; where a command exists, commanding it also runs its actions.
+ */
+export const setAliasValueRequestSchema = z.strictObject({
+  entityId: entityIdSchema,
+  part: aliasPartKeySchema,
+  value: aliasPartValueSchema,
+  userId: z.uuid(),
+});
+
+/** Asks `core` to put a value in a Stored part of an alias. */
+export type SetAliasValueRequest = z.output<typeof setAliasValueRequestSchema>;
+
+/** What `core` holds for the part now. */
+export const setAliasValueReplySchema = z.object({ value: aliasPartValueSchema });
+
+/** What `core` holds for the part now. */
+export type SetAliasValueReply = z.output<typeof setAliasValueReplySchema>;
 
 /**
  * Asks `core` to delete an alias: its entity row, which takes the definition with it, and

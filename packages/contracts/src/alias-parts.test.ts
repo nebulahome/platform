@@ -5,6 +5,9 @@ import {
   aliasEnumValues,
   aliasPartIssues,
   aliasPartsSchema,
+  aliasStoredValueIssues,
+  aliasStoredValues,
+  defaultAliasPart,
   defaultAliasParts,
 } from './alias-parts.js';
 import { ALIAS_TYPES, aliasCapabilities, aliasPartDef, aliasType } from './alias-types.js';
@@ -19,21 +22,25 @@ describe('alias parts', () => {
 
       const parts = defaultAliasParts(type);
 
+      // An image's picture has nothing to store: it must name an entity before it is created.
       expect(Object.keys(parts), type.id).toEqual(
-        type.parts.filter((part) => part.isRequired).map((part) => part.key),
+        type.id === 'image'
+          ? []
+          : type.parts.filter((part) => part.isRequired).map((part) => part.key),
       );
       expect(
         Object.values(parts).every((config) => config.from === 'stored'),
         type.id,
       ).toBe(true);
 
-      // An image's picture has nothing to store: it must name an entity before it is created.
       const issues = aliasPartIssues(type, aliasPartsSchema.parse(parts));
       expect(issues, type.id).toEqual(
-        type.id === 'image'
-          ? [{ part: 'picture', message: 'Picture cannot come from stored' }]
-          : [],
+        type.id === 'image' ? [{ part: 'picture', message: 'Picture is required' }] : [],
       );
+
+      // And every one that holds something starts with a value its part takes.
+      const values = aliasStoredValues(type.parts, parts);
+      expect(aliasStoredValueIssues(type.parts, parts, values), type.id).toEqual([]);
     }
   });
 
@@ -46,7 +53,7 @@ describe('alias parts', () => {
       const parts = Object.fromEntries(
         type.parts.map((part) => [
           part.key,
-          defaultAliasParts({ ...type, parts: [{ ...part, isRequired: true }] })[part.key],
+          defaultAliasPart(part) ?? { from: 'entity', entity: 'camera.hall' },
         ]),
       );
       const capabilities = aliasCapabilities(type, Object.keys(parts));
@@ -64,10 +71,10 @@ describe('alias parts', () => {
   it('takes the thermostat params from the parts', () => {
     const thermostat = aliasType('thermostat');
     const parts = aliasPartsSchema.parse({
-      target_temperature: { from: 'stored', value: 21, min: 10, max: 28, step: 0.5 },
-      mode: { from: 'stored', value: 'heat', offered: ['off', 'heat'] },
+      target_temperature: { from: 'stored', min: 10, max: 28, step: 0.5 },
+      mode: { from: 'stored', offered: ['off', 'heat'] },
       action: { from: 'code', function: 'action' },
-      preset: { from: 'stored', value: 'eco', offered: ['comfort', 'eco'] },
+      preset: { from: 'stored', offered: ['comfort', 'eco'] },
     });
     const params = aliasCapabilityParams(['thermostat'], parts, thermostat.parts);
 
@@ -104,11 +111,11 @@ describe('alias parts', () => {
     const issues = aliasPartIssues(
       thermostat,
       aliasPartsSchema.parse({
-        target_temperature: { from: 'stored', value: 50, min: 5, max: 35 },
-        mode: { from: 'stored', value: 'boost' },
-        target_temperature_low: { from: 'stored', value: 18 },
+        target_temperature: { from: 'stored', min: 35, max: 5 },
+        mode: { from: 'formula', formula: 'sensor.a >' },
+        target_temperature_low: { from: 'stored' },
         humidity: { from: 'entities', entities: ['sensor.a', 'sensor.b'], rule: 'any' },
-        wings: { from: 'stored', value: 1 },
+        wings: { from: 'stored' },
       }),
     );
 
@@ -122,12 +129,36 @@ describe('alias parts', () => {
     ]);
   });
 
+  it('keeps what a stored part holds while it fits, and brings it near when it no longer does', () => {
+    const { parts: defs } = aliasType('thermostat');
+    const parts = aliasPartsSchema.parse({
+      target_temperature: { from: 'stored', min: 10, max: 20 },
+      mode: { from: 'stored', offered: ['off', 'cool'] },
+      action: { from: 'code', function: 'action' },
+    });
+
+    expect(aliasStoredValues(defs, parts, { target_temperature: 18.5, mode: 'cool' })).toEqual({
+      target_temperature: 18.5,
+      mode: 'cool',
+    });
+    // A narrower range, a mode no longer offered, and a part that is not stored any more.
+    expect(
+      aliasStoredValues(defs, parts, { target_temperature: 24, mode: 'heat', action: 'idle' }),
+    ).toEqual({ target_temperature: 20, mode: 'off' });
+    expect(
+      aliasStoredValueIssues(defs, parts, { target_temperature: 24, action: 'idle' }).map(
+        (issue) => issue.part,
+      ),
+    ).toEqual(['target_temperature', 'action']);
+  });
+
   it('narrows a fixed list by what is offered', () => {
     const mode = aliasPartDef(aliasType('thermostat'), 'mode');
 
     expect(mode).toBeDefined();
-    expect(
-      aliasEnumValues(mode!, { from: 'stored', value: 'heat', offered: ['heat', 'off'] }),
-    ).toEqual(['off', 'heat']);
+    expect(aliasEnumValues(mode!, { from: 'stored', offered: ['heat', 'off'] })).toEqual([
+      'off',
+      'heat',
+    ]);
   });
 });

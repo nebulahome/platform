@@ -10,7 +10,11 @@
  */
 import { z } from 'zod';
 
-import { conditionListSchema, type ConditionNode } from './automation-conditions.js';
+import {
+  conditionListSchema,
+  conditionNodeSchema,
+  type ConditionNode,
+} from './automation-conditions.js';
 import {
   blockMetaShape,
   durationMsSchema,
@@ -18,7 +22,7 @@ import {
   type BlockMeta,
 } from './automation-meta.js';
 import { automationTriggerSchema, type AutomationTrigger } from './automation-triggers.js';
-import { walkActions } from './automation-walk.js';
+import { walkActions, walkConditions, type VisitedBlock } from './automation-walk.js';
 import { capabilityNameSchema, commandSchemaFor } from './capabilities.js';
 import { entityIdSchema } from './entity-id.js';
 import { jsonObjectSchema } from './json.js';
@@ -201,7 +205,7 @@ function isStoredNumberCommand(params: Readonly<Record<string, unknown>>): boole
 }
 
 /**
- * A command param an alias's action works out as it runs: `{ formula: 'command.level * 0.6' }`.
+ * A command param an alias's action works out as it runs: `{ formula: 'value * 0.6' }`.
  * Only the actions of an alias take one; an automation's params are plain values.
  */
 export const paramFormulaSchema = z.strictObject({ formula: z.string().trim().min(1).max(2_000) });
@@ -470,14 +474,33 @@ function actionSchemaOf(formulas: boolean): z.ZodType<AutomationAction> {
 export const automationActionSchema = actionSchemaOf(false);
 
 /**
- * Returns the issue path within a single alias step from its walk path (`then.0…`).
+ * Refuses a block that aims at a room or a tag: an alias names its entities one by one.
  *
- * @param walkPath - The path produced by `walkActions([step], 'then', ...)`.
- * @returns The Zod issue path ending in `'target'`.
+ * @param visited - The block, with its path from the list it is walked in.
+ * @param context - Where to say so.
  */
-function aliasTargetIssuePath(walkPath: string): (string | number)[] {
-  const rest = walkPath === 'then.0' ? [] : walkPath.split('.').slice(2);
-  return [...rest.map((segment) => (/^\d+$/u.test(segment) ? Number(segment) : segment)), 'target'];
+function requireNamedEntities(visited: VisitedBlock, context: z.RefinementCtx): void {
+  const { block } = visited;
+  const target =
+    (visited.family === 'action' && visited.block.type === 'command') ||
+    (visited.family === 'condition' && visited.block.type === 'entity') ||
+    (visited.family === 'trigger' && (block.type === 'entity' || block.type === 'event'))
+      ? (block as { readonly target?: unknown }).target
+      : undefined;
+
+  if (target !== undefined && !explicitTargetSchema.safeParse(target).success) {
+    // The walk's path starts at a list of one (`then.0…`); the issue's starts at the block.
+    const inside = visited.path
+      .split('.')
+      .slice(2)
+      .map((segment) => (/^\d+$/u.test(segment) ? Number(segment) : segment));
+
+    context.addIssue({
+      code: 'custom',
+      path: [...inside, 'target'],
+      message: 'An alias acts on named entities only',
+    });
+  }
 }
 
 /**
@@ -487,23 +510,16 @@ function aliasTargetIssuePath(walkPath: string): (string | number)[] {
 export const aliasStepSchema: z.ZodType<AutomationAction> = actionSchemaOf(true).superRefine(
   (step, context) => {
     walkActions([step], 'then', (visited) => {
-      const target =
-        visited.family === 'action' && visited.block.type === 'command'
-          ? visited.block.target
-          : visited.family === 'condition' && visited.block.type === 'entity'
-            ? visited.block.target
-            : visited.family === 'trigger' &&
-                (visited.block.type === 'entity' || visited.block.type === 'event')
-              ? visited.block.target
-              : undefined;
+      requireNamedEntities(visited, context);
+    });
+  },
+);
 
-      if (target !== undefined && !explicitTargetSchema.safeParse(target).success) {
-        context.addIssue({
-          code: 'custom',
-          path: aliasTargetIssuePath(visited.path),
-          message: 'An alias acts on named entities only',
-        });
-      }
+/** What must hold for an alias's action to run: an automation's condition, on named entities. */
+export const aliasConditionSchema: z.ZodType<ConditionNode> = conditionNodeSchema.superRefine(
+  (node, context) => {
+    walkConditions([node], 'if', (visited) => {
+      requireNamedEntities(visited, context);
     });
   },
 );

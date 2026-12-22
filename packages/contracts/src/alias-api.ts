@@ -9,7 +9,7 @@
  */
 import { z } from 'zod';
 
-import { aliasPartsSchema } from './alias-parts.js';
+import { aliasPartsSchema, aliasPartValueSchema, aliasStoredValuesSchema } from './alias-parts.js';
 import { ALIAS_TYPE_IDS } from './alias-types.js';
 import { AUTOMATION_RUN_RESULTS, traceStepSchema } from './api-history.js';
 import { entityIdSchema } from './entity-id.js';
@@ -149,6 +149,9 @@ export const aliasViewSchema = aliasListItemSchema.extend({
   customType: aliasCustomTypeSchema.nullable(),
   parts: aliasPartsSchema,
 
+  /** What its Stored parts hold now. */
+  values: aliasStoredValuesSchema,
+
   /** Its code: one file, empty when no part comes from code. */
   code: z.string().max(100_000),
 
@@ -285,6 +288,9 @@ export const aliasCreateSchema = z.object({
   customType: aliasCustomTypeSchema.nullable().default(null),
   device: aliasDeviceInputSchema.default({ kind: 'shared' }),
   parts: aliasPartsSchema.optional(),
+
+  /** What its Stored parts start with; the type's starting values where it says nothing. */
+  values: aliasStoredValuesSchema.optional(),
   isEnabled: z.boolean().default(true),
 });
 
@@ -311,6 +317,15 @@ export const aliasUpdateSchema = z
 
 /** What changing an alias accepts. */
 export type AliasUpdate = z.output<typeof aliasUpdateSchema>;
+
+/**
+ * What setting one Stored part needs: its new value. It is kept at once and is no part of the setup,
+ * so nothing has to be saved. A part a command sets is better commanded: its actions then run.
+ */
+export const aliasValueSetSchema = z.object({ value: aliasPartValueSchema });
+
+/** What setting one Stored part needs. */
+export type AliasValueSet = z.output<typeof aliasValueSetSchema>;
 
 /** What duplicating an alias needs: the copy's name. */
 export const aliasDuplicateSchema = z.object({ name: z.string().trim().min(1).max(120) });

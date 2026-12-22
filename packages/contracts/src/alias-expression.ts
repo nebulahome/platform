@@ -309,6 +309,7 @@ class Evaluator {
   readonly #tokens: readonly Token[];
   readonly #bindings: ReadonlyMap<string, AliasBinding>;
   readonly #limits: AliasEvaluateLimits;
+  readonly #isChecking: boolean;
   readonly #startedAt: number;
   #position = 0;
   #steps = 0;
@@ -320,15 +321,19 @@ class Evaluator {
    * @param tokens - The token stream, including a trailing `eof`.
    * @param bindings - Variable names to scalars; the only values the expression may read.
    * @param limits - Step and time ceilings.
+   * @param isChecking - Reads the expression without its values: any operand is taken for a number,
+   *   so only what is written wrong is an error.
    */
   public constructor(
     tokens: readonly Token[],
     bindings: ReadonlyMap<string, AliasBinding>,
     limits: AliasEvaluateLimits,
+    isChecking = false,
   ) {
     this.#tokens = tokens;
     this.#bindings = bindings;
     this.#limits = limits;
+    this.#isChecking = isChecking;
     this.#startedAt = Date.now();
   }
 
@@ -683,6 +688,10 @@ class Evaluator {
    * @throws {ValidationError} When the operand is not numeric.
    */
   #asNumber(value: Val, operation: string): number {
+    if (this.#isChecking) {
+      return 1;
+    }
+
     if (typeof value !== 'number' || !Number.isFinite(value)) {
       this.#present(value);
       throw new ValidationError(`Operand of ${operation} must be a finite number`);
@@ -863,6 +872,33 @@ export function evaluateAliasExpression(
           : 'Expression evaluation failed';
 
     return { ok: false, error: message };
+  }
+}
+
+/**
+ * What is written wrong in a formula, before there is any value to work it out with: a bracket left
+ * open, a function that does not exist, a word that is not an entity.
+ *
+ * @param expression - The formula text.
+ * @param own - The bare names it may use besides entity ids (`value`, `previous`).
+ * @returns Null when it reads as one, else what is wrong.
+ */
+export function aliasExpressionProblem(
+  expression: string,
+  own: readonly string[] = [],
+): string | null {
+  const bindings = new Map<string, AliasBinding>(
+    aliasExpressionNames(expression)
+      .filter((name) => name.includes('.') || own.includes(name))
+      .map((name) => [name, 1]),
+  );
+
+  try {
+    new Evaluator(tokenise(expression), bindings, DEFAULT_ALIAS_EVALUATE_LIMITS, true).evaluate();
+
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : 'Not a formula';
   }
 }
 

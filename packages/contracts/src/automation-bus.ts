@@ -16,6 +16,7 @@ import {
 } from './api-history.js';
 import { sceneTryRequestSchema } from './api-registry.js';
 import { WEBHOOK_CALL_OUTCOMES } from './api-webhooks.js';
+import { aliasConditionSchema, aliasStepSchema } from './automation-actions.js';
 import {
   automationActionSchema,
   automationTriggerSchema,
@@ -25,7 +26,7 @@ import {
 import { capabilityNameSchema } from './capabilities.js';
 import { entityIdSchema } from './entity-id.js';
 import { changeContextSchema } from './entity-state.js';
-import { jsonObjectSchema } from './json.js';
+import { jsonObjectSchema, jsonValueSchema } from './json.js';
 import { MAX_SCENE_ENTITIES } from './scene-members.js';
 import { timestampSchema } from './timestamp.js';
 
@@ -260,8 +261,40 @@ export const automationTestRequestSchema = z.strictObject({
 /** Asks to test a block. */
 export type AutomationTestRequest = z.output<typeof automationTestRequestSchema>;
 
-/** Asks `core` to test a block, on behalf of a person. */
-export const testAutomationBlockRequestSchema = automationTestRequestSchema.extend({
+/**
+ * The block of an alias's action a test is about: a condition, a trigger a step waits for, or a
+ * step, whose formulas need the values they would be given. A whole action is tested as one
+ * Sequence of its steps.
+ */
+export const aliasTestTargetSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('trigger'), trigger: automationTriggerSchema }),
+  z.object({ kind: z.literal('condition'), condition: aliasConditionSchema }),
+  z.object({
+    kind: z.literal('alias_step'),
+    step: aliasStepSchema,
+    given: z.object({
+      value: jsonValueSchema.default(null),
+      previous: jsonValueSchema.default(null),
+    }),
+  }),
+]);
+
+/** The block of an alias's action a test is about. */
+export type AliasTestTarget = z.output<typeof aliasTestTargetSchema>;
+
+/** Asks to test a block of an alias's action. */
+export const aliasTestRequestSchema = z.strictObject({
+  testId: z.uuid(),
+  target: aliasTestTargetSchema,
+});
+
+/** Asks to test a block of an alias's action. */
+export type AliasTestRequest = z.output<typeof aliasTestRequestSchema>;
+
+/** Asks `core` to test a block, of an automation or of an alias, on behalf of a person. */
+export const testAutomationBlockRequestSchema = z.strictObject({
+  testId: z.uuid(),
+  target: z.union([automationTestTargetSchema, aliasTestTargetSchema]),
   userId: z.uuid(),
 });
 
