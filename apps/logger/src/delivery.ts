@@ -16,9 +16,9 @@ import type { LogRecord } from './record.js';
 
 /**
  * How long a destination is away before it is said. The database always is while the container
- * starts and stops, which is no problem and must not look like one.
+ * starts and stops, which is no problem and must not look like one: as long as `init-db` waits for it.
  */
-const AWAY_SAID_AFTER_MS = 60_000;
+const AWAY_SAID_AFTER_MS = 180_000;
 
 /**
  * How long the last thing a service said may still go on. Postgres writes an error and the query it

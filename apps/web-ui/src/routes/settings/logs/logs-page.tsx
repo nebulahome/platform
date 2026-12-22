@@ -225,7 +225,12 @@ export function LogsPage() {
             options={LOG_VIEWS.map((view) => ({ value: view, label: text(VIEW_NAMES[view]) }))}
             value={filter.view}
             onChange={(view) => {
-              change({ view, open: '' });
+              // Live is the lines as they come: only the sources narrow it.
+              setFilter(
+                view === 'live'
+                  ? { ...WHOLE_LOG, view, period: filter.period, sources: filter.sources }
+                  : { ...filter, view, open: '' },
+              );
             }}
           />
           {filter.view === 'live' ? (
@@ -234,7 +239,7 @@ export function LogsPage() {
             <SearchField
               look="box"
               size="medium"
-              className="min-w-0 flex-1 basis-44 max-sm:basis-full"
+              className="min-w-0 flex-1 basis-36 max-sm:basis-full"
               placeholder={t('logs.searchAll', 'Search the log')}
               value={filter.q}
               onChange={(q) => {

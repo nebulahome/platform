@@ -61,33 +61,60 @@ function barTime(bar: Pick<LogBar, 'from'>, period: LogPeriod): string {
 }
 
 /**
+ * When the stretch chosen is, for the title.
+ *
+ * @param filter - The filter.
+ * @param chosen - The bar it is, when it is one.
+ * @returns The moment, and whether it is a whole day; null when no stretch is chosen.
+ */
+function stretchOf(
+  filter: LogFilter,
+  chosen: LogBar | undefined,
+): { readonly time: string; readonly isDay: boolean } | null {
+  if (chosen !== undefined) {
+    return {
+      time: barTime(chosen, filter.period),
+      isDay: filter.period === '7d' || filter.period === '14d',
+    };
+  }
+
+  // The lines around one: the middle is the line they are around.
+  return filter.from === '' || filter.to === ''
+    ? null
+    : {
+        time: clockText(new Date((Date.parse(filter.from) + Date.parse(filter.to)) / 2)),
+        isDay: false,
+      };
+}
+
+/**
  * How many problems there are, and when.
  *
  * @param count - How many.
  * @param period - The period looked at.
- * @param around - The bar chosen, when one is.
+ * @param stretch - The stretch of it chosen, when one is.
  * @returns The sentence.
  */
-function titleOf(count: number, period: LogPeriod, around: LogBar | undefined): string {
+function titleOf(count: number, period: LogPeriod, stretch: ReturnType<typeof stretchOf>): string {
   if (count === 0) {
     return translate('logs.found.none', 'Nothing went wrong');
   }
 
-  if (around !== undefined) {
-    const time = barTime(around, period);
+  if (stretch !== null) {
+    const { time, isDay } = stretch;
 
-    return period === '1h' || period === '24h'
-      ? translate('logs.found.around', {
-          count,
-          time,
-          defaultValue_one: '{{count}} problem around {{time}}',
-          defaultValue_other: '{{count}} problems around {{time}}',
-        })
-      : translate('logs.found.on', {
+    return isDay
+      ? translate('logs.found.on', {
           count,
           time,
           defaultValue_one: '{{count}} problem on {{time}}',
           defaultValue_other: '{{count}} problems on {{time}}',
+        })
+      : translate('logs.found.around', {
+          count,
+          time,
+          defaultValue_one: '{{count}} problem around {{time}}',
+          defaultValue_other: '{{count}} problems around {{time}}',
         });
   }
 
@@ -164,7 +191,7 @@ export function LogsSummary(props: LogsSummaryProps) {
           />
         </IconWell>
       }
-      title={titleOf(problems.length, filter.period, chosen)}
+      title={titleOf(problems.length, filter.period, stretchOf(filter, chosen))}
       subtitle={
         often === undefined
           ? undefined

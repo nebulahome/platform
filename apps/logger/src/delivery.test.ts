@@ -81,7 +81,7 @@ describe('Delivery', () => {
     expect(delivered).toEqual(['core: two', 'hub: one', 'hub: three']);
   });
 
-  it('keeps its place while the destination is away, and says so once, after a minute', async () => {
+  it('keeps its place while the destination is away, and says so once, after a while', async () => {
     let isAway = true;
     let now = 0;
     const delivery = deliveryWith({
@@ -101,7 +101,7 @@ describe('Delivery', () => {
     expect(await delivery.pass()).toBe('away');
     expect(said).toEqual([]);
 
-    now = 61_000;
+    now = 181_000;
     await delivery.pass();
     await delivery.pass();
     expect(said).toEqual(['Lines are waiting in their files: they cannot be delivered']);
