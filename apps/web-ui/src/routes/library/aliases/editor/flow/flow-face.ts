@@ -415,7 +415,8 @@ export function inputIssue(def: AliasPartDef, source: FlowSource): FlowIssue | n
     case 'code': {
       const fn = check.functions.find((each) => each.name === config.function);
 
-      if (fn === undefined && check.problems.every((problem) => problem.severity !== 'error')) {
+      // Code that cannot be read has no functions at all: its wrong line is said instead.
+      if (fn === undefined && (draft.code.trim() === '' || check.functions.length > 0)) {
         return {
           tone: 'warning',
           text: translate('aliasEditor.issue.noFunction', 'No such function yet'),

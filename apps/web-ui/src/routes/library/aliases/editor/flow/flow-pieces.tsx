@@ -223,7 +223,7 @@ export function PartRow(props: {
   const { valueOf, reading, state, detail } = useAliasScope();
   const { openPart } = usePartOpening();
   const isSelected = useAlias((each) => each.selectedId === partId(def.key));
-  const isGlowing = useAlias((each) => (each.glow?.id === partId(def.key) ? each.glow.key : 0));
+  const { flash } = useBlockLook(partId(def.key));
   const value = valueOf(def);
   const isPicture = isDrawnLarge(def);
   // Room is kept for a chart still being read; a day with nothing in it has none.
@@ -284,8 +284,13 @@ export function PartRow(props: {
         ) : null}
       </span>
       {isPicture ? null : <PartValue def={def} value={value} reading={reading} />}
-      {isGlowing === 0 ? null : (
-        <span key={isGlowing} aria-hidden="true" data-tone="warning" className="block-node-flash" />
+      {flash === null ? null : (
+        <span
+          key={`${flash.tone}${String(flash.key)}`}
+          aria-hidden="true"
+          data-tone={flash.tone}
+          className="block-node-flash"
+        />
       )}
     </button>
   );

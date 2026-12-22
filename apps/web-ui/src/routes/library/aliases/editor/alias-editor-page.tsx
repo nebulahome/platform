@@ -194,6 +194,14 @@ function AliasLoader(props: { readonly aliasId: string }) {
     }
   }, [store, data]);
 
+  // The marks of this alias's tests and saves are not the next one's.
+  useEffect(
+    () => () => {
+      useTests.getState().reset();
+    },
+    [aliasId],
+  );
+
   // One stage from the first frame to the last, whatever it shows: it is what grows out of the
   // list and closes back onto it.
   return (
