@@ -21,6 +21,9 @@ export type ImageReference = {
   /** The tag, `latest` when none was written. */
   readonly tag: string;
 
+  /** Whether the reference writes a tag. */
+  readonly isTagged: boolean;
+
   /** The digest, when the reference pins one. */
   readonly digest: string | null;
 };
@@ -50,7 +53,7 @@ export function parseImageReference(reference: string): ImageReference {
   const path = isRegistry ? name.slice(first.length + 1) : name;
   const repository = registry === DOCKER_HUB && !path.includes('/') ? `library/${path}` : path;
 
-  return { registry, repository, tag, digest };
+  return { registry, repository, tag, isTagged: hasTag, digest };
 }
 
 /**
@@ -59,7 +62,7 @@ export function parseImageReference(reference: string): ImageReference {
  * @param reference - The parts.
  * @returns `koenkk/zigbee2mqtt`, `ghcr.io/owner/app`, `nginx`.
  */
-export function imageName(reference: ImageReference): string {
+export function imageName(reference: Pick<ImageReference, 'registry' | 'repository'>): string {
   const path =
     reference.registry === DOCKER_HUB && reference.repository.startsWith('library/')
       ? reference.repository.slice('library/'.length)

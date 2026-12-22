@@ -1,34 +1,43 @@
 /**
- * One result of an install dialog's search, across the whole dialog: the logo, the name with the
- * official mark, one line of what it is, and a line of what the Community Hub says of it - its
- * stars, its installs, who publishes it, what it needs. On the right, Installed, or the way to
- * its page. The whole row opens the item's page.
+ * One result of an install dialog's search. Full, across the dialog: the logo, the name with the
+ * official mark, what it is in two lines, and a line of figures. Compact, two to a row, for what
+ * the house has already: found by the search still, but out of the way. Either opens its page, and
+ * lights in the item's own colour under the pointer.
  */
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon } from '@nebulahome/ui';
+import { AppIcon, brandOf, cn, type UiIconId } from '@nebulahome/ui';
 
 import { shortCount } from '@/lib/format-count';
 
 /** What a row needs. */
 export type CatalogueRowProps = {
-  /** The logo, or a monogram: 48px. */
+  /** The logo, or a monogram: 48px, or 34 in a compact row. */
   readonly logo: ReactNode;
 
   readonly name: string;
 
-  /** Whether the Hub's team publishes it: a mark beside the name. */
-  readonly isOfficial: boolean;
+  /** Its colour; null for the accent. */
+  readonly tint: string | null;
 
-  /** One line of what it is. */
-  readonly description: string;
+  /** `compact`: two to a row, without its description. */
+  readonly size?: 'full' | 'compact';
 
-  /** The line under it: stars, installs, author, chips. */
+  /** What the mark beside the name says; nothing for one that has none. */
+  readonly officialLabel?: string | undefined;
+
+  /** Beside the name: that it is a file of this machine. */
+  readonly badge?: ReactNode;
+
+  /** What it is. */
+  readonly description?: string | null;
+
+  /** The line under it: stars, installs, version, author. */
   readonly facts: ReactNode;
 
-  /** Whether it is installed here: said in place of the way to its page. */
-  readonly isInstalled: boolean;
+  /** At the end, in the arrow's place: installed, an update. */
+  readonly trail?: ReactNode;
 
   /** Called when the row is pressed: opens its page. */
   readonly onOpen: () => void;
@@ -41,113 +50,157 @@ export type CatalogueRowProps = {
  * @returns The row.
  */
 export function CatalogueRow(props: CatalogueRowProps) {
-  const { t } = useTranslation();
-  const { logo, name, isOfficial, description, facts, isInstalled, onOpen } = props;
+  const {
+    logo,
+    name,
+    tint,
+    size = 'full',
+    officialLabel,
+    badge,
+    description = null,
+    facts,
+    trail,
+    onOpen,
+  } = props;
+  const isFull = size === 'full';
 
   return (
-    <li className="list-none">
+    <li className={cn('min-w-0 list-none', isFull && 'border-t border-border first:border-t-0')}>
       <button
         type="button"
         onClick={onOpen}
-        className="flex w-full items-center gap-4 rounded-inner border border-transparent px-4 py-3.5 text-left transition-colors hover:border-border-strong hover:bg-surface-raised"
+        className={cn(
+          'brand-hue brand-row group/row flex w-full items-center text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary',
+          isFull
+            ? 'gap-4 px-4.5 py-4 max-sm:gap-3 max-sm:px-3.5'
+            : 'gap-3 rounded-inner border border-border px-3 py-2.5 hover:border-border-strong',
+        )}
+        {...(tint === null ? {} : { style: brandOf(tint) })}
       >
         {logo}
 
-        <span className="flex min-w-0 grow flex-col gap-1">
+        <span className={cn('flex min-w-0 grow flex-col', isFull && 'gap-1')}>
           <span className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate text-title font-medium text-foreground">{name}</span>
-            {isOfficial ? (
+            <span
+              className={cn(
+                'truncate text-foreground',
+                isFull ? 'text-title font-semibold' : 'text-ui font-medium',
+              )}
+            >
+              {name}
+            </span>
+            {officialLabel === undefined ? null : (
               <span
                 role="img"
-                aria-label={t('catalogue.official', 'Official')}
-                title={t('catalogue.official', 'Official')}
-                className="flex shrink-0"
+                aria-label={officialLabel}
+                title={officialLabel}
+                className="flex shrink-0 text-primary"
               >
-                <AppIcon id="badge-check" size={15} className="text-primary" />
+                <AppIcon id="badge-check" size={isFull ? 16 : 14} />
               </span>
-            ) : null}
+            )}
+            {badge}
           </span>
-          {description === '' ? null : (
-            <span className="truncate text-ui-sm text-foreground-muted">{description}</span>
+          {description === null || description === '' ? null : (
+            <span className="line-clamp-2 text-ui-sm text-foreground-muted">{description}</span>
           )}
           <span className="flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-1 text-caption text-foreground-subtle">
             {facts}
           </span>
         </span>
 
-        {isInstalled ? (
-          <span className="flex shrink-0 items-center gap-1.5 text-caption text-success">
-            <AppIcon id="check" size={14} />
-            {t('catalogue.installed', 'Installed')}
-          </span>
-        ) : (
-          <AppIcon id="chevron-right" size={17} className="shrink-0 text-foreground-subtle" />
-        )}
+        {trail ??
+          (isFull ? (
+            <AppIcon
+              id="chevron-right"
+              size={18}
+              className="shrink-0 text-foreground-subtle transition-[color,translate] duration-220 group-hover/row:translate-x-0.75 group-hover/row:text-foreground"
+            />
+          ) : null)}
       </button>
     </li>
   );
 }
 
-/** What a star count needs. */
-export type StarsProps = {
-  /** How many people starred it. */
+/** What a count needs. */
+export type CatalogueCountProps = {
+  readonly icon: UiIconId;
+
+  /** How many. */
   readonly count: number;
+
+  /** What they are, with their number: "312 stars". */
+  readonly title: string;
+
+  /** Anything extra for the glyph: the star's warmth. */
+  readonly iconClassName?: string;
 };
+
+/**
+ * A figure of a row's line, written short, whole on hover and to a screen reader.
+ *
+ * @param props - See {@link CatalogueCountProps}.
+ * @returns The figure.
+ */
+export function CatalogueCount(props: CatalogueCountProps) {
+  const { icon, count, title, iconClassName } = props;
+
+  return (
+    <span className="flex items-center gap-1 tabular" title={title}>
+      <AppIcon id={icon} size={13} className={iconClassName ?? ''} />
+      <span aria-hidden="true" className="font-mono">
+        {shortCount(count)}
+      </span>
+      <span className="sr-only">{title}</span>
+    </span>
+  );
+}
 
 /**
  * How many people starred an item, behind a star.
  *
- * @param props - See {@link StarsProps}.
- * @returns The count.
+ * @param props - The count.
+ * @param props.count - How many.
+ * @returns The figure.
  */
-export function Stars(props: StarsProps) {
+export function Stars(props: { readonly count: number }) {
   const { t } = useTranslation();
   const { count } = props;
 
   return (
-    <span
-      className="flex items-center gap-1 tabular"
+    <CatalogueCount
+      icon="star"
+      iconClassName="text-lamp"
+      count={count}
       title={t('catalogue.stars', {
         count,
         defaultValue_one: '{{count}} star',
         defaultValue_other: '{{count}} stars',
       })}
-    >
-      <AppIcon id="star" size={13} className="text-lamp" />
-      <span className="font-mono text-foreground-muted">{shortCount(count)}</span>
-      <span className="sr-only">{t('catalogue.starsWord', 'stars')}</span>
-    </span>
+    />
   );
 }
-
-/** What an install count needs. */
-export type InstallsProps = {
-  /** How many houses installed it. */
-  readonly count: number;
-};
 
 /**
  * How many houses installed an item, behind a download.
  *
- * @param props - See {@link InstallsProps}.
- * @returns The count.
+ * @param props - The count.
+ * @param props.count - How many.
+ * @returns The figure.
  */
-export function Installs(props: InstallsProps) {
+export function Installs(props: { readonly count: number }) {
   const { t } = useTranslation();
   const { count } = props;
 
   return (
-    <span
-      className="flex items-center gap-1 tabular"
+    <CatalogueCount
+      icon="download"
+      count={count}
       title={t('catalogue.installs', {
         count,
         defaultValue_one: '{{count}} install',
         defaultValue_other: '{{count}} installs',
       })}
-    >
-      <AppIcon id="download" size={13} />
-      <span className="font-mono">{shortCount(count)}</span>
-      <span className="sr-only">{t('catalogue.installsWord', 'installs')}</span>
-    </span>
+    />
   );
 }

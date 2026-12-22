@@ -116,7 +116,14 @@ export function useVendorUpdate(name: string) {
          * @param error - What failed.
          */
         onError: (error) => {
-          const isAsked = trust.ask(error, { name, publisher: null, isUpdate: true }, () => {
+          const subject = {
+            kind: 'integration',
+            id: request.vendorId,
+            name,
+            publisher: null,
+            isUpdate: true,
+          } as const;
+          const isAsked = trust.ask(error, subject, () => {
             install.mutate({ ...request, trustPublisher: true }, { onError: fail });
           });
 

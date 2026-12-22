@@ -751,6 +751,23 @@
     background: color-mix(in srgb, var(--hue) 15%, var(--color-surface-raised));
   }
 
+  /* A row about one brand: lit from its logo's side under the pointer or the keyboard's focus. */
+  .brand-row {
+    transition:
+      background-color 140ms,
+      border-color 140ms;
+  }
+
+  .brand-row:is(:hover, :focus-visible) {
+    background:
+      radial-gradient(
+        70% 200% at 0 50%,
+        color-mix(in srgb, var(--hue) 13%, transparent),
+        transparent
+      ),
+      color-mix(in srgb, var(--color-surface-raised) 70%, transparent);
+  }
+
   /* A dialog's card about one brand (`modal.tsx`): a tile's wash over the whole of it. */
   .brand-wash::after {
     position: absolute;

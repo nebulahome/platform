@@ -107,6 +107,7 @@ export * from './sensor-classes.js';
 export * from './settings.js';
 export * from './sun.js';
 export * from './updates.js';
+export * from './image-reference.js';
 export * from './supervisor.js';
 export * from './system-monitor.js';
 export * from './tags.js';

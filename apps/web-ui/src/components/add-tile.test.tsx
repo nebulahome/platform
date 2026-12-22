@@ -72,4 +72,22 @@ describe('AddTile', () => {
     expect(slots.map((slot) => slot.style.getPropertyValue('--d'))).toEqual(['80ms', '135ms']);
     expect(dots.map((dot) => dot.style.getPropertyValue('--d'))).toEqual(['0ms', '30ms']);
   });
+
+  it('writes a line in the dots’ place, and says it opens a menu', () => {
+    const { container } = render(
+      <AddTile
+        label="Add a container"
+        note="An image or a compose file"
+        slots={[]}
+        aria-haspopup="menu"
+        aria-expanded={false}
+        onPress={vi.fn()}
+      />,
+    );
+    const button = screen.getByRole('button', { name: /Add a container/u });
+
+    expect(button.textContent).toContain('An image or a compose file');
+    expect(button.getAttribute('aria-haspopup')).toBe('menu');
+    expect(container.querySelector('.add-tile-dots')).toBeNull();
+  });
 });

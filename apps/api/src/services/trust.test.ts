@@ -11,6 +11,7 @@ import {
   PACKET_MANAGER_METHODS,
   PACKET_MANAGER_SERVICE,
   type IntegrationVendor,
+  type PackageReleaseFactsReply,
   type ReleaseFacts,
 } from '@nebulahome/contracts';
 
@@ -26,11 +27,13 @@ const CODE: ReleaseFacts = { version: '2.0.0', isOfficial: false, hasCode: true,
  *
  * @param facts - What the release holds.
  * @param installed - What runs now: a vendor of the catalogue, or a package of the list.
+ * @param others - What goes in with a package.
  * @returns The context, and what the packet-manager was asked.
  */
 function contextOf(
   facts: ReleaseFacts,
   installed: { hasCode: boolean; cards: string[] } | null,
+  others: PackageReleaseFactsReply['others'] = [],
 ): { context: IntegrationsContext; asked: unknown[] } {
   const asked: unknown[] = [];
   const subject = (method: string): string => busSubjects.service(PACKET_MANAGER_SERVICE, method);
@@ -76,7 +79,7 @@ function contextOf(
           });
         }
 
-        return Promise.resolve(schema.parse(facts));
+        return Promise.resolve(schema.parse({ ...facts, others }));
       },
     },
   } as unknown as IntegrationsContext;
@@ -190,6 +193,32 @@ describe('assertPackageTrusted', () => {
     ).toEqual(['cards']);
     expect(
       await refusal(assertPackageTrusted(same.context, 'acme', { isUpdate: true }, false)),
+    ).toBeNull();
+  });
+
+  it('asks once for what goes in with it, and names whose code it is', async () => {
+    const maps = { ...CODE, id: 'maps', name: 'Maps' };
+    const official = { ...CODE, isOfficial: true, id: 'charts', name: 'Charts' };
+    const own = contextOf(CODE, null, [maps, official]);
+    const only = contextOf({ ...CODE, isOfficial: true }, null, [maps]);
+
+    await expect(
+      assertPackageTrusted(own.context, 'acme', { isUpdate: false }, false),
+    ).rejects.toMatchObject({
+      details: {
+        reasons: ['code'],
+        packages: [
+          { id: 'acme', name: 'acme' },
+          { id: 'maps', name: 'Maps' },
+        ],
+      },
+    });
+    // Official itself, it still brings in code nobody reviewed.
+    await expect(
+      assertPackageTrusted(only.context, 'acme', { isUpdate: false }, false),
+    ).rejects.toMatchObject({ details: { packages: [{ id: 'maps', name: 'Maps' }] } });
+    expect(
+      await refusal(assertPackageTrusted(only.context, 'acme', { isUpdate: false }, true)),
     ).toBeNull();
   });
 

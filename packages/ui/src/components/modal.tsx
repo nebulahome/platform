@@ -47,6 +47,7 @@ import {
   useId,
   useLayoutEffect,
   useRef,
+  useState,
   type MouseEvent,
   type ReactNode,
   type RefObject,
@@ -560,6 +561,7 @@ export type ModalProps = Pick<VariantProps<typeof dialogBox>, 'size'> & {
   /**
    * Which of several contents the dialog shows (a room, then its form): when it changes while open, the
    * card keeps its place, its width and height move to the new content's, and the content fades in.
+   * A view starts at its top, and one gone back to is found where it was scrolled to.
    */
   readonly view?: string;
 
@@ -689,14 +691,22 @@ export function Modal(props: ModalProps) {
     }
   });
 
+  // The body that scrolls, and how far down each view of it was left.
+  const scroller = useRef<HTMLDivElement>(null);
+  const scrolled = useRef(new Map<string | undefined, number>());
+
+  // How often the browser has shut it by itself: a dialog its owner keeps is then shown again.
+  const [shutTimes, setShutTimes] = useState(0);
+
   // Closing is `Closing`'s, which has to copy the dialog before this render reaches the page.
   useEffect(() => {
     const element = dialog.current;
 
     if (isOpen && element !== null && !element.open) {
+      scrolled.current.clear();
       open(element);
     }
-  }, [isOpen]);
+  }, [isOpen, shutTimes]);
 
   // Another view while open: what the card holds now fades in as the card moves to its size.
   const shownView = useRef(view);
@@ -710,6 +720,10 @@ export function Modal(props: ModalProps) {
 
     if (!isOpen) {
       return;
+    }
+
+    if (scroller.current !== null) {
+      scroller.current.scrollTop = scrolled.current.get(view) ?? 0;
     }
 
     for (const part of [head, content, foot]) {
@@ -817,11 +831,16 @@ export function Modal(props: ModalProps) {
    * owner already closed it, and the event arrives a task later, when the owner may have moved on.
    * Passed on, a device's settings shut the removal confirmation that had just replaced them.
    *
+   * Nor does the owner have to agree: a dialog that stays while something is being done was gone
+   * from the page, and could not be opened again, after a second Escape - which the browser does not
+   * let a page refuse.
+   *
    * @param event - The close.
    */
   const onNativeClose = (event: SyntheticEvent<HTMLDialogElement>): void => {
     if (isOpen && event.target === event.currentTarget) {
       onClose();
+      setShutTimes((times) => times + 1);
     }
   };
 
@@ -900,7 +919,15 @@ export function Modal(props: ModalProps) {
       </header>
 
       {/* Positioned for the same reason as the sectioned body. */}
-      <div className="relative min-h-0 grow overflow-y-auto in-data-moving:overflow-hidden">
+      <div
+        ref={scroller}
+        className="relative min-h-0 grow overflow-y-auto in-data-moving:overflow-hidden"
+        onScroll={(event) => {
+          if (event.target === event.currentTarget) {
+            scrolled.current.set(shownView.current, event.currentTarget.scrollTop);
+          }
+        }}
+      >
         <div ref={content} className="flex flex-col gap-5 px-6 py-5.5">
           {children}
         </div>

@@ -19,6 +19,8 @@ vi.mock('@/extensions/api', () => ({
   searchCatalogue: vi.fn(),
   planPackage: vi.fn(),
   installPackage: vi.fn(),
+  updatePackage: vi.fn(),
+  fetchPackageCatalogueDetail: vi.fn(),
   packageLogoUrl: vi.fn(() => undefined),
   catalogueLogoUrl: vi.fn(() => undefined),
   PACKAGE_QUERY_KEYS: {
