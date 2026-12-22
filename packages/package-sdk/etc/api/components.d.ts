@@ -93,6 +93,15 @@ type ProgressBarProps = {
   /** What it is, for a screen reader. */
   readonly label: string;
 };
+/** Content being read: the Nebula mark, turning in the place the content will take. */
+type LoadingProps = {
+  /** Whose place it takes: a page's content, a panel's (a card, a tab, a dialog's body) or a line's. */
+  readonly size?: 'page' | 'panel' | 'line';
+  /** What is being read, when that is worth knowing; without it only a screen reader is told. */
+  readonly label?: string;
+  /** The height the content will have, when it is known. */
+  readonly className?: string;
+};
 /** An explanation behind a small `i`. */
 type HintProps = {
   readonly text: string;
@@ -410,6 +419,7 @@ type ComponentsHost = {
   readonly Figure: ComponentType<FigureProps>;
   readonly StatusDot: ComponentType<StatusDotProps>;
   readonly ProgressBar: ComponentType<ProgressBarProps>;
+  readonly Loading: ComponentType<LoadingProps>;
   readonly Hint: ComponentType<HintProps>;
   readonly TextField: ComponentType<TextFieldProps>;
   readonly SelectField: ComponentType<SelectFieldProps>;
@@ -510,6 +520,13 @@ export declare function StatusDot(props: StatusDotProps): ReactElement;
  * @returns The bar.
  */
 export declare function ProgressBar(props: ProgressBarProps): ReactElement;
+/**
+ * Content being read, for the first time: while a hook says `isLoading` and there is nothing to draw.
+ *
+ * @param props - Whose place it takes, and what is read when that is worth saying.
+ * @returns The mark.
+ */
+export declare function Loading(props: LoadingProps): ReactElement;
 /**
  * An explanation behind a small `i`.
  *
@@ -660,4 +677,4 @@ export declare function NameIconField(props: NameIconFieldProps): ReactElement;
  */
 export declare function cn(...classes: readonly ClassValue[]): string;
 //#endregion
-export type { BadgeProps, BadgeTone, ButtonProps, ButtonSize, ButtonVariant, CalendarProps, CardHeadingProps, CheckboxProps, ClassValue, ComponentsHost, ControlOption, DateFieldProps, DayPick, DayRange, DeviceFieldProps, EntityFieldProps, EntityPickerProps, FigureProps, HintProps, IconButtonProps, IconFieldProps, IconProps, ModalProps, NameIconFieldProps, PanelNoteProps, PanelProps, PanelRowProps, ProgressBarProps, RadioGroupProps, RadioOption, SegmentedProps, SelectFieldProps, SelectOption, SliderProps, StatusDotProps, StepperProps, SwitchProps, TagChipProps, TagColor, TextFieldProps, TooltipProps };
+export type { BadgeProps, BadgeTone, ButtonProps, ButtonSize, ButtonVariant, CalendarProps, CardHeadingProps, CheckboxProps, ClassValue, ComponentsHost, ControlOption, DateFieldProps, DayPick, DayRange, DeviceFieldProps, EntityFieldProps, EntityPickerProps, FigureProps, HintProps, IconButtonProps, IconFieldProps, IconProps, LoadingProps, ModalProps, NameIconFieldProps, PanelNoteProps, PanelProps, PanelRowProps, ProgressBarProps, RadioGroupProps, RadioOption, SegmentedProps, SelectFieldProps, SelectOption, SliderProps, StatusDotProps, StepperProps, SwitchProps, TagChipProps, TagColor, TextFieldProps, TooltipProps };

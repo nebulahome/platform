@@ -3,6 +3,18 @@
 The SDK's version is the version of the package API the platform implements: a minor version adds
 to it, a major one breaks it, and a patch leaves it as it is.
 
+## 2.2.0
+
+All of it is optional: a package built before loads as it is. One that uses it needs a platform that
+has 2.2.0, and says so in its manifest (`"sdk": "^2.2.0"`).
+
+- **`Loading`** in `/components` (interface contract 2.3): content being read for the first time, the
+  way the whole interface waits. The Nebula mark turns in the place the content will take, after
+  200 ms, so what answers quickly does not flash. `size` is `'page'`, `'panel'` (the default) or
+  `'line'`; `label` says what is read, only when that is worth knowing. Use it while a hook says
+  `isLoading`; for something being done, `isBusy` on the control.
+- **Seen without a rebuild:** the mark a busy `Button` shows is now the interface's one arrow.
+
 ## 2.1.0
 
 All of it is optional: a package built before loads as it is. One that uses it needs a platform that

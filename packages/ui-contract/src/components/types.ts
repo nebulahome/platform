@@ -140,6 +140,18 @@ export type ProgressBarProps = {
   readonly label: string;
 };
 
+/** Content being read: the Nebula mark, turning in the place the content will take. */
+export type LoadingProps = {
+  /** Whose place it takes: a page's content, a panel's (a card, a tab, a dialog's body) or a line's. */
+  readonly size?: 'page' | 'panel' | 'line';
+
+  /** What is being read, when that is worth knowing; without it only a screen reader is told. */
+  readonly label?: string;
+
+  /** The height the content will have, when it is known. */
+  readonly className?: string;
+};
+
 /** An explanation behind a small `i`. */
 export type HintProps = {
   readonly text: string;
@@ -555,6 +567,7 @@ export type ComponentsHost = {
   readonly Figure: ComponentType<FigureProps>;
   readonly StatusDot: ComponentType<StatusDotProps>;
   readonly ProgressBar: ComponentType<ProgressBarProps>;
+  readonly Loading: ComponentType<LoadingProps>;
   readonly Hint: ComponentType<HintProps>;
   readonly TextField: ComponentType<TextFieldProps>;
   readonly SelectField: ComponentType<SelectFieldProps>;
