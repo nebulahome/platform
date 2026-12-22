@@ -54,7 +54,7 @@ const settingsSchema = z.object({
  * @param db - The database.
  * @returns The settings.
  */
-export async function readLoggerSettings(db: Database): Promise<LoggerSettings> {
+export async function readLoggerSettings(db: Pick<Database, 'select'>): Promise<LoggerSettings> {
   const { settings } = schema.system;
   const rows = await db
     .select({ key: settings.key, value: settings.value })

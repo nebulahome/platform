@@ -98,11 +98,36 @@ describe('saveLines', () => {
 });
 
 describe('readLoggerSettings', () => {
-  it('reads what the house starts with', async () => {
-    expect(await readLoggerSettings(database.db)).toEqual({
-      minLevel: 30,
-      dockerLevel: 'problems',
-      hidden: ['lock', 'camera', 'position', 'calendar'],
-    });
+  it('reads what the owner chose, and keeps the default of what does not read', async () => {
+    const { settings } = schema.system;
+    const undone = new Error('undone');
+    let read: unknown;
+
+    // Undone at the end: the house's own choices stay as they are.
+    await database.db
+      .transaction(async (tx) => {
+        await tx
+          .update(settings)
+          .set({ value: 40 })
+          .where(eq(settings.key, 'history.logs.min_level'));
+        await tx
+          .update(settings)
+          .set({ value: 'loud' })
+          .where(eq(settings.key, 'logs.docker.level'));
+        await tx
+          .update(settings)
+          .set({ value: ['lock'] })
+          .where(eq(settings.key, 'logs.docker.hidden'));
+        read = await readLoggerSettings(tx);
+
+        throw undone;
+      })
+      .catch((error: unknown) => {
+        if (error !== undone) {
+          throw error;
+        }
+      });
+
+    expect(read).toEqual({ minLevel: 40, dockerLevel: 'problems', hidden: ['lock'] });
   });
 });
