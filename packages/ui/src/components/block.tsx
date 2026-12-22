@@ -810,9 +810,10 @@ export type BlockAddProps = {
    * Where it sits: at the end of a lane (the default), or on an automation's tree, on the well's
    * ground that hides the line under it. There it is as tall as the box the tree gives it and at
    * least as wide, wider when its words need it - the box is set for English, a translation is
-   * longer - with the same room on both sides. The box is to centre it: `justify-center`.
+   * longer - with the same room on both sides. The box is to centre it: `justify-center`. On a
+   * `wire` it is a round plus at the end of a dashed line, its words after it.
    */
-  readonly placement?: 'lane' | 'tree';
+  readonly placement?: 'lane' | 'tree' | 'wire';
 
   /** On the tree: the trunk's (`medium`, the default) or a branch's smaller one. */
   readonly size?: 'medium' | 'small';
@@ -822,6 +823,9 @@ export type BlockAddProps = {
 
   /** Whether the menu it opens is open. */
   readonly isExpanded?: boolean;
+
+  /** What a screen reader calls it, when its words alone do not say of what. */
+  readonly label?: string;
 
   /** Whether it is out of use: a list that is full. */
   readonly disabled?: boolean;
@@ -842,17 +846,33 @@ export function BlockAdd(props: BlockAddProps) {
     size = 'medium',
     ref,
     isExpanded,
+    label,
     disabled = false,
   } = props;
+  const shared = {
+    ref,
+    type: 'button',
+    disabled,
+    'aria-label': label,
+    'aria-haspopup': isExpanded === undefined ? undefined : 'menu',
+    'aria-expanded': isExpanded,
+    onClick,
+  } as const;
+
+  if (placement === 'wire') {
+    return (
+      <button {...shared} className="block-add-wire">
+        <span className="block-add-wire-plus">
+          <AppIcon id="plus" size={15} />
+        </span>
+        <span className="block-add-wire-words">{children}</span>
+      </button>
+    );
+  }
 
   return (
     <button
-      ref={ref}
-      type="button"
-      disabled={disabled}
-      aria-haspopup={isExpanded === undefined ? undefined : 'menu'}
-      aria-expanded={isExpanded}
-      onClick={onClick}
+      {...shared}
       className={cn(
         'press flex items-center gap-2 border border-dashed border-border-strong text-ui-sm text-foreground-muted transition-colors',
         'focus-visible:shadow-focus focus-visible:outline-none hover:enabled:border-foreground-subtle hover:enabled:text-foreground disabled:cursor-not-allowed disabled:opacity-50',

@@ -1367,10 +1367,227 @@
   }
 }
 
+/*
+ * A block of a flow (`BlockPlate`): its frame, what is wrong with it under a rule in the tone, a
+ * second edge below when it stands for several things, and the round Add at the end of a dashed
+ * wire. On the path of what is chosen (`data-lit`) it takes that colour, softly.
+ */
+.block-plate {
+  position: relative;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  transition:
+    border-color 200ms,
+    background-color 200ms;
+}
+
+.block-plate:hover {
+  border-color: color-mix(in srgb, var(--lane) 45%, transparent);
+}
+
+.block-plate[data-lit] {
+  border-color: color-mix(in srgb, var(--lit) 38%, var(--color-border-strong));
+  background: color-mix(in srgb, var(--lit) 8%, var(--color-surface));
+}
+
+.block-plate[data-issue] {
+  --issue: var(--color-danger);
+
+  border-color: color-mix(in srgb, var(--issue) 45%, var(--color-border-strong));
+  background: color-mix(in srgb, var(--issue) 5%, var(--color-surface));
+}
+
+.block-plate[data-issue='warning'] {
+  --issue: var(--color-warning);
+}
+
+.block-plate[data-stacked]::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  right: 6px;
+  bottom: -5px;
+  left: 6px;
+  height: 20px;
+  border: 1px solid var(--color-border);
+  border-top: 0;
+  border-radius: 0 0 13px 13px;
+  background: var(--color-surface);
+}
+
+.block-plate-issue {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 8px 0 12px;
+  border-top: 1px solid color-mix(in srgb, var(--issue) 24%, transparent);
+  color: color-mix(in srgb, var(--issue) 78%, var(--color-foreground));
+  font-size: 12.5px;
+}
+
+.block-plate-fix {
+  flex: none;
+  height: 26px;
+  padding: 0 11px;
+  border: 1px solid color-mix(in srgb, var(--issue) 40%, transparent);
+  border-radius: 999px;
+  color: var(--color-foreground);
+  font-weight: 500;
+  transition: background-color 150ms;
+}
+
+.block-plate-fix:hover {
+  background: color-mix(in srgb, var(--issue) 20%, transparent);
+}
+
+.block-plate-fix:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.block-plate-line {
+  --line: var(--color-primary);
+
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  height: 26px;
+  color: var(--color-foreground);
+  font-size: 13.5px;
+}
+
+.block-plate-line[data-tone='when'] {
+  --line: var(--color-cyan);
+
+  color: color-mix(in srgb, var(--color-cyan) 70%, var(--color-foreground));
+  font-weight: 500;
+}
+
+.block-plate-line[data-tone='if'] {
+  --line: var(--color-violet);
+}
+
+.block-plate-line[data-tone='control'] {
+  --line: var(--color-lamp);
+}
+
+.block-plate-line[data-tone='muted'] {
+  --line: var(--color-foreground-subtle);
+
+  color: var(--color-foreground-subtle);
+}
+
+.block-plate-dot {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: var(--color-surface-raised);
+  color: var(--line);
+}
+
+.block-plate-line + .block-plate-line > .block-plate-dot::before {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: 10px;
+  width: 2px;
+  height: 4px;
+  background: var(--color-border-strong);
+}
+
+.block-add-wire {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  height: 44px;
+  padding-right: 14px;
+  border-radius: 999px;
+  color: var(--color-foreground-subtle);
+  font-size: 13.5px;
+  transition: color 200ms;
+}
+
+.block-add-wire-plus {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-canvas);
+  color: var(--color-foreground-muted);
+  transition:
+    background-color 220ms,
+    border-color 220ms,
+    color 220ms,
+    scale 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.block-add-wire-plus svg {
+  transition: rotate 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.block-add-wire-words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: translate 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.block-add-wire:is(:hover, :focus-visible, [aria-expanded='true']):enabled {
+  color: var(--color-foreground);
+}
+
+.block-add-wire:is(:hover, :focus-visible, [aria-expanded='true']):enabled .block-add-wire-plus {
+  border-style: solid;
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  scale: 1.08;
+}
+
+.block-add-wire:is(:hover, [aria-expanded='true']):enabled .block-add-wire-plus svg {
+  rotate: 90deg;
+}
+
+.block-add-wire:is(:hover, [aria-expanded='true']):enabled .block-add-wire-words {
+  translate: 3px 0;
+}
+
+.block-add-wire:active:enabled .block-add-wire-plus {
+  scale: 0.94;
+}
+
+.block-add-wire:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.block-add-wire:focus-visible {
+  outline: none;
+}
+
+.block-add-wire:focus-visible .block-add-wire-plus {
+  box-shadow: var(--shadow-focus);
+}
+
 /* Reduced motion: the light stands still, nothing pops, and the ring is there at once and fades. */
 [data-motion='reduced'] .block-node[data-test-light]::after,
 [data-motion='reduced'] .block-node[data-born] {
   animation: none;
+}
+
+[data-motion='reduced'] :is(.block-plate, .block-add-wire, .block-add-wire *) {
+  transition: none;
 }
 
 [data-motion='reduced'] .block-node-flash {
@@ -1395,6 +1612,10 @@
   :root:not([data-motion='full']) .block-node[data-test-light]::after,
   :root:not([data-motion='full']) .block-node[data-born] {
     animation: none;
+  }
+
+  :root:not([data-motion='full']) :is(.block-plate, .block-add-wire, .block-add-wire *) {
+    transition: none;
   }
 
   :root:not([data-motion='full']) .block-node-flash {

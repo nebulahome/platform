@@ -10,6 +10,11 @@
  * the test beside this file enforces; a glyph drawn in a component is what this replaces.
  */
 import {
+  Equal,
+  Replace,
+  TrendingDown,
+  TrendingUp,
+  Unplug,
   Activity,
   AirVent,
   AlarmClock,
@@ -626,6 +631,11 @@ export const BUILTIN_UI_NODES = {
   'sun-moon': drawing(SunMoon),
   box: drawing(Box),
   puzzle: drawing(Puzzle),
+  'trending-up': drawing(TrendingUp),
+  'trending-down': drawing(TrendingDown),
+  equal: drawing(Equal),
+  unplug: drawing(Unplug),
+  replace: drawing(Replace),
 } satisfies Record<string, IconNode>;
 
 /** A catalogue id the interface draws itself with. */
