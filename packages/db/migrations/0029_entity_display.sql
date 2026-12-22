@@ -11,7 +11,8 @@
 --           UPDATE registry.entities SET config = config - 'display';
 --           ALTER TABLE registry.entities DROP COLUMN display_unit, DROP COLUMN display_decimals;
 --           DELETE FROM system.settings WHERE key = 'units.system';
---           DELETE FROM system.schema_migrations WHERE id = 29;
+--           DELETE FROM system.schema_migrations
+--            WHERE id = (SELECT max(id) FROM system.schema_migrations);
 
 ALTER TABLE registry.entities
   ADD COLUMN display_unit     text,
