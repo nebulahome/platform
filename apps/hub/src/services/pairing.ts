@@ -366,7 +366,7 @@ export class PairingService {
     try {
       return await step(AbortSignal.timeout(runner.stepTimeoutMs ?? STEP_TIMEOUT_MS));
     } catch (error: unknown) {
-      this.#options.logger.warn({ err: error, vendor: runner.vendorId }, 'A pairing step failed');
+      this.#options.logger.warn({ err: error, vendorId: runner.vendorId }, 'A pairing step failed');
 
       const isTimeout = error instanceof DOMException && error.name === 'TimeoutError';
 

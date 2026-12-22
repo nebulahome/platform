@@ -25,6 +25,7 @@ import {
   packetManagerEnvSchema,
   SERVICE_NAME,
 } from './config.js';
+import { createLineRelay } from './domain/line-relay.js';
 import { IntegrationManager } from './integrations/integration-manager.js';
 import { PackageManager } from './packages/package-manager.js';
 import { databaseHubInstallationStore } from './persistence/hub-installations.js';
@@ -132,6 +133,30 @@ async function start(): Promise<void> {
   });
   const packages = new PackageManager({
     config,
+    // In development this service's output is a terminal somebody reads, not what `logger` follows.
+    ...(config.NODE_ENV === 'development'
+      ? {}
+      : {
+          /**
+           * Makes what takes a package's lines.
+           *
+           * @param packageId - The package.
+           * @returns It.
+           */
+          relayOf: (packageId: string) =>
+            createLineRelay({
+              packageId,
+
+              /**
+               * Writes a line where this service writes its own.
+               *
+               * @param line - The line.
+               */
+              write: (line) => {
+                process.stdout.write(`${line}\n`);
+              },
+            }),
+        }),
     store: databasePackageStore(database.db),
     client,
     logger,

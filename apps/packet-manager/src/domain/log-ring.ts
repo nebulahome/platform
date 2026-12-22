@@ -51,15 +51,21 @@ function cursorOf(nanos: bigint): string {
 export class LogRing {
   readonly #lines: Line[] = [];
   readonly #capacity: number;
+  readonly #onLine: ((stream: 'stdout' | 'stderr', text: string) => void) | undefined;
   #lastNanos = 0n;
 
   /**
    * Makes an empty ring.
    *
    * @param capacity - How many lines it keeps.
+   * @param onLine - Told of every line kept, so it can go where lines outlive the ring.
    */
-  public constructor(capacity = LOG_RING_LINES) {
+  public constructor(
+    capacity = LOG_RING_LINES,
+    onLine?: (stream: 'stdout' | 'stderr', text: string) => void,
+  ) {
     this.#capacity = capacity;
+    this.#onLine = onLine;
   }
 
   /**
@@ -75,7 +81,10 @@ export class LogRing {
     const next = nanos > this.#lastNanos ? nanos : this.#lastNanos + 1n;
 
     this.#lastNanos = next;
-    this.#lines.push({ at, stream, text: text.slice(0, MAXIMUM_LINE_LENGTH), nanos: next });
+    const kept = text.slice(0, MAXIMUM_LINE_LENGTH);
+
+    this.#lines.push({ at, stream, text: kept, nanos: next });
+    this.#onLine?.(stream, kept);
 
     if (this.#lines.length > this.#capacity) {
       this.#lines.splice(0, this.#lines.length - this.#capacity);

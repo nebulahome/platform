@@ -30,6 +30,8 @@ import {
   BACKUPS_DIRECTORY,
   CACHE_DIRECTORY,
   CONTAINERS_DIRECTORY,
+  LOGS_DIRECTORY,
+  LOGS_STATE_DIRECTORY,
   UPDATES_DIRECTORY,
 } from '@nebulahome/config';
 import {
@@ -76,13 +78,21 @@ type SnapshotFolder = {
  *
  * Of the data directory, not the backups and the cache, which no version rewrites and which are the
  * bulk of it; nor the containers' own data: their containers run on while the platform is updated,
- * and swapping it under them would lose what they write. Nor the updater's own records.
+ * and swapping it under them would lose what they write. Nor the updater's own records, nor the
+ * services' lines: put back, they would hide what the version that failed had to say.
  */
 const SNAPSHOT_FOLDERS: readonly SnapshotFolder[] = [
   {
     folder: '/data',
     suffix: 'data',
-    excludes: [BACKUPS_DIRECTORY, CACHE_DIRECTORY, CONTAINERS_DIRECTORY, UPDATES_DIRECTORY],
+    excludes: [
+      BACKUPS_DIRECTORY,
+      CACHE_DIRECTORY,
+      CONTAINERS_DIRECTORY,
+      LOGS_DIRECTORY,
+      LOGS_STATE_DIRECTORY,
+      UPDATES_DIRECTORY,
+    ],
   },
   { folder: '/var/lib/postgresql/data', suffix: 'postgres', excludes: [] },
 ];

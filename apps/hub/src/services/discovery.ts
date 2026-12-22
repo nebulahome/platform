@@ -793,7 +793,7 @@ export class DiscoveryService {
 
         if (isLate) {
           this.#options.logger.warn(
-            { vendor: vendorId, module: file },
+            { vendorId, module: file },
             'A discovery module did not stop when asked; left behind',
           );
         }
@@ -962,7 +962,7 @@ export class DiscoveryService {
             source.source.scan?.();
           } catch (error: unknown) {
             this.#options.logger.warn(
-              { err: error, vendor: vendor.id, module: source.file },
+              { err: error, vendorId: vendor.id, module: source.file },
               'A discovery module could not scan',
             );
           }
@@ -970,7 +970,7 @@ export class DiscoveryService {
       }
     }
 
-    this.#options.logger.info({ vendor: vendorId }, 'Looking for devices');
+    this.#options.logger.info({ vendorId }, 'Looking for devices');
 
     return {
       vendors: [...new Set(vendors.map((vendor) => vendor.id))],
@@ -1061,7 +1061,7 @@ export class DiscoveryService {
             source.source.scan?.();
           } catch (error: unknown) {
             this.#options.logger.debug(
-              { err: error, vendor: vendor.id, module: source.file },
+              { err: error, vendorId: vendor.id, module: source.file },
               'A discovery module could not scan',
             );
           }
@@ -1346,7 +1346,7 @@ export class DiscoveryService {
           if (typeof host === 'string' && IPV4_PATTERN.test(host) && !isPrivateIpv4(host)) {
             // Unauthenticated, like an announcement: an address on the internet is not followed.
             this.#options.logger.debug(
-              { vendor: vendor.id, module: source.file, host },
+              { vendorId: vendor.id, module: source.file, host },
               'A discovery module reported a public address; not followed',
             );
             continue;
@@ -1357,7 +1357,7 @@ export class DiscoveryService {
       } catch (error: unknown) {
         if (!isAborted(signal)) {
           this.#options.logger.warn(
-            { err: error, vendor: vendor.id, module: source.file },
+            { err: error, vendorId: vendor.id, module: source.file },
             'A discovery module failed; it will be listened with again',
           );
         }
@@ -1385,7 +1385,7 @@ export class DiscoveryService {
     this.#listeners.set(vendorId, { level: status.level, message, at: new Date(this.#now()) });
 
     if (status.level !== 'ok') {
-      this.#options.logger.info({ vendor: vendorId, level: status.level }, message);
+      this.#options.logger.info({ vendorId, level: status.level }, message);
     }
 
     this.#options.publishChanged(this.#listed().length);
@@ -1535,7 +1535,7 @@ export class DiscoveryService {
       if (this.#judgeFailures.get(vendorId) !== reason) {
         this.#judgeFailures.set(vendorId, reason);
         this.#options.logger.warn(
-          { err: error, vendor: vendorId, address: addressOf(sighting.config) },
+          { err: error, vendorId, address: addressOf(sighting.config) },
           'A vendor could not judge who adds a device it heard; proposed to the owner meanwhile',
         );
       }
@@ -1672,7 +1672,7 @@ export class DiscoveryService {
     const transport = transports.get(probe.transport);
 
     if (transport === undefined) {
-      logger.debug({ vendor: vendorId, transport: probe.transport }, 'No transport to probe with');
+      logger.debug({ vendorId, transport: probe.transport }, 'No transport to probe with');
 
       return undefined;
     }
@@ -1695,7 +1695,7 @@ export class DiscoveryService {
         return found;
       }
     } catch (error: unknown) {
-      logger.debug({ err: error, vendor: vendorId, address: addressOf(config) }, 'Probe failed');
+      logger.debug({ err: error, vendorId, address: addressOf(config) }, 'Probe failed');
     }
 
     return undefined;

@@ -140,7 +140,9 @@ function runtimeOptions(options: Omit<LoadBundlesOptions, 'directory'>) {
      * @returns The SDK, and how to let go of what the vendor opens through it.
      */
     createSdk: (manifest: VendorManifest): VendorSdk => {
-      const udp = createUdpSockets(logger);
+      // Its lines say whose they are: the Logs page tells one integration from another by it.
+      const vendorLogger = logger.child({ vendorId: manifest.id });
+      const udp = createUdpSockets(vendorLogger);
       const modbus = createModbusSessions(options.modbus);
       const serial = createSerialSessions(options.serial, manifest.id);
       const bluetooth = createBluetoothScanners(options.bluetooth, manifest.id);
@@ -148,7 +150,7 @@ function runtimeOptions(options: Omit<LoadBundlesOptions, 'directory'>) {
       return {
         sdk: createBundleSdk({
           version: options.runtimeVersion,
-          logger,
+          logger: vendorLogger,
           openUdpSocket: udp.open,
           openModbus: modbus.open,
           openSerial: serial.open,

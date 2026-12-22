@@ -8,6 +8,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
 import { newTraceId } from '@nebulahome/bus';
 import { TRACE_ID_HEADER } from '@nebulahome/contracts';
+import { runWithTrace } from '@nebulahome/logging';
 
 /** The longest trace id accepted from a caller. */
 const MAX_TRACE_ID_LENGTH = 64;
@@ -37,6 +38,7 @@ export function registerTracing(server: FastifyInstance): void {
         : newTraceId();
 
     void reply.header(TRACE_ID_HEADER, request.traceId);
-    done();
+    // The rest of the request runs in here, so every line it causes carries its id.
+    runWithTrace(request.traceId, done);
   });
 }

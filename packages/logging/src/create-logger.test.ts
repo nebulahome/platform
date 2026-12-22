@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createLogger, withTraceId, type PlatformLogger } from './create-logger.js';
 import { REDACTION_PLACEHOLDER } from './redaction.js';
+import { runWithTrace } from './trace.js';
 
 /**
  * Collects the newline-delimited JSON a logger writes.
@@ -165,5 +166,33 @@ describe('withTraceId', () => {
     expect(records()).toHaveLength(2);
     expect(records()[0]?.['traceId']).toBe('01JD8Z4K2P9QF3M7X1V6R8T2NB');
     expect(records()[1]?.['traceId']).toBe('01JD8Z4K2P9QF3M7X1V6R8T2NB');
+  });
+});
+
+describe('the trace id of the work', () => {
+  it('is on every line written inside it, by whichever logger, and on none outside', async () => {
+    const lines: Record<string, unknown>[] = [];
+    const logger = createLogger(
+      { service: 'hub', version: '1', level: 'info' },
+      { write: (line: string) => lines.push(JSON.parse(line) as Record<string, unknown>) },
+    );
+    const device = logger.child({ instanceId: 'garage' });
+
+    /** Writes a line well after the work began, from a logger made before it. */
+    const work = async (): Promise<void> => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 5);
+      });
+      device.info('late');
+    };
+
+    await Promise.all([runWithTrace('one', work), runWithTrace('two', work)]);
+    logger.info('outside');
+    runWithTrace('three', () => {
+      logger.info({ traceId: 'its own' }, 'named');
+    });
+
+    expect(lines.map((line) => line['traceId'])).toEqual(['one', 'two', undefined, 'its own']);
+    expect(lines[0]).toMatchObject({ instanceId: 'garage' });
   });
 });

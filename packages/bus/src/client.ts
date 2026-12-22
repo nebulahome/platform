@@ -18,7 +18,12 @@ import {
   type BusEnvelope,
   type BusEnvelopeHeader,
 } from '@nebulahome/contracts';
-import { withTraceId, type PlatformLogger } from '@nebulahome/logging';
+import {
+  currentTraceId,
+  runWithTrace,
+  withTraceId,
+  type PlatformLogger,
+} from '@nebulahome/logging';
 
 import { createEnvelope, decodeEnvelope, encodeEnvelope, peekEnvelopeHeader } from './codec.js';
 import { fromBusError, toBusError } from './error-mapping.js';
@@ -191,7 +196,9 @@ export class BusClient {
     return this.#consume(subject, options, async (message) => {
       const envelope = decodeEnvelope(message.data, message.subject, payloadSchema);
 
-      await handler(envelope.payload, this.#context(message.subject, envelope));
+      await runWithTrace(envelope.traceId, async () =>
+        handler(envelope.payload, this.#context(message.subject, envelope)),
+      );
     });
   }
 
@@ -303,7 +310,9 @@ export class BusClient {
           return;
         }
 
-        const value = await handler(envelope.payload, this.#context(message.subject, envelope));
+        const value = await runWithTrace(envelope.traceId, async () =>
+          handler(envelope.payload, this.#context(message.subject, envelope)),
+        );
 
         message.respond(
           encodeEnvelope(
@@ -393,9 +402,12 @@ export class BusClient {
    * @returns The envelope, ready to encode.
    */
   #envelope(payload: unknown, options: PublishOptions): BusEnvelope<unknown> {
+    // What a request or a message caused carries its id on, without being handed it.
+    const traceId = options.traceId ?? currentTraceId();
+
     return createEnvelope(payload, {
       source: this.#source,
-      ...(options.traceId === undefined ? {} : { traceId: options.traceId }),
+      ...(traceId === undefined ? {} : { traceId }),
       ...(options.correlationId === undefined ? {} : { correlationId: options.correlationId }),
     });
   }
@@ -408,7 +420,7 @@ export class BusClient {
    * @returns The handler's context, with a logger already bound to the trace identifier.
    */
   #context(subject: string, header: BusEnvelopeHeader): MessageContext {
-    return { subject, header, logger: withTraceId(this.#logger, header.traceId) };
+    return { subject, header, logger: this.#logger };
   }
 
   /**

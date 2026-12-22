@@ -99,6 +99,7 @@ import { renderContainers } from '@nebulahome/package-runtime';
 import { SDK_VERSION } from '@nebulahome/package-sdk';
 
 import type { PacketManagerConfig } from '../config.js';
+import type { LineRelay } from '../domain/line-relay.js';
 import {
   clipped,
   INDEX_RECHECK_MS,
@@ -143,6 +144,14 @@ export type PackageManagerOptions = {
 
   /** The runner a `node` package is started with. */
   readonly runner: string;
+
+  /**
+   * Makes what takes a package's lines beside its Log tab; none in development.
+   *
+   * @param packageId - The package.
+   * @returns What takes them.
+   */
+  readonly relayOf?: (packageId: string) => LineRelay;
 
   /** The data directory's `packages/` and `cache/packages/`. */
   readonly packagesDir: string;
@@ -1301,6 +1310,7 @@ export class PackageManager {
       },
       {
         logger: this.#options.logger,
+        relay: this.#options.relayOf?.(manifest.id),
 
         /**
          * Follows the process, one change after another with the operations.

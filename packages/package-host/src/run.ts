@@ -97,6 +97,7 @@ async function run(): Promise<void> {
   const env = loadConfigOrExit(runnerEnvSchema);
   const logger = createLogger({
     service: `pkg-${env.NEBULA_PACKAGE_ID}`,
+    packageId: env.NEBULA_PACKAGE_ID,
     version: env.NEBULA_PACKAGE_VERSION,
     level: env.LOG_LEVEL,
   });

@@ -14,6 +14,7 @@ import type { LogLevel } from '@nebulahome/contracts';
 
 import { formatLogContext, formatLogLine, type RenderableLogRecord } from './format.js';
 import { REDACTED_PATHS, REDACTION_PLACEHOLDER } from './redaction.js';
+import { currentTraceId } from './trace.js';
 
 /**
  * Renders the severity of a record as its name.
@@ -26,6 +27,17 @@ import { REDACTED_PATHS, REDACTION_PLACEHOLDER } from './redaction.js';
  */
 function formatLevelAsName(label: string): { level: string } {
   return { level: label };
+}
+
+/**
+ * The trace id of the work a line is written in, for the line to carry.
+ *
+ * @returns The field; none outside `runWithTrace`. A line that names a trace itself keeps its own.
+ */
+function traceOfTheWork(): { traceId?: string } {
+  const traceId = currentTraceId();
+
+  return traceId === undefined ? {} : { traceId };
 }
 
 /** A configured platform logger. */
@@ -109,8 +121,8 @@ function createRenderingStream(output: NodeJS.WritableStream): DestinationStream
  * Builds the root logger for a service.
  *
  * The returned logger already carries `service`, `version` and, for a package, `packageId`.
- * `traceId` is not set here because it belongs to one unit of work rather than to the process -
- * attach it per request with {@link withTraceId}.
+ * `traceId` belongs to one unit of work rather than to the process: every line written inside
+ * `runWithTrace` carries it, whichever logger writes the line.
  *
  * @param options - Service identity, severity threshold and output format.
  * @param destination - Where records are written. Defaults to stdout; tests pass a stream.
@@ -131,6 +143,7 @@ export function createLogger(
     base,
     formatters: { level: formatLevelAsName },
     timestamp: pino.stdTimeFunctions.isoTime,
+    mixin: traceOfTheWork,
 
     redact: { paths: [...REDACTED_PATHS], censor: REDACTION_PLACEHOLDER },
   };

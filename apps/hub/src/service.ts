@@ -144,7 +144,7 @@ import { databaseThreadStore } from './persistence/thread.js';
 import { loadVendorSettings } from './persistence/vendors.js';
 import { SerialBroker } from './serial/broker.js';
 import { createLinuxSerialHost } from './serial/host.js';
-import { withAccountLookups } from './services/account-lookups.js';
+import { vendorOfTransport, withAccountLookups } from './services/account-lookups.js';
 import { AccountService } from './services/accounts.js';
 import { serveBluetooth } from './services/bluetooth-management.js';
 import { BrokerEvents } from './services/broker-events.js';
@@ -2208,7 +2208,13 @@ export class HubService {
    * @returns A promise that settles once it is running or recorded as failed.
    */
   async #startInstance(stored: IntegrationInstance): Promise<void> {
-    const { db, logger } = this.#options;
+    const { db } = this.#options;
+    const vendorId = vendorOfTransport(stored.kind);
+    // Every line about the device says which one it is, and whose.
+    const logger = this.#options.logger.child({
+      ...(vendorId === null ? {} : { vendorId }),
+      instanceId: stored.id,
+    });
 
     try {
       if (!stored.isEnabled) {
@@ -2235,6 +2241,7 @@ export class HubService {
         instance.transport,
         instance.transportConfig,
         instance.id,
+        vendorId,
       );
 
       const book = new DeviceBook();
@@ -2287,7 +2294,7 @@ export class HubService {
         // A blaster runs: its remotes' buttons can be sent.
         void this.#infrared.refresh();
         logger.info(
-          { instanceId: instance.id, kind: instance.kind, externalId: restored.externalId },
+          { kind: instance.kind, externalId: restored.externalId },
           'Integration instance started',
         );
 
@@ -2296,12 +2303,12 @@ export class HubService {
 
       if (restored.status === 'unrestorable') {
         logger.warn(
-          { instanceId: instance.id, externalId: restored.externalId, reason: restored.reason },
+          { externalId: restored.externalId, reason: restored.reason },
           'The device could not be bound from its row and will be identified again',
         );
       } else if (restored.status === 'adopted') {
         logger.info(
-          { instanceId: instance.id, externalId: restored.externalId },
+          { externalId: restored.externalId },
           'Listening for the device it was adopted as',
         );
       } else if (restored.status === 'missing') {
@@ -2341,7 +2348,7 @@ export class HubService {
 
       // A blaster that failed cannot send, whatever its row said before the hub started.
       void this.#infrared.refresh();
-      logger.error({ instanceId: stored.id, kind: stored.kind }, message);
+      logger.error({ kind: stored.kind }, message);
     }
   }
 
